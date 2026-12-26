@@ -10,10 +10,12 @@ import {
   Globe,
   Images,
   LogOut,
+  Mail,
   Moon,
   Phone,
   Plus,
   RefreshCw,
+  Search,
   Share2,
   ShieldCheck,
   Sliders,
@@ -22,6 +24,8 @@ import {
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import { collection, doc, getDocs, limit, query, serverTimestamp, setDoc } from 'firebase/firestore';
+import { db, handleFirestoreError, isTransientFirestoreOfflineError, OperationType } from '../firebase';
 import type { AppLanguage, TranslationBundle } from '../i18n/translations';
 import { parseJsonSafe } from '../lib/safeFetchJson';
 import { copyAppLink, getAppShareUrl, shareAppLink } from '../lib/shareAppLink';
@@ -187,6 +191,16 @@ export function SettingsAdminView({
   const [adminCodes, setAdminCodes] = useState<AdminCodeSummary[]>([]);
   const [overviewLoading, setOverviewLoading] = useState(false);
   const [accountActionKey, setAccountActionKey] = useState<string | null>(null);
+  const [firestoreAccounts, setFirestoreAccounts] = useState<AdminAccountSummary[]>([]);
+  const [accountSearch, setAccountSearch] = useState('');
+  const [vipAddType, setVipAddType] = useState<'email' | 'phone'>('email');
+  const [vipAddEmail, setVipAddEmail] = useState('');
+  const [vipAddCountry, setVipAddCountry] = useState('+223');
+  const [vipAddPhone, setVipAddPhone] = useState('');
+  const [vipAddDays, setVipAddDays] = useState<number>(30);
+  const [vipAddBusy, setVipAddBusy] = useState(false);
+  const [pendingRevokeAccount, setPendingRevokeAccount] = useState<AdminAccountSummary | null>(null);
+  const [revokeSubmitting, setRevokeSubmitting] = useState(false);
   const [codePlan, setCodePlan] = useState<'premium' | 'vip_gold' | 'vip_7d'>('premium');
   const [codeDurationDays, setCodeDurationDays] = useState<number>(30);
   const [newCode, setNewCode] = useState('');
@@ -203,15 +217,16 @@ export function SettingsAdminView({
   const [adminMsg, setAdminMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!pendingPaymentReview) return;
+    if (!pendingPaymentReview && !pendingRevokeAccount) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !reviewSubmitting) {
-        setPendingPaymentReview(null);
+      if (e.key === 'Escape') {
+        if (pendingPaymentReview && !reviewSubmitting) setPendingPaymentReview(null);
+        if (pendingRevokeAccount && !revokeSubmitting) setPendingRevokeAccount(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingPaymentReview, reviewSubmitting]);
+  }, [pendingPaymentReview, reviewSubmitting, pendingRevokeAccount, revokeSubmitting]);
 
   // Admin publish signal form
   const [sigHome, setSigHome] = useState('');
@@ -240,9 +255,84 @@ export function SettingsAdminView({
     [effectiveAuthToken, adminToken, phoneToken]
   );
 
+  const fetchFirestoreAdminAccounts = useCallback(async () => {
+    if (!isAdmin || !user) return;
+    try {
+      const [usersSnap, entSnap] = await Promise.all([
+        getDocs(query(collection(db, 'users'), limit(150))),
+        getDocs(query(collection(db, 'vipEntitlements'), limit(150))),
+      ]);
+      const entByUid = new Map<
+        string,
+        { active: boolean; expiresAtMs: number; source: string | null }
+      >();
+      entSnap.forEach((d) => {
+        const data = d.data();
+        entByUid.set(d.id, {
+          active: Boolean(data.active),
+          expiresAtMs: typeof data.expiresAtMs === 'number' ? data.expiresAtMs : 0,
+          source: typeof data.source === 'string' ? data.source : null,
+        });
+      });
+      const now = Date.now();
+      const rows: AdminAccountSummary[] = [];
+      usersSnap.forEach((d) => {
+        const u = d.data();
+        const uid = String(u.uid || d.id);
+        const email = typeof u.email === 'string' ? u.email.trim().toLowerCase() : '';
+        const ent = entByUid.get(uid);
+        const isAdminAcc =
+          u.role === 'admin' ||
+          email === 'djinphassa7@gmail.com' ||
+          email === 'djinvektor@gmail.com';
+        const isVip =
+          isAdminAcc || Boolean(ent && ent.active && ent.expiresAtMs > now);
+        const vipDisabled = !isAdminAcc && Boolean(ent && !ent.active);
+        const createdIso =
+          u.createdAt && typeof u.createdAt.toDate === 'function'
+            ? u.createdAt.toDate().toISOString()
+            : '';
+        const updatedIso =
+          u.updatedAt && typeof u.updatedAt.toDate === 'function'
+            ? u.updatedAt.toDate().toISOString()
+            : createdIso;
+        const key = email ? `email:${email}` : `uid:${uid}`;
+        rows.push({
+          accountType: 'email',
+          accountKey: key,
+          email: email || null,
+          displayName: typeof u.displayName === 'string' ? u.displayName : null,
+          uid,
+          phoneKey: key,
+          accountPhone: email || String(u.displayName || uid),
+          countryCode: '',
+          phone: '',
+          isAdmin: isAdminAcc,
+          isVip,
+          vipDisabled,
+          vipExpiresAtMs: isVip && ent && ent.expiresAtMs > now ? ent.expiresAtMs : null,
+          vipSource: isAdminAcc ? 'admin' : isVip ? ent?.source ?? 'admin' : null,
+          paymentsCount: 0,
+          lastPaymentStatus: null,
+          lastPaymentRef: null,
+          lastPaymentDate: null,
+          createdAt: createdIso,
+          updatedAt: updatedIso,
+        });
+      });
+      setFirestoreAccounts(rows);
+    } catch (err) {
+      if (!isTransientFirestoreOfflineError(err)) {
+        handleFirestoreError(err, OperationType.LIST, 'users');
+      }
+    }
+  }, [isAdmin, user]);
+
   const fetchAdminOverview = useCallback(
     async (silent = false) => {
-      if (!isAdmin || !hasAnyAdminCred) return;
+      if (!isAdmin) return;
+      void fetchFirestoreAdminAccounts();
+      if (!hasAnyAdminCred) return;
       if (!silent) setOverviewLoading(true);
       try {
         const res = await fetch('/api/admin/overview', {
@@ -265,7 +355,7 @@ export function SettingsAdminView({
         if (!silent) setOverviewLoading(false);
       }
     },
-    [isAdmin, hasAnyAdminCred, buildAdminHeaders]
+    [isAdmin, hasAnyAdminCred, buildAdminHeaders, fetchFirestoreAdminAccounts]
   );
 
   useEffect(() => {
@@ -408,37 +498,232 @@ export function SettingsAdminView({
     }
   };
 
+  const syncFirestoreVipEntitlement = async (
+    targetUid: string | null | undefined,
+    grant: boolean,
+    durationDays = 30
+  ) => {
+    if (!targetUid || !user || !isAdmin) return;
+    try {
+      const expiresAtMs = grant
+        ? Date.now() + Math.max(1, Math.min(365, durationDays)) * 24 * 60 * 60 * 1000
+        : 1;
+      await setDoc(doc(db, 'vipEntitlements', targetUid), {
+        uid: targetUid,
+        plan: 'vip_premium_30d',
+        active: grant,
+        source: 'admin',
+        expiresAtMs,
+        grantedBy: (user.email || user.uid).slice(0, 160),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      if (!isTransientFirestoreOfflineError(err)) {
+        handleFirestoreError(err, OperationType.WRITE, `vipEntitlements/${targetUid}`);
+      }
+    }
+  };
+
+  const mergedAccounts = (() => {
+    const byKey = new Map<string, AdminAccountSummary>();
+    for (const acc of adminAccounts) {
+      byKey.set(acc.phoneKey, { ...acc });
+    }
+    for (const fsAcc of firestoreAccounts) {
+      const existing = byKey.get(fsAcc.phoneKey);
+      if (!existing) {
+        byKey.set(fsAcc.phoneKey, fsAcc);
+      } else {
+        const mergedIsVip = existing.vipDisabled
+          ? false
+          : fsAcc.vipDisabled && !existing.isVip
+            ? false
+            : existing.isVip || fsAcc.isVip;
+        const mergedExpires = Math.max(
+          existing.vipExpiresAtMs || 0,
+          fsAcc.vipExpiresAtMs || 0
+        );
+        byKey.set(fsAcc.phoneKey, {
+          ...existing,
+          uid: fsAcc.uid || existing.uid || null,
+          displayName: fsAcc.displayName || existing.displayName || null,
+          email: fsAcc.email || existing.email || null,
+          accountType: existing.accountType || fsAcc.accountType,
+          isAdmin: existing.isAdmin || fsAcc.isAdmin,
+          isVip: existing.isAdmin || fsAcc.isAdmin ? true : mergedIsVip,
+          vipDisabled:
+            existing.isAdmin || fsAcc.isAdmin
+              ? false
+              : existing.vipDisabled || (!existing.isVip && fsAcc.vipDisabled),
+          vipExpiresAtMs: mergedIsVip && mergedExpires > 0 ? mergedExpires : null,
+        });
+      }
+    }
+    const q = accountSearch.trim().toLowerCase();
+    return Array.from(byKey.values())
+      .filter((acc) => {
+        if (!q) return true;
+        return (
+          (acc.accountPhone || '').toLowerCase().includes(q) ||
+          (acc.email || '').toLowerCase().includes(q) ||
+          (acc.displayName || '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;
+        if (a.isVip !== b.isVip) return a.isVip ? -1 : 1;
+        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+      });
+  })();
+
   const handleAccountVipAction = async (
     account: AdminAccountSummary,
-    action: 'grant_30d' | 'disable'
+    action: 'grant_30d' | 'disable' | 'revoke',
+    durationDays = 30
   ) => {
-    if (!hasAnyAdminCred) return;
+    const isGrant = action === 'grant_30d';
+    const isEmailAccount =
+      account.accountType === 'email' ||
+      Boolean(account.email && account.email.includes('@')) ||
+      account.phoneKey.startsWith('email:');
+    const targetLabel = account.email || account.accountPhone;
     setAccountActionKey(account.phoneKey);
     try {
-      const res = await fetch('/api/admin/accounts/vip', {
-        method: 'POST',
-        headers: buildAdminHeaders(true),
-        body: JSON.stringify({ phoneKey: account.phoneKey, action }),
-      });
-      const json = await parseJsonSafe<{
-        ok?: boolean;
-        accounts?: AdminAccountSummary[];
-        error?: string;
-      }>(res);
-      if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
-      if (Array.isArray(json?.accounts)) {
-        setAdminAccounts(json.accounts);
+      let updatedServer = false;
+      if (hasAnyAdminCred && !account.phoneKey.startsWith('uid:')) {
+        const res = await fetch('/api/admin/accounts/vip', {
+          method: 'POST',
+          headers: buildAdminHeaders(true),
+          body: JSON.stringify({
+            accountType: isEmailAccount ? 'email' : 'phone',
+            email: isEmailAccount ? account.email || account.accountPhone : undefined,
+            phoneKey: account.phoneKey,
+            action: isGrant ? 'grant' : 'revoke',
+            durationDays,
+          }),
+        });
+        const json = await parseJsonSafe<{
+          ok?: boolean;
+          accounts?: AdminAccountSummary[];
+          error?: string;
+        }>(res);
+        if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+        if (Array.isArray(json?.accounts)) {
+          setAdminAccounts(json.accounts);
+        }
+        updatedServer = true;
       }
+
+      if (account.uid) {
+        await syncFirestoreVipEntitlement(account.uid, isGrant, durationDays);
+      } else if (!updatedServer) {
+        throw new Error('Synchronisez votre session administrateur pour modifier ce compte.');
+      }
+
       await fetchAdminOverview(true);
       setAdminMsg(
-        action === 'grant_30d'
-          ? `Numéro ${account.accountPhone} validé VIP pour 30 jours.`
-          : `Numéro ${account.accountPhone} désactivé — Pas de VIP.`
+        isGrant
+          ? `Compte ${targetLabel} ajouté en VIP pour ${durationDays} jour(s).`
+          : `Accès VIP retiré pour ${targetLabel}.`
       );
     } catch (err) {
       setAdminMsg(err instanceof Error ? err.message : 'Erreur gestion compte.');
     } finally {
       setAccountActionKey(null);
+    }
+  };
+
+  const handleConfirmRevokeAccount = async () => {
+    if (!pendingRevokeAccount || revokeSubmitting) return;
+    setRevokeSubmitting(true);
+    try {
+      await handleAccountVipAction(pendingRevokeAccount, 'revoke');
+      setPendingRevokeAccount(null);
+    } finally {
+      setRevokeSubmitting(false);
+    }
+  };
+
+  const handleAddVipAccountSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!hasAnyAdminCred && !(isAdmin && user)) {
+      setAdminMsg('Connectez-vous en tant qu’administrateur pour ajouter un compte VIP.');
+      return;
+    }
+    const safeDays = Math.max(1, Math.min(365, Number(vipAddDays) || 30));
+    setVipAddBusy(true);
+    setAdminMsg(null);
+    try {
+      if (vipAddType === 'email') {
+        const cleanEmail = vipAddEmail.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+          throw new Error('Veuillez saisir une adresse e-mail valide.');
+        }
+        const matchedFs = firestoreAccounts.find(
+          (a) => (a.email || '').toLowerCase() === cleanEmail
+        );
+        if (hasAnyAdminCred) {
+          const res = await fetch('/api/admin/accounts/vip', {
+            method: 'POST',
+            headers: buildAdminHeaders(true),
+            body: JSON.stringify({
+              accountType: 'email',
+              email: cleanEmail,
+              action: 'grant',
+              durationDays: safeDays,
+            }),
+          });
+          const json = await parseJsonSafe<{
+            accounts?: AdminAccountSummary[];
+            error?: string;
+          }>(res);
+          if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+          if (Array.isArray(json?.accounts)) {
+            setAdminAccounts(json.accounts);
+          }
+        }
+        if (matchedFs?.uid) {
+          await syncFirestoreVipEntitlement(matchedFs.uid, true, safeDays);
+        }
+        setVipAddEmail('');
+        await fetchAdminOverview(true);
+        setAdminMsg(
+          `Compte ${cleanEmail} activé en VIP pour ${safeDays} jour(s).`
+        );
+      } else {
+        const digits = vipAddPhone.replace(/\D/g, '');
+        if (digits.length < 6 || digits.length > 15) {
+          throw new Error('Veuillez saisir un numéro de téléphone valide.');
+        }
+        const phoneKey = `${vipAddCountry}:${digits}`;
+        const res = await fetch('/api/admin/accounts/vip', {
+          method: 'POST',
+          headers: buildAdminHeaders(true),
+          body: JSON.stringify({
+            accountType: 'phone',
+            phoneKey,
+            action: 'grant',
+            durationDays: safeDays,
+          }),
+        });
+        const json = await parseJsonSafe<{
+          accounts?: AdminAccountSummary[];
+          error?: string;
+        }>(res);
+        if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
+        if (Array.isArray(json?.accounts)) {
+          setAdminAccounts(json.accounts);
+        }
+        setVipAddPhone('');
+        await fetchAdminOverview(true);
+        setAdminMsg(
+          `Compte ${vipAddCountry} ${digits} activé en VIP pour ${safeDays} jour(s).`
+        );
+      }
+    } catch (err) {
+      setAdminMsg(err instanceof Error ? err.message : 'Erreur lors de l’ajout VIP.');
+    } finally {
+      setVipAddBusy(false);
     }
   };
 
@@ -971,7 +1256,7 @@ export function SettingsAdminView({
               {(
                 [
                   { id: 'payments', label: `Paiements${mergedPayments.length ? ` (${mergedPayments.length})` : ''}` },
-                  { id: 'accounts', label: `Comptes${adminAccounts.length ? ` (${adminAccounts.length})` : ''}` },
+                  { id: 'accounts', label: `Comptes${mergedAccounts.length ? ` (${mergedAccounts.length})` : ''}` },
                   { id: 'codes', label: `Codes VIP${adminCodes.length ? ` (${adminCodes.length})` : ''}` },
                   { id: 'matches', label: 'Matchs' },
                   { id: 'signals', label: 'Signaux' },
@@ -1157,25 +1442,146 @@ export function SettingsAdminView({
           )}
 
           {adminTab === 'accounts' && (
-            <div className="space-y-3">
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                Liste complète des numéros de compte enregistrés et payants. Validez 30 jours ou désactivez immédiatement l&apos;accès VIP d&apos;un numéro.
+            <div className="space-y-4">
+              {/* Formulaire admin : Ajouter un compte en VIP */}
+              <form
+                onSubmit={(e) => void handleAddVipAccountSubmit(e)}
+                className="p-4 sm:p-5 rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-200 dark:border-blue-500/25 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Crown className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
+                    <h3 className="font-display text-sm font-bold text-slate-900 dark:text-slate-100">
+                      Ajouter un compte en VIP
+                    </h3>
+                  </div>
+                  <div className="flex items-center rounded-lg bg-white dark:bg-[#0B172E] border border-blue-200 dark:border-blue-500/25 p-0.5 text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setVipAddType('email')}
+                      className={`px-2.5 py-1 rounded-md transition-colors inline-flex items-center gap-1 ${
+                        vipAddType === 'email'
+                          ? 'bg-blue-600 text-white'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <Mail className="w-3 h-3" aria-hidden="true" />
+                      <span>E-mail</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVipAddType('phone')}
+                      className={`px-2.5 py-1 rounded-md transition-colors inline-flex items-center gap-1 ${
+                        vipAddType === 'phone'
+                          ? 'bg-blue-600 text-white'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      <Phone className="w-3 h-3" aria-hidden="true" />
+                      <span>Téléphone</span>
+                    </button>
+                  </div>
+                </div>
+
+                {vipAddType === 'email' ? (
+                  <input
+                    type="email"
+                    required
+                    value={vipAddEmail}
+                    onChange={(e) => setVipAddEmail(e.target.value)}
+                    placeholder="exemple@gmail.com"
+                    className="w-full px-3 py-2.5 text-xs rounded-xl bg-white dark:bg-[#0B172E] border border-blue-200 dark:border-blue-500/25 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+                  />
+                ) : (
+                  <div className="flex gap-2">
+                    <select
+                      aria-label="Indicatif pays"
+                      value={vipAddCountry}
+                      onChange={(e) => setVipAddCountry(e.target.value)}
+                      className="px-2.5 py-2.5 text-xs font-mono rounded-xl bg-white dark:bg-[#0B172E] border border-blue-200 dark:border-blue-500/25 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+                    >
+                      {COUNTRIES_LIST.map((c) => (
+                        <option key={c.code + c.name} value={c.code}>
+                          {c.flag} {c.code}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="tel"
+                      required
+                      value={vipAddPhone}
+                      onChange={(e) => setVipAddPhone(e.target.value)}
+                      placeholder="70123456"
+                      className="flex-1 min-w-0 px-3 py-2.5 text-xs font-mono rounded-xl bg-white dark:bg-[#0B172E] border border-blue-200 dark:border-blue-500/25 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[7, 30, 90, 365].map((days) => (
+                      <button
+                        key={days}
+                        type="button"
+                        onClick={() => setVipAddDays(days)}
+                        className={`px-2.5 py-1.5 text-[11px] font-mono font-bold rounded-lg border transition-colors ${
+                          vipAddDays === days
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-white dark:bg-[#0B172E] text-slate-600 dark:text-slate-300 border-blue-200 dark:border-blue-500/25'
+                        }`}
+                      >
+                        {days === 365 ? '1 an' : `${days}j`}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={vipAddBusy}
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-2 text-xs font-bold rounded-xl bg-blue-600 dark:bg-blue-500 text-white hover:bg-blue-500 dark:hover:bg-blue-400 transition-colors disabled:opacity-50"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{vipAddBusy ? 'Activation…' : 'Ajouter en VIP'}</span>
+                  </button>
+                </div>
+              </form>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="text-xs text-slate-500 dark:text-slate-400">
+                  {mergedAccounts.length} compte(s) · Ajoutez ou retirez l&apos;accès VIP d&apos;un utilisateur E-mail, Google ou Téléphone.
+                </div>
+                <div className="relative sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                  <input
+                    type="text"
+                    value={accountSearch}
+                    onChange={(e) => setAccountSearch(e.target.value)}
+                    placeholder="Rechercher e-mail ou numéro…"
+                    className="w-full pl-8 pr-3 py-2 text-xs rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/20 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
               </div>
-              {adminAccounts.length === 0 ? (
+
+              {mergedAccounts.length === 0 ? (
                 <div className="p-6 rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/15 text-center text-xs text-slate-500 dark:text-slate-400">
-                  Aucun numéro de compte enregistré pour le moment.
+                  Aucun compte trouvé pour cette recherche.
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  {adminAccounts.map((acc) => {
+                  {mergedAccounts.map((acc) => {
                     const busy = accountActionKey === acc.phoneKey;
+                    const isEmail =
+                      acc.accountType === 'email' ||
+                      Boolean(acc.email) ||
+                      acc.phoneKey.startsWith('email:');
                     const statusText = acc.isAdmin
                       ? 'Administrateur · VIP illimité'
                       : acc.vipDisabled
-                        ? 'Désactivé · Pas de VIP'
+                        ? 'VIP retiré · Compte gratuit'
                         : acc.isVip && acc.vipExpiresAtMs
-                          ? `VIP Validé · jusqu’au ${new Date(acc.vipExpiresAtMs).toLocaleDateString('fr-FR')}`
-                          : 'Pas de VIP';
+                          ? `VIP actif · jusqu’au ${new Date(acc.vipExpiresAtMs).toLocaleDateString('fr-FR')}`
+                          : acc.isVip
+                            ? 'VIP actif'
+                            : 'Compte gratuit';
                     return (
                       <div
                         key={acc.phoneKey}
@@ -1183,8 +1589,13 @@ export function SettingsAdminView({
                       >
                         <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                              {acc.accountPhone}
+                            {isEmail ? (
+                              <Mail className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+                            ) : (
+                              <Phone className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+                            )}
+                            <span className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100 break-all">
+                              {acc.email || acc.accountPhone}
                             </span>
                             <span aria-hidden="true" className="text-slate-400">·</span>
                             <span
@@ -1192,7 +1603,7 @@ export function SettingsAdminView({
                                 acc.vipDisabled
                                   ? 'text-red-600 dark:text-red-400'
                                   : acc.isVip || acc.isAdmin
-                                    ? 'text-blue-600 dark:text-sky-400'
+                                    ? 'text-emerald-600 dark:text-emerald-400'
                                     : 'text-slate-500 dark:text-slate-400'
                               }`}
                             >
@@ -1200,9 +1611,12 @@ export function SettingsAdminView({
                             </span>
                           </div>
                           <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                            {acc.displayName ? `${acc.displayName} · ` : ''}
                             {acc.paymentsCount > 0
                               ? `${acc.paymentsCount} paiement(s) · dernier : ${acc.lastPaymentRef ?? '—'} (${acc.lastPaymentStatus ?? '—'}${acc.lastPaymentDate ? ` · ${acc.lastPaymentDate}` : ''})`
-                              : 'Aucun paiement soumis'}
+                              : acc.uid
+                                ? 'Compte Google / Firebase'
+                                : 'Aucun paiement soumis'}
                           </div>
                         </div>
 
@@ -1211,21 +1625,23 @@ export function SettingsAdminView({
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() => void handleAccountVipAction(acc, 'grant_30d')}
+                              onClick={() => void handleAccountVipAction(acc, 'grant_30d', 30)}
                               className="inline-flex items-center gap-1 min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 dark:bg-blue-500 text-white hover:bg-blue-500 dark:hover:bg-blue-400 transition-colors disabled:opacity-50"
                             >
                               <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Valider 30 jours</span>
+                              <span>{acc.isVip ? 'Prolonger 30j' : 'Ajouter VIP 30j'}</span>
                             </button>
-                            <button
-                              type="button"
-                              disabled={busy || acc.vipDisabled}
-                              onClick={() => void handleAccountVipAction(acc, 'disable')}
-                              className="inline-flex items-center gap-1 min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-red-600/15 text-red-700 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white transition-colors disabled:opacity-45"
-                            >
-                              <Ban className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Désactiver (Pas de VIP)</span>
-                            </button>
+                            {(acc.isVip || !acc.vipDisabled) && (
+                              <button
+                                type="button"
+                                disabled={busy || acc.vipDisabled}
+                                onClick={() => setPendingRevokeAccount(acc)}
+                                className="inline-flex items-center gap-1 min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-red-600/15 text-red-700 dark:text-red-400 border border-red-500/30 hover:bg-red-600 hover:text-white transition-colors disabled:opacity-45"
+                              >
+                                <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Retirer VIP</span>
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1848,6 +2264,58 @@ export function SettingsAdminView({
           </div>
         );
       })()}
+
+      {pendingRevokeAccount && (
+        <div
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="revoke-vip-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !revokeSubmitting) {
+              setPendingRevokeAccount(null);
+            }
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0B172E] border border-red-500/30 shadow-2xl p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-500/15 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                <Ban className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <h3
+                  id="revoke-vip-title"
+                  className="font-display text-base font-bold text-slate-900 dark:text-white"
+                >
+                  Retirer l’accès VIP ?
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Le compte <span className="font-mono font-bold text-slate-900 dark:text-white break-all">{pendingRevokeAccount.email || pendingRevokeAccount.accountPhone}</span> repassera immédiatement en compte gratuit et perdra l’accès aux matchs détaillés et au VIP Élite.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={revokeSubmitting}
+                onClick={() => setPendingRevokeAccount(null)}
+                className="min-h-[40px] px-4 py-2 text-xs font-semibold rounded-xl border border-blue-200 dark:border-blue-500/25 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#0F203D] transition-colors disabled:opacity-50"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                disabled={revokeSubmitting}
+                onClick={() => void handleConfirmRevokeAccount()}
+                className="min-h-[40px] px-4 py-2 text-xs font-bold rounded-xl bg-red-600 hover:bg-red-500 text-white transition-colors inline-flex items-center gap-1.5 disabled:opacity-60"
+              >
+                <Ban className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{revokeSubmitting ? 'Retrait…' : 'Confirmer le retrait VIP'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -51,12 +51,28 @@ function parseFirstHalfScore(scoreAdd?: string): { s1: number; s2: number } | nu
   return { s1, s2 };
 }
 
-function findSubGameTotal(subGame: FinishedSubGameRaw[] | undefined, regex: RegExp): number | null {
+function findSubGameStat(
+  subGame: FinishedSubGameRaw[] | undefined,
+  regex: RegExp,
+  side: 'total' | 'home' | 'away' = 'total',
+  isFirstHalf = false
+): number | null {
   if (!Array.isArray(subGame)) return null;
-  const found = subGame.find((sg) => sg.title && regex.test(sg.title));
+  const found = subGame.find((sg) => {
+    if (!sg.title || !regex.test(sg.title)) return false;
+    const htTitle = /1[eè]re\s*mi[- ]?temps|1st\s*half|1re\s*mi[- ]?temps|1re\s*mt|half/i.test(sg.title);
+    return isFirstHalf ? htTitle : !htTitle;
+  });
   if (!found || !found.score) return null;
   const parsed = parseColonScore(found.score);
-  return parsed ? parsed.s1 + parsed.s2 : null;
+  if (!parsed) return null;
+  if (side === 'home') return parsed.s1;
+  if (side === 'away') return parsed.s2;
+  return parsed.s1 + parsed.s2;
+}
+
+function findSubGameTotal(subGame: FinishedSubGameRaw[] | undefined, regex: RegExp): number | null {
+  return findSubGameStat(subGame, regex, 'total', false);
 }
 
 function extractLineAndDir(prediction: string): { isOver: boolean; line: number } | null {
@@ -215,23 +231,57 @@ function evaluateSingleClause(
   const normClause = normalizeTeamName(clause);
   const catLower = marketCategory.toLowerCase();
 
+  // Shots on target (Tirs cadrés) — total, home, away, full-time or 1st half
+  if (/tirs?\s*cadr|shots?\s*on\s*target/i.test(`${clause} ${catLower}`)) {
+    const isHT = /1[eè]re\s*mt|1st\s*half|mi[- ]?temps/i.test(`${clause} ${catLower}`);
+    const mentionsHome = normHome.length >= 3 && normClause.includes(normHome);
+    const mentionsAway = normAway.length >= 3 && normClause.includes(normAway);
+    const side: 'total' | 'home' | 'away' =
+      mentionsHome && !mentionsAway ? 'home' : mentionsAway && !mentionsHome ? 'away' : 'total';
+    const statVal = findSubGameStat(subGame, /tirs?\s*cadr|shots?\s*on\s*target/i, side, isHT);
+    const ld = extractLineAndDir(clause);
+    if (statVal === null || !ld) return null;
+    if (statVal === ld.line) return null;
+    return (ld.isOver ? statVal > ld.line : statVal < ld.line) ? 'won' : 'lost';
+  }
+
+  // Touches (Throw-ins) — total, home, away, full-time or 1st half
+  if (/touche|throw[- ]?in/i.test(`${clause} ${catLower}`)) {
+    const isHT = /1[eè]re\s*mt|1st\s*half|mi[- ]?temps/i.test(`${clause} ${catLower}`);
+    const mentionsHome = normHome.length >= 3 && normClause.includes(normHome);
+    const mentionsAway = normAway.length >= 3 && normClause.includes(normAway);
+    const side: 'total' | 'home' | 'away' =
+      mentionsHome && !mentionsAway ? 'home' : mentionsAway && !mentionsHome ? 'away' : 'total';
+    const statVal = findSubGameStat(subGame, /touche|throw[- ]?in/i, side, isHT);
+    const ld = extractLineAndDir(clause);
+    if (statVal === null || !ld) return null;
+    if (statVal === ld.line) return null;
+    return (ld.isOver ? statVal > ld.line : statVal < ld.line) ? 'won' : 'lost';
+  }
+
   // Corners / Cartons / Fautes subgames
-  if (/corner|coin/i.test(clause) || /corner/i.test(catLower)) {
+  if (/corner|coin/i.test(clause) || (/corner/i.test(catLower) && !/but|goal/i.test(clause))) {
     const totalCorners = findSubGameTotal(subGame, /corner|coin/i);
     const ld = extractLineAndDir(clause);
     if (totalCorners === null || !ld) return null;
     return (ld.isOver ? totalCorners > ld.line : totalCorners < ld.line) ? 'won' : 'lost';
   }
-  if (/carton|jaune|yellow|card/i.test(clause) || /carton/i.test(catLower)) {
+  if (/carton|jaune|yellow|card/i.test(clause) || (/carton/i.test(catLower) && !/but|goal/i.test(clause))) {
     const totalCards = findSubGameTotal(subGame, /jaune|yellow|carton|card/i);
     const ld = extractLineAndDir(clause);
     if (totalCards === null || !ld) return null;
     return (ld.isOver ? totalCards > ld.line : totalCards < ld.line) ? 'won' : 'lost';
   }
-  if (/faute|foul/i.test(clause) || /faute/i.test(catLower)) {
-    const totalFouls = findSubGameTotal(subGame, /faute|foul/i);
+  if (/faute|foul/i.test(clause) || (/faute/i.test(catLower) && !/but|goal/i.test(clause))) {
+    const isHT = /1[eè]re\s*mt|1st\s*half|mi[- ]?temps/i.test(`${clause} ${catLower}`);
+    const mentionsHome = normHome.length >= 3 && normClause.includes(normHome);
+    const mentionsAway = normAway.length >= 3 && normClause.includes(normAway);
+    const side: 'total' | 'home' | 'away' =
+      mentionsHome && !mentionsAway ? 'home' : mentionsAway && !mentionsHome ? 'away' : 'total';
+    const totalFouls = findSubGameStat(subGame, /faute|foul/i, side, isHT);
     const ld = extractLineAndDir(clause);
     if (totalFouls === null || !ld) return null;
+    if (totalFouls === ld.line) return null;
     return (ld.isOver ? totalFouls > ld.line : totalFouls < ld.line) ? 'won' : 'lost';
   }
 
@@ -263,8 +313,11 @@ function evaluateSingleClause(
     }
   }
 
-  // BTTS
-  if (/btts|les deux|both teams|marquent/i.test(clause) || /btts/i.test(catLower)) {
+  // BTTS (check clause text first so "Plus de 2.5 buts" inside a BTTS combo falls through to Total Goals)
+  if (
+    /btts|les\s*(?:2|deux)|both\s*teams|marquent/i.test(clause) ||
+    (/btts/i.test(catLower) && !/but|goal/i.test(clause))
+  ) {
     const isNo = /\bnon\b|\bno\b/i.test(clause);
     const both = s1 > 0 && s2 > 0;
     return (isNo ? !both : both) ? 'won' : 'lost';
@@ -347,6 +400,22 @@ export function evaluateVipHistoryEntry(
   }
 
   if (entry.category === 'first_half') {
+    const ld = extractLineAndDir(entry.selection);
+    if (ld) {
+      if (ht) {
+        const htTotal = ht.s1 + ht.s2;
+        if (htTotal === ld.line) {
+          return { status: 'cancelled', finalScore, halfTimeScore };
+        }
+        const won = ld.isOver ? htTotal > ld.line : htTotal < ld.line;
+        return { status: won ? 'won' : 'lost', finalScore, halfTimeScore };
+      }
+      const ftTotal = s1 + s2;
+      if (!ld.isOver && ftTotal < ld.line) {
+        return { status: 'won', finalScore, halfTimeScore };
+      }
+      return null;
+    }
     const p1 = parseColonScore(entry.selection);
     if (ht) {
       const won = p1 !== null && p1.s1 === ht.s1 && p1.s2 === ht.s2;
@@ -361,6 +430,12 @@ export function evaluateVipHistoryEntry(
   if (entry.category === 'corners' || entry.category === 'yellow_cards' || entry.category === 'fouls') {
     const ld = extractLineAndDir(entry.selection);
     if (!ld) return null;
+    const isHT = /1[eè]re\s*mt|1st\s*half|mi[- ]?temps/i.test(`${entry.marketCategory} ${entry.selection}`);
+    const normSel = normalizeTeamName(entry.selection);
+    const mentionsHome = normHome.length >= 3 && normSel.includes(normHome);
+    const mentionsAway = normAway.length >= 3 && normSel.includes(normAway);
+    const side: 'total' | 'home' | 'away' =
+      mentionsHome && !mentionsAway ? 'home' : mentionsAway && !mentionsHome ? 'away' : 'total';
     const rx =
       entry.category === 'corners'
         ? /corner|coin/i
@@ -373,13 +448,32 @@ export function evaluateVipHistoryEntry(
         : entry.category === 'yellow_cards'
           ? 'cart.'
           : 'fautes';
-    const totalStat = findSubGameTotal(match.subGame, rx);
+    const totalStat = findSubGameStat(match.subGame, rx, side, isHT);
     if (totalStat === null) return null;
     const scoreWithStat = `${finalScore} (${totalStat} ${unit})`;
     if (totalStat === ld.line) {
       return { status: 'cancelled', finalScore: scoreWithStat, halfTimeScore };
     }
     const won = ld.isOver ? totalStat > ld.line : totalStat < ld.line;
+    return { status: won ? 'won' : 'lost', finalScore: scoreWithStat, halfTimeScore };
+  }
+
+  // Handle Touches (Throw-ins) directly via subGame before goal-based HT handler
+  if (/touche|throw[- ]?in/i.test(`${entry.marketCategory} ${entry.selection}`)) {
+    const isHT = /1[eè]re\s*mt|1st\s*half|mi[- ]?temps/i.test(`${entry.marketCategory} ${entry.selection}`);
+    const normSel = normalizeTeamName(entry.selection);
+    const mentionsHome = normHome.length >= 3 && normSel.includes(normHome);
+    const mentionsAway = normAway.length >= 3 && normSel.includes(normAway);
+    const side: 'total' | 'home' | 'away' =
+      mentionsHome && !mentionsAway ? 'home' : mentionsAway && !mentionsHome ? 'away' : 'total';
+    const statVal = findSubGameStat(match.subGame, /touche|throw[- ]?in/i, side, isHT);
+    const ld = extractLineAndDir(entry.selection);
+    if (statVal === null || !ld) return null;
+    const scoreWithStat = `${finalScore} (${statVal} touches)`;
+    if (statVal === ld.line) {
+      return { status: 'cancelled', finalScore: scoreWithStat, halfTimeScore };
+    }
+    const won = ld.isOver ? statVal > ld.line : statVal < ld.line;
     return { status: won ? 'won' : 'lost', finalScore: scoreWithStat, halfTimeScore };
   }
 
@@ -397,6 +491,25 @@ export function evaluateVipHistoryEntry(
         }
       }
     }
+  }
+
+  // Handle Shots on Target (1ère MT or FT) directly via subGame before goal-based HT handler
+  if (/tirs?\s*cadr|shots?\s*on\s*target/i.test(`${entry.marketCategory} ${entry.selection}`)) {
+    const isHT = /1[eè]re\s*mt|1st\s*half|mi[- ]?temps/i.test(`${entry.marketCategory} ${entry.selection}`);
+    const normSel = normalizeTeamName(entry.selection);
+    const mentionsHome = normHome.length >= 3 && normSel.includes(normHome);
+    const mentionsAway = normAway.length >= 3 && normSel.includes(normAway);
+    const side: 'total' | 'home' | 'away' =
+      mentionsHome && !mentionsAway ? 'home' : mentionsAway && !mentionsHome ? 'away' : 'total';
+    const statVal = findSubGameStat(match.subGame, /tirs?\s*cadr|shots?\s*on\s*target/i, side, isHT);
+    const ld = extractLineAndDir(entry.selection);
+    if (statVal === null || !ld) return null;
+    const scoreWithStat = `${finalScore} (${statVal} tirs cadr.)`;
+    if (statVal === ld.line) {
+      return { status: 'cancelled', finalScore: scoreWithStat, halfTimeScore };
+    }
+    const won = ld.isOver ? statVal > ld.line : statVal < ld.line;
+    return { status: won ? 'won' : 'lost', finalScore: scoreWithStat, halfTimeScore };
   }
 
   // Handle 1ère MT Over/Under, BTTS, or 1X2 selections against the real first-half score (never FT)

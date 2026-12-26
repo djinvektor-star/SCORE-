@@ -22,7 +22,7 @@ const ONBOARDING_SLIDES: OnboardingSlide[] = [
   {
     id: 'sports',
     image: '/assets/aistudio/file_0000000044fc81f483f57ef33156e0f7_41924251.png',
-    alt: 'Football, basket, tennis, hockey — Les vrais championnats, sans matchs virtuels.',
+    alt: 'Football et Basketball — Les vrais championnats, sans matchs virtuels.',
     aspectClass: 'aspect-[1086/1387]',
     hasBakedPasser: true,
     ctaLabel: 'Suivant',

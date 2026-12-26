@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
+  AlertTriangle,
   Bell,
   BellOff,
   CalendarClock,
   CheckCircle2,
+  Clock,
   Flag,
   Flame,
   Gift,
@@ -29,6 +31,7 @@ import {
   type PushClientStatus,
 } from '../lib/webPushClient';
 import { FreeDailyPicksSection } from './FreeDailyPicksSection';
+import { UserReviewsSection } from './UserReviewsSection';
 import type {
   FreeDailyPickItem,
   FreeDailyPicksApiResponse,
@@ -36,6 +39,8 @@ import type {
   VipEliteMultiSportPickItem,
   VipElitePickItem,
   VipEliteSpecialStatItem,
+  VipEliteTomorrowApiResponse,
+  VipEliteTomorrowMatchItem,
   VipHistoryApiResponse,
   VipHistoryEntry,
   VipHistoryStatus,
@@ -66,17 +71,18 @@ const TARGET_COUNTRIES_FALLBACK = [
   'Espagne',
   'Allemagne',
   'Portugal',
-  'Pays-Bas',
-  'Argentine',
-  'Angleterre',
-  'États-Unis',
-  'Mali',
   'France',
-  'Danemark',
-  'Norvège',
-  'Autriche',
   'Italie',
+  'Danemark',
+  'Mali',
+  'Norvège',
   'Turquie',
+  'Pays-Bas',
+  'Autriche',
+  'Belgique',
+  'Brésil',
+  'Angleterre',
+  'Argentine',
 ];
 
 function formatKickoff(unix: number | null | undefined): string {
@@ -135,6 +141,113 @@ function TeamBadge({ name, logo }: { name: string; logo: string | null }) {
       {name.slice(0, 2).toUpperCase()}
     </span>
   );
+}
+
+function TomorrowCrest({
+  name,
+  logo,
+  rank,
+}: {
+  name: string;
+  logo: string | null;
+  rank: number | null;
+}) {
+  const [imgErr, setImgErr] = useState(false);
+  return (
+    <div className="relative inline-flex flex-col items-center">
+      {logo && !imgErr ? (
+        <img
+          src={logo}
+          alt={name}
+          referrerPolicy="no-referrer"
+          onError={() => setImgErr(true)}
+          className="w-14 h-14 sm:w-16 sm:h-16 object-contain rounded-full bg-white dark:bg-[#0B172E] p-1 border border-slate-200/80 dark:border-blue-500/25"
+        />
+      ) : (
+        <span className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-blue-600/12 dark:bg-blue-500/20 text-blue-700 dark:text-sky-300 text-base font-bold inline-flex items-center justify-center border border-slate-200/80 dark:border-blue-500/25">
+          {name.slice(0, 2).toUpperCase()}
+        </span>
+      )}
+      {typeof rank === 'number' && rank > 0 && (
+        <span className="-mt-2.5 px-2 py-0.5 rounded-full bg-white dark:bg-[#0B172E] border border-slate-200 dark:border-blue-500/30 text-[10px] font-semibold text-slate-700 dark:text-slate-200 shadow-2xs tabular-nums whitespace-nowrap">
+          {rank === 1 ? '1er' : `${rank}e`}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function formatTomorrowWeekday(unix: number): string {
+  try {
+    return new Date(unix * 1000).toLocaleDateString('fr-FR', { weekday: 'long' });
+  } catch {
+    return '';
+  }
+}
+
+function formatTomorrowShortDate(unix: number): string {
+  try {
+    return new Date(unix * 1000).toLocaleDateString('fr-FR', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return '';
+  }
+}
+
+const TOMORROW_RELEASE_LEAD_SEC = 4 * 3600;
+
+function formatTomorrowReleaseMeta(
+  kickoffUnix: number,
+  nowMs: number
+): {
+  isReady: boolean;
+  releaseTime: string;
+  releaseDayLabel: string;
+  countdownText: string | null;
+} {
+  const releaseUnix = kickoffUnix - TOMORROW_RELEASE_LEAD_SEC;
+  const releaseMs = releaseUnix * 1000;
+  const releaseDate = new Date(releaseMs);
+  let releaseTime = '--:--';
+  let releaseDayLabel = '';
+  try {
+    releaseTime = releaseDate.toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const nowDate = new Date(nowMs);
+    const tomorrowDate = new Date(nowMs + 86400 * 1000);
+    if (releaseDate.toDateString() === nowDate.toDateString()) {
+      releaseDayLabel = "aujourd'hui";
+    } else if (releaseDate.toDateString() === tomorrowDate.toDateString()) {
+      releaseDayLabel = 'demain';
+    } else {
+      releaseDayLabel = releaseDate.toLocaleDateString('fr-FR', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      });
+    }
+  } catch {
+    // Fallback gracefully
+  }
+  const diffSec = Math.floor((releaseMs - nowMs) / 1000);
+  if (diffSec <= 0) {
+    return { isReady: true, releaseTime, releaseDayLabel, countdownText: null };
+  }
+  const totalMin = Math.max(1, Math.ceil(diffSec / 60));
+  const hours = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  const countdownText =
+    hours > 0
+      ? mins > 0
+        ? `Dans ${hours}h ${String(mins).padStart(2, '0')}min`
+        : `Dans ${hours}h`
+      : `Dans ${mins} min`;
+  return { isReady: false, releaseTime, releaseDayLabel, countdownText };
 }
 
 function riskStyle(risk: VipElitePickItem['riskLevel']): {
@@ -222,8 +335,19 @@ export function VipDailyPackSection({
   onReloadFree,
   onOpenFreePick,
 }: VipDailyPackSectionProps) {
-  const [viewMode, setViewMode] = useState<'daily' | 'history'>(initialViewMode);
-  const [filter, setFilter] = useState<'all' | 'priority' | 'fallback'>('all');
+  const [viewMode, setViewMode] = useState<'daily' | 'tomorrow' | 'history'>(initialViewMode);
+  const [tomorrowData, setTomorrowData] = useState<VipEliteTomorrowApiResponse | null>(null);
+  const [tomorrowLoading, setTomorrowLoading] = useState(false);
+  const [tomorrowError, setTomorrowError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [selectedFamily, setSelectedFamily] = useState<string>('all');
+
+  useEffect(() => {
+    if (viewMode !== 'tomorrow') return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, [viewMode]);
   const [highConfidenceOnly, setHighConfidenceOnly] = useState(false);
   const [showFreeOnly, setShowFreeOnly] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<'all' | 'won' | 'lost' | 'cancelled'>('all');
@@ -242,12 +366,35 @@ export function VipDailyPackSection({
   } | null>(null);
   const [adminPushBusy, setAdminPushBusy] = useState<'daily' | 'results' | 'test' | null>(null);
 
+  const loadTomorrowMatches = async (force = false) => {
+    setTomorrowLoading(true);
+    setTomorrowError(null);
+    try {
+      const res = await fetch(`/api/vip-elite/tomorrow${force ? '?force=1' : ''}`, {
+        headers: apiHeaders,
+      });
+      const json = (await res.json().catch(() => ({}))) as VipEliteTomorrowApiResponse & {
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(json?.error || `HTTP ${res.status}`);
+      }
+      setTomorrowData(json);
+    } catch (err) {
+      setTomorrowError(
+        err instanceof Error ? err.message : 'Impossible de charger les matchs de demain.'
+      );
+    } finally {
+      setTomorrowLoading(false);
+    }
+  };
+
   useEffect(() => {
     setViewMode(initialViewMode);
   }, [initialViewMode]);
 
   useEffect(() => {
-    setFilter('all');
+    setSelectedFamily('all');
     setHighConfidenceOnly(false);
     setShowFreeOnly(false);
   }, [eliteData?.dateKey]);
@@ -369,8 +516,6 @@ export function VipDailyPackSection({
   const foulsSpecialPicks = eliteData?.foulsSpecialPicks ?? [];
   const cornersSpecialPicks = eliteData?.cornersSpecialPicks ?? [];
   const basketballPicks = eliteData?.basketballPicks ?? [];
-  const tennisPicks = eliteData?.tennisPicks ?? [];
-  const hockeyPicks = eliteData?.hockeyPicks ?? [];
   const safePick = eliteData?.safePick ?? null;
   const specialStatTotal =
     yellowCardsSpecialPicks.length + foulsSpecialPicks.length + cornersSpecialPicks.length;
@@ -403,8 +548,6 @@ export function VipDailyPackSection({
     highExactScorePicks.length +
     specialStatTotal +
     basketballPicks.length +
-    tennisPicks.length +
-    hockeyPicks.length +
     (safePick ? 1 : 0);
 
   const highConfidenceCount = useMemo(() => {
@@ -418,8 +561,6 @@ export function VipDailyPackSection({
       foulsSpecialPicks.filter((item) => isAbove80(item.probability)).length +
       cornersSpecialPicks.filter((item) => isAbove80(item.probability)).length +
       basketballPicks.filter((item) => isAbove80(item.probability)).length +
-      tennisPicks.filter((item) => isAbove80(item.probability)).length +
-      hockeyPicks.filter((item) => isAbove80(item.probability)).length +
       (safePick && isAbove80(safePick.probability) ? 1 : 0)
     );
   }, [
@@ -430,8 +571,6 @@ export function VipDailyPackSection({
     foulsSpecialPicks,
     cornersSpecialPicks,
     basketballPicks,
-    tennisPicks,
-    hockeyPicks,
     safePick,
   ]);
 
@@ -480,17 +619,28 @@ export function VipDailyPackSection({
   const visibleSpecialStatTotal =
     visibleYellowCards.length + visibleFouls.length + visibleCorners.length;
 
+  const marketFamilies = useMemo(() => {
+    if (!unlocked) return [] as Array<{ label: string; count: number }>;
+    const counts = new Map<string, number>();
+    for (const p of picks) {
+      const fam = (p.marketFamily || p.marketCategory || '').trim();
+      if (!fam) continue;
+      counts.set(fam, (counts.get(fam) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .map(([label, count]) => ({ label, count }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'fr'));
+  }, [picks, unlocked]);
+
   const filteredPicks = useMemo(() => {
     const base =
-      filter === 'priority'
-        ? picks.filter((p) => p.isPriorityLeague)
-        : filter === 'fallback'
-          ? picks.filter((p) => !p.isPriorityLeague)
-          : picks;
+      selectedFamily !== 'all'
+        ? picks.filter((p) => (p.marketFamily || p.marketCategory || '').trim() === selectedFamily)
+        : picks;
     return highConfidenceOnly
       ? base.filter((p) => isAbove80(p.probability))
       : base;
-  }, [picks, filter, highConfidenceOnly]);
+  }, [picks, selectedFamily, highConfidenceOnly]);
 
   const visibleBasketballPicks = useMemo(
     () =>
@@ -500,27 +650,10 @@ export function VipDailyPackSection({
     [basketballPicks, highConfidenceOnly]
   );
 
-  const visibleTennisPicks = useMemo(
-    () =>
-      highConfidenceOnly
-        ? tennisPicks.filter((item) => isAbove80(item.probability))
-        : tennisPicks,
-    [tennisPicks, highConfidenceOnly]
-  );
-
-  const visibleHockeyPicks = useMemo(
-    () =>
-      highConfidenceOnly
-        ? hockeyPicks.filter((item) => isAbove80(item.probability))
-        : hockeyPicks,
-    [hockeyPicks, highConfidenceOnly]
-  );
-
   const visibleSafePick =
     safePick && (!highConfidenceOnly || isAbove80(safePick.probability)) ? safePick : null;
 
-  const visibleMultiSportTotal =
-    visibleBasketballPicks.length + visibleTennisPicks.length + visibleHockeyPicks.length;
+  const visibleMultiSportTotal = visibleBasketballPicks.length;
 
   const visibleTotalSignals =
     filteredPicks.length +
@@ -530,8 +663,11 @@ export function VipDailyPackSection({
     visibleMultiSportTotal +
     (visibleSafePick ? 1 : 0);
 
-  const priorityCount = picks.filter((p) => p.isPriorityLeague).length;
-  const fallbackCount = picks.length - priorityCount;
+  const targetCount = eliteData?.targetCount ?? eliteData?.maxPicks ?? 15;
+  const minOddsRequired = eliteData?.minOddsRequired ?? 1.5;
+  const excludedUnavailable = eliteData?.excludedUnavailableCount ?? 0;
+  const excludedLowOdds = eliteData?.excludedLowOddsCount ?? 0;
+  const showShortfallAlert = totalDailySignals > 0 && totalDailySignals < targetCount;
   const busy = eliteLoading || eliteRefreshing || Boolean(eliteData?.generating);
   const displayError = eliteError || eliteData?.error || null;
 
@@ -579,19 +715,38 @@ export function VipDailyPackSection({
         </div>
       </div>
 
-      {/* View Switcher: Pronostics du jour / Historique */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* View Switcher: Aujourd'hui / Demain / Historique */}
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={() => setViewMode('daily')}
-          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+          className={`min-h-[40px] px-1.5 sm:px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
             viewMode === 'daily'
               ? 'bg-blue-600 dark:bg-blue-500 text-white'
               : 'bg-[#EFF5FF] dark:bg-[#071124] border border-blue-200 dark:border-blue-500/20 text-slate-700 dark:text-slate-300 hover:border-blue-500/50'
           }`}
         >
-          <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">Pronostics du jour</span>
+          <Sparkles className="w-3.5 h-3.5 shrink-0 hidden sm:inline" aria-hidden="true" />
+          <span className="whitespace-nowrap">Aujourd&apos;hui</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setViewMode('tomorrow');
+            if (!tomorrowData && !tomorrowLoading) {
+              void loadTomorrowMatches(false);
+            }
+          }}
+          className={`min-h-[40px] px-1.5 sm:px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
+            viewMode === 'tomorrow'
+              ? 'bg-blue-600 dark:bg-blue-500 text-white'
+              : 'bg-[#EFF5FF] dark:bg-[#071124] border border-blue-200 dark:border-blue-500/20 text-slate-700 dark:text-slate-300 hover:border-blue-500/50'
+          }`}
+        >
+          <CalendarClock className="w-3.5 h-3.5 shrink-0 hidden sm:inline" aria-hidden="true" />
+          <span className="whitespace-nowrap">
+            Demain{tomorrowData ? ` (${tomorrowData.count})` : ''}
+          </span>
         </button>
         <button
           type="button"
@@ -599,14 +754,14 @@ export function VipDailyPackSection({
             setViewMode('history');
             onReloadHistory?.(false);
           }}
-          className={`min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+          className={`min-h-[40px] px-1.5 sm:px-2.5 py-2 rounded-xl text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
             viewMode === 'history'
               ? 'bg-blue-600 dark:bg-blue-500 text-white'
               : 'bg-[#EFF5FF] dark:bg-[#071124] border border-blue-200 dark:border-blue-500/20 text-slate-700 dark:text-slate-300 hover:border-blue-500/50'
           }`}
         >
-          <History className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">
+          <History className="w-3.5 h-3.5 shrink-0 hidden sm:inline" aria-hidden="true" />
+          <span className="whitespace-nowrap">
             Historique ({historyStats.total})
           </span>
         </button>
@@ -730,7 +885,139 @@ export function VipDailyPackSection({
         </div>
       )}
 
-      {viewMode === 'history' ? (
+      {viewMode === 'tomorrow' ? (
+        <div className="space-y-4">
+          {/* Tomorrow header summary */}
+          <div className="rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/20 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-xs font-bold text-slate-900 dark:text-white capitalize">
+                Matchs de demain · {formatDateLabel(tomorrowData?.dateKey)}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                1xBet non vérifié · Prédiction Radar non terminée (indisponible avant le jour du match)
+              </p>
+            </div>
+            <span className="min-h-[32px] px-3 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Liste figée</span>
+            </span>
+          </div>
+
+          {tomorrowError && !tomorrowLoading && (
+            <div className="rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 p-4 text-xs font-medium text-rose-700 dark:text-rose-300">
+              {tomorrowError}
+            </div>
+          )}
+
+          {tomorrowLoading && !tomorrowData ? (
+            <div className="rounded-2xl border border-blue-100 dark:border-blue-500/20 bg-[#F8FAFF] dark:bg-[#071124] p-10 text-center space-y-2">
+              <RefreshCw className="w-5 h-5 animate-spin text-blue-500 mx-auto" aria-hidden="true" />
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Chargement des matchs de demain…
+              </p>
+            </div>
+          ) : (tomorrowData?.matches?.length ?? 0) === 0 ? (
+            <div className="rounded-2xl border border-amber-200 dark:border-amber-500/35 bg-amber-50/70 dark:bg-amber-500/10 p-8 text-center space-y-1.5">
+              <Clock className="w-6 h-6 text-amber-600 dark:text-amber-400 mx-auto" aria-hidden="true" />
+              <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                Aucun match autorisé programmé demain pour le moment
+              </p>
+              <p className="text-xs text-amber-800/80 dark:text-amber-200/75 max-w-sm mx-auto">
+                Dès que le calendrier des {countries.length} championnats autorisés sera publié, les affiches apparaîtront ici.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {(tomorrowData?.matches ?? []).map((m: VipEliteTomorrowMatchItem) => (
+                <article
+                  key={`tomorrow-${m.matchId}`}
+                  className="rounded-2xl border border-slate-200 dark:border-blue-500/25 bg-white dark:bg-[#071124] overflow-hidden shadow-xs flex flex-col"
+                >
+                  {/* Header strip matching screenshot model */}
+                  <div className="bg-slate-100/90 dark:bg-[#0D1C38] px-4 py-2.5 text-center border-b border-slate-200/70 dark:border-blue-500/15">
+                    <div className="text-sm font-semibold text-slate-800 dark:text-white truncate">
+                      {m.homeTeam} vs {m.awayTeam}
+                    </div>
+                    <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {m.countryLabel} · {m.league}
+                    </div>
+                  </div>
+
+                  {/* Center 3-column layout: Home | Time + Date | Away */}
+                  <div className="px-4 py-5 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+                    <div className="flex flex-col items-center text-center min-w-0">
+                      <TomorrowCrest name={m.homeTeam} logo={m.homeLogo} rank={m.homeRank} />
+                      <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-2 leading-tight line-clamp-2">
+                        {m.homeTeam}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-center justify-center text-center px-1 shrink-0">
+                      <div className="font-mono text-2xl sm:text-3xl font-bold tabular-nums text-slate-900 dark:text-white leading-none">
+                        {formatKickoff(m.kickoffUnix)}
+                      </div>
+                      <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 capitalize mt-1.5">
+                        {formatTomorrowWeekday(m.kickoffUnix)}
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        {formatTomorrowShortDate(m.kickoffUnix)}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-center text-center min-w-0">
+                      <TomorrowCrest name={m.awayTeam} logo={m.awayLogo} rank={m.awayRank} />
+                      <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-2 leading-tight line-clamp-2">
+                        {m.awayTeam}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bottom dashed box: per-match scheduled prediction release time */}
+                  <div className="px-4 pb-4 mt-auto">
+                    {(() => {
+                      const rel = formatTomorrowReleaseMeta(m.kickoffUnix, nowMs);
+                      if (rel.isReady) {
+                        return (
+                          <div className="rounded-xl border border-dashed border-emerald-400/50 bg-emerald-50/70 dark:bg-emerald-500/10 px-3 py-2.5 flex items-center justify-center gap-2 text-center">
+                            <CheckCircle2
+                              className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="text-xs text-emerald-800 dark:text-emerald-200">
+                              <strong className="font-semibold">Analyse Radar terminée</strong> · Disponible dans Aujourd&apos;hui
+                            </span>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="rounded-xl border border-dashed border-slate-300 dark:border-blue-500/30 bg-slate-50/70 dark:bg-[#0B172E]/70 px-3 py-2.5 flex flex-col items-center justify-center gap-1 text-center">
+                          <div className="flex items-center justify-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                            <Clock
+                              className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>
+                              <strong className="font-semibold text-slate-900 dark:text-white">
+                                Prédiction terminée {rel.releaseDayLabel} à{' '}
+                                <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                                  {rel.releaseTime}
+                                </span>
+                              </strong>
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                            {rel.countdownText ? `${rel.countdownText} · ` : ''}4h avant le coup d&apos;envoi (1xBet non vérifié)
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : viewMode === 'history' ? (
         <div className="space-y-4">
           {/* Summary KPI strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -902,27 +1189,27 @@ export function VipDailyPackSection({
             Pronostics du jour
           </div>
           <div className="font-mono text-lg font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
-            {picks.length}
+            {totalDailySignals}
             <span className="text-xs font-medium text-slate-400">
               {' '}
-              / {eliteData?.maxPicks ?? 15}
+              / {targetCount}
             </span>
           </div>
         </div>
         <div className="rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/20 p-3">
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            Championnats cibles
+            Cote minimale
           </div>
           <div className="font-mono text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
-            {priorityCount}
+            {minOddsRequired.toFixed(2)}
           </div>
         </div>
         <div className="rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/20 p-3">
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            Matchs complémentaires
+            Championnats autorisés
           </div>
           <div className="font-mono text-lg font-bold tabular-nums text-blue-600 dark:text-sky-400 mt-0.5">
-            {fallbackCount}
+            {countries.length}
           </div>
         </div>
         <div className="rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/20 p-3">
@@ -940,7 +1227,7 @@ export function VipDailyPackSection({
       <div className="rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/20 px-3.5 py-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-600 dark:text-slate-300">
         <span className="inline-flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-400 shrink-0">
           <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>Ligue 1 &amp; Ligue 2 :</span>
+          <span>Premier · Ligue 1 &amp; Ligue 2 ({countries.length}) :</span>
         </span>
         <span className="leading-relaxed">
           {countries.join(' · ')}
@@ -976,28 +1263,65 @@ export function VipDailyPackSection({
             Analyse automatique des matchs du jour…
           </p>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-            Vérification des championnats cibles, des marchés 1xBet disponibles et sélection IA (1 à 15 matchs uniques).
+            Vérification des {countries.length} championnats autorisés, des marchés 1xBet disponibles (cote ≥ {minOddsRequired.toFixed(2)}) et sélection IA (1 meilleur marché par match).
           </p>
         </div>
       )}
 
-      {/* Empty State: No Matches Available Today */}
-      {!busy && !displayError && picks.length === 0 && (
-        <div className="rounded-2xl border border-blue-100 dark:border-blue-500/20 bg-[#F4F8FF] dark:bg-[#071124] py-12 px-4 text-center space-y-2">
-          <CalendarClock
-            className="w-6 h-6 text-slate-400 mx-auto"
+      {/* Empty Alert State: No Matches Available in Allowed Championships */}
+      {!busy && !displayError && totalDailySignals === 0 && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-amber-300 dark:border-amber-500/40 bg-amber-50/80 dark:bg-amber-500/10 py-8 px-4 text-center space-y-2.5"
+        >
+          <AlertTriangle
+            className="w-7 h-7 text-amber-600 dark:text-amber-400 mx-auto"
             aria-hidden="true"
           />
-          <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            Aucun match disponible aujourd&apos;hui
+          <div className="text-sm sm:text-base font-bold text-amber-900 dark:text-amber-200">
+            Aucun match qualifié aujourd&apos;hui (cote ≥ {minOddsRequired.toFixed(2)})
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-            Aucun match de football à venir avec des marchés 1xBet vérifiés n&apos;est disponible pour la journée en cours.
+          <p className="text-xs text-amber-800/90 dark:text-amber-200/80 max-w-md mx-auto leading-relaxed">
+            Aucun match à venir vérifié sur 1xBet n&apos;est qualifié aujourd&apos;hui dans nos {countries.length} championnats autorisés (Premier, Ligue 1 &amp; Ligue 2).
+            {(excludedUnavailable > 0 || excludedLowOdds > 0) && (
+              <>
+                {' '}
+                ({excludedUnavailable > 0 ? `${excludedUnavailable} indisponible${excludedUnavailable > 1 ? 's' : ''} sur 1xBet` : ''}
+                {excludedUnavailable > 0 && excludedLowOdds > 0 ? ' · ' : ''}
+                {excludedLowOdds > 0 ? `${excludedLowOdds} sans cote ≥ ${minOddsRequired.toFixed(2)}` : ''})
+              </>
+            )}
           </p>
         </div>
       )}
 
-      {/* Quick Filters: Tous / Confiance > 80% / Gratuit */}
+      {/* Shortfall Alert State: Fewer than 15 Qualified Matches */}
+      {!busy && !displayError && showShortfallAlert && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50/85 dark:bg-amber-500/10 px-3.5 py-3 flex items-start gap-2.5"
+        >
+          <AlertTriangle
+            className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <div className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed min-w-0">
+            <strong className="font-bold">
+              {totalDailySignals} / {targetCount} matchs qualifiés aujourd&apos;hui
+            </strong>{' '}
+            avec une option 1xBet vérifiée à cote ≥ {minOddsRequired.toFixed(2)}.
+            {(excludedUnavailable > 0 || excludedLowOdds > 0) && (
+              <span className="block text-[11px] text-amber-800/90 dark:text-amber-200/80 mt-0.5">
+                {excludedUnavailable > 0 ? `${excludedUnavailable} match${excludedUnavailable > 1 ? 's' : ''} exclu${excludedUnavailable > 1 ? 's' : ''} (indisponible 1xBet)` : ''}
+                {excludedUnavailable > 0 && excludedLowOdds > 0 ? ' · ' : ''}
+                {excludedLowOdds > 0 ? `${excludedLowOdds} match${excludedLowOdds > 1 ? 's' : ''} sans cote ≥ ${minOddsRequired.toFixed(2)}` : ''}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Quick Filters: Tous / Confiance > 80% / Market Families / Gratuit */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
           {unlocked && totalDailySignals > 0 && (
@@ -1007,10 +1331,11 @@ export function VipDailyPackSection({
                 onClick={() => {
                   setShowFreeOnly(false);
                   setHighConfidenceOnly(false);
+                  setSelectedFamily('all');
                 }}
-                aria-pressed={!showFreeOnly && !highConfidenceOnly}
+                aria-pressed={!showFreeOnly && !highConfidenceOnly && selectedFamily === 'all'}
                 className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors ${
-                  !showFreeOnly && !highConfidenceOnly
+                  !showFreeOnly && !highConfidenceOnly && selectedFamily === 'all'
                     ? 'bg-blue-600 dark:bg-blue-500 text-white'
                     : 'bg-[#EFF5FF] dark:bg-[#071124] border border-blue-200 dark:border-blue-500/20 text-slate-700 dark:text-slate-300 hover:border-blue-500/50'
                 }`}
@@ -1033,6 +1358,27 @@ export function VipDailyPackSection({
                 <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Confiance &gt; 80% ({highConfidenceCount})</span>
               </button>
+              {marketFamilies.map((fam) => {
+                const active = !showFreeOnly && selectedFamily === fam.label;
+                return (
+                  <button
+                    key={fam.label}
+                    type="button"
+                    onClick={() => {
+                      setShowFreeOnly(false);
+                      setSelectedFamily((prev) => (prev === fam.label ? 'all' : fam.label));
+                    }}
+                    aria-pressed={active}
+                    className={`min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors ${
+                      active
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'bg-[#EFF5FF] dark:bg-[#071124] border border-blue-200 dark:border-blue-500/20 text-slate-700 dark:text-slate-300 hover:border-amber-400/60'
+                    }`}
+                  >
+                    {fam.label} ({fam.count})
+                  </button>
+                );
+              })}
             </>
           )}
           <button
@@ -1209,7 +1555,7 @@ export function VipDailyPackSection({
         </div>
       )}
 
-      {/* Multi-Sport Sections: Basketball (2) · Tennis (2) · Hockey (2) */}
+      {/* Multi-Sport Section: Basketball (2) */}
       {visibleMultiSportTotal > 0 && (
         <div className="space-y-4 pt-1">
           {(
@@ -1222,24 +1568,6 @@ export function VipDailyPackSection({
                 bg: 'bg-[#FFF8F2] dark:bg-[#071124]',
                 accent: 'text-orange-600 dark:text-orange-400',
                 bar: 'from-orange-500 to-amber-400',
-              },
-              {
-                key: 'tennis',
-                title: 'Tennis',
-                items: visibleTennisPicks,
-                border: 'border-lime-300/80 dark:border-lime-500/30',
-                bg: 'bg-[#F8FDF2] dark:bg-[#071124]',
-                accent: 'text-lime-700 dark:text-lime-400',
-                bar: 'from-lime-500 to-emerald-400',
-              },
-              {
-                key: 'hockey',
-                title: 'Hockey sur glace',
-                items: visibleHockeyPicks,
-                border: 'border-cyan-200 dark:border-cyan-500/30',
-                bg: 'bg-[#F2FAFD] dark:bg-[#071124]',
-                accent: 'text-cyan-700 dark:text-cyan-400',
-                bar: 'from-cyan-500 to-sky-400',
               },
             ] as Array<{
               key: string;
@@ -1369,7 +1697,7 @@ export function VipDailyPackSection({
         </div>
       )}
 
-      {/* Section 1: 3 Matchs — Score Exact 1ère Mi-Temps 0 - 0 */}
+      {/* Section 1: 3 Matchs — 1ère Mi-Temps · Moins de 1.5 buts */}
       {visibleFirstHalfZeroZero.length > 0 && (
         <div className="space-y-3 pt-1">
           <div className="flex items-center justify-between gap-2">
@@ -1379,7 +1707,7 @@ export function VipDailyPackSection({
                 aria-hidden="true"
               />
               <h2 className="font-display text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
-                Score Exact · 1ère Mi-Temps
+                1ère Mi-Temps · Moins de 1.5 buts
               </h2>
             </div>
             <span className="font-mono text-xs font-bold text-blue-600 dark:text-sky-400 shrink-0">
@@ -1390,9 +1718,10 @@ export function VipDailyPackSection({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {visibleFirstHalfZeroZero.map((item, idx) => {
               const prob = typeof item.probability === 'number' ? item.probability : 0;
+              const selectionLabel = item.selection || item.score || 'Moins de 1.5 buts';
               return (
                 <article
-                  key={`ht00-${item.matchId}`}
+                  key={`ht-u15-${item.matchId}`}
                   className="rounded-2xl border border-blue-200 dark:border-blue-500/30 bg-[#F4F8FF] dark:bg-[#071124] p-3.5 space-y-3 flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -1430,18 +1759,18 @@ export function VipDailyPackSection({
                     </div>
                   </div>
 
-                  {unlocked && item.score ? (
+                  {unlocked && (item.selection || item.score) ? (
                     <div className="pt-2.5 border-t border-blue-200/70 dark:border-blue-500/20 space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <div>
+                        <div className="min-w-0">
                           <div className="text-[10px] font-semibold uppercase tracking-wide text-blue-600 dark:text-sky-400">
-                            1ère MT
+                            {item.marketLabel || '1ère MT · Total buts'}
                           </div>
-                          <div className="font-mono text-xl font-bold tabular-nums text-slate-900 dark:text-white">
-                            {item.score}
+                          <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-tight">
+                            {selectionLabel}
                           </div>
                         </div>
-                        <div className="text-right rounded-xl bg-white dark:bg-[#0B172E] border border-blue-200 dark:border-blue-500/30 px-2.5 py-1">
+                        <div className="text-right rounded-xl bg-white dark:bg-[#0B172E] border border-blue-200 dark:border-blue-500/30 px-2.5 py-1 shrink-0">
                           <div className="text-[9px] font-semibold uppercase text-slate-400">
                             Cote 1xBet
                           </div>
@@ -1752,34 +2081,7 @@ export function VipDailyPackSection({
         </div>
       )}
 
-      {/* Filters (only when both priority & fallback exist) */}
-      {picks.length > 0 && priorityCount > 0 && fallbackCount > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {(
-            [
-              { id: 'all', label: `Tout (${picks.length})` },
-              { id: 'priority', label: `Championnats cibles (${priorityCount})` },
-              { id: 'fallback', label: `Compléments (${fallbackCount})` },
-            ] as const
-          ).map((tab) => {
-            const active = filter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setFilter(tab.id)}
-                className={`min-h-[38px] px-3.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors ${
-                  active
-                    ? 'bg-blue-600 dark:bg-blue-500 text-white'
-                    : 'bg-[#EFF5FF] dark:bg-[#071124] border border-blue-200 dark:border-blue-500/20 text-slate-700 dark:text-slate-300 hover:border-blue-500/50'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
+
 
       {/* Daily Unique Match Cards */}
       {filteredPicks.length > 0 && (
@@ -1839,25 +2141,88 @@ export function VipDailyPackSection({
                 {/* Prediction Area */}
                 {unlocked && item.selection ? (
                   <div className="space-y-2.5 pt-2.5 border-t border-blue-100 dark:border-blue-500/15">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="text-[10px] font-semibold uppercase tracking-wide text-blue-600 dark:text-sky-400">
-                          {item.marketCategory || 'Marché 1xBet'}
+                    {item.secondarySelection ? (
+                      <div className="space-y-2">
+                        <div className="text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                          {item.marketFamily || item.marketCategory || 'Score exact 2 confiance'}
+                          <span className="text-slate-400 dark:text-slate-500">
+                            {' '}· {item.periodLabel === 'HT' ? '1ère MT' : 'Temps régl.'}
+                          </span>
                         </div>
-                        <div className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
-                          {item.selection}
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div className="rounded-xl bg-white dark:bg-[#0B172E] border border-amber-200 dark:border-amber-500/30 p-2.5 text-center space-y-1">
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                              Score Exact 1
+                            </div>
+                            <div className="font-mono text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
+                              {item.selection}
+                            </div>
+                            <div className="flex items-center justify-center gap-1.5 text-[11px] font-mono tabular-nums">
+                              <span className="text-slate-700 dark:text-slate-200 font-semibold">
+                                Cote {typeof item.odds === 'number' ? item.odds.toFixed(2) : '—'}
+                              </span>
+                              <span className="text-slate-400">·</span>
+                              <span className="text-blue-600 dark:text-sky-400 font-semibold">
+                                {typeof item.odds === 'number' && item.odds > 0
+                                  ? Math.max(8, Math.min(28, Math.round((1 / item.odds) * 90)))
+                                  : prob}
+                                %
+                              </span>
+                            </div>
+                          </div>
+                          <div className="rounded-xl bg-white dark:bg-[#0B172E] border border-amber-200 dark:border-amber-500/30 p-2.5 text-center space-y-1">
+                            <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                              Score Exact 2
+                            </div>
+                            <div className="font-mono text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
+                              {item.secondarySelection}
+                            </div>
+                            <div className="flex items-center justify-center gap-1.5 text-[11px] font-mono tabular-nums">
+                              <span className="text-slate-700 dark:text-slate-200 font-semibold">
+                                Cote {typeof item.secondaryOdds === 'number' ? item.secondaryOdds.toFixed(2) : '—'}
+                              </span>
+                              {typeof item.secondaryProbability === 'number' && (
+                                <>
+                                  <span className="text-slate-400">·</span>
+                                  <span className="text-blue-600 dark:text-sky-400 font-semibold">
+                                    {item.secondaryProbability}%
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </div>
                         </div>
                       </div>
+                    ) : (
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-wide text-blue-600 dark:text-sky-400">
+                            {item.marketFamily || item.marketCategory || 'Marché 1xBet'}
+                            <span className="text-slate-400 dark:text-slate-500">
+                              {' '}· {item.periodLabel === 'HT' ? '1ère MT' : 'Temps régl.'}
+                            </span>
+                          </div>
+                          <div className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                            {item.selection}
+                          </div>
+                        </div>
 
-                      <div className="text-right shrink-0 rounded-xl bg-white dark:bg-[#0B172E] border border-blue-200 dark:border-blue-500/30 px-2.5 py-1.5">
-                        <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                          Cote 1xBet
-                        </div>
-                        <div className="font-mono text-base font-bold tabular-nums text-amber-600 dark:text-amber-400 leading-tight">
-                          {typeof item.odds === 'number' ? item.odds.toFixed(2) : '—'}
+                        <div className="text-right shrink-0 rounded-xl bg-white dark:bg-[#0B172E] border border-blue-200 dark:border-blue-500/30 px-2.5 py-1.5">
+                          <div className="text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                            Cote 1xBet
+                          </div>
+                          <div className="font-mono text-base font-bold tabular-nums text-amber-600 dark:text-amber-400 leading-tight">
+                            {typeof item.odds === 'number' ? item.odds.toFixed(2) : '—'}
+                          </div>
                         </div>
                       </div>
-                    </div>
+                    )}
+
+                    {item.analysis && (
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {item.analysis}
+                      </p>
+                    )}
 
                     {/* Probability Bar */}
                     <div className="space-y-1">
@@ -1905,13 +2270,14 @@ export function VipDailyPackSection({
       {/* Discreet footer note */}
       {picks.length > 0 && (
         <p className="text-[11px] text-center text-slate-500 dark:text-slate-400 pt-1">
-          Sélection unique générée une fois par jour par {eliteData?.aiLabel ?? 'Intelligence Artificielle Gemini'} · Options vérifiées sur 1xBet · Aucun doublon de match.
+          Sélection unique générée une fois par jour par {eliteData?.aiLabel ?? 'Intelligence Artificielle Gemini'} · 1 meilleur marché par match · Options vérifiées 1xBet à cote ≥ {minOddsRequired.toFixed(2)}.
         </p>
       )}
       </>
       )}
       </>
       )}
+      <UserReviewsSection apiHeaders={apiHeaders} isAdmin={isAdmin} />
     </section>
   );
 }

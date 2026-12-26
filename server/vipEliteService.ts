@@ -18,8 +18,9 @@ import type {
   VipEliteStatPick,
 } from './radarStore.ts';
 
-export const VIP_ELITE_PACK_VERSION = 4;
+export const VIP_ELITE_PACK_VERSION = 8;
 export const VIP_ELITE_MAX_PICKS = 15;
+export const VIP_ELITE_MIN_ODDS = 1.5;
 
 export interface VerifiedOneXBetOption {
   optionKey: string;
@@ -27,6 +28,15 @@ export interface VerifiedOneXBetOption {
   selection: string;
   odds: number;
   impliedProbPct: number;
+  marketFamily?: string;
+  periodLabel?: 'FT' | 'HT';
+  statType?: 'corners' | 'yellow_cards' | 'shots_on_target' | 'fouls' | 'throw_ins';
+  targetSide?: 'total' | 'home' | 'away';
+  direction?: 'over' | 'under';
+  line?: number;
+  secondarySelection?: string;
+  secondaryOdds?: number;
+  secondaryProbability?: number;
 }
 
 interface PriorityCountryRule {
@@ -64,76 +74,12 @@ const PRIORITY_COUNTRIES: PriorityCountryRule[] = [
     excludeMatch: /liga\s*3|campeonato\s*de\s*portugal|revelacao|u\d{2}|women|f[eé]m|futsal|coupe|cup/i,
   },
   {
-    country: 'Pays-Bas',
-    countryCode: 'NL',
-    countryMatch: /\b(pays[- ]?bas|netherlands|holland)\b/i,
-    div1Match: /\beredivisie\b/i,
-    div2Match: /\beerste\s*divisie\b/i,
-    excludeMatch: /vrouwen|women|f[eé]m|u\d{2}|tweede|derde|amateur|coupe|cup/i,
-  },
-  {
-    country: 'Argentine',
-    countryCode: 'AR',
-    countryMatch: /\bargentin[ea]?\b/i,
-    div1Match: /liga\s*profesional|primera\s*divisi[oó]n|copa\s*de\s*la\s*liga|torneo\s*betano/i,
-    div2Match: /primera\s*nacional|primera\s*b\s*nacional/i,
-    excludeMatch: /reserve|reserva|u\d{2}|f[eé]m|women|primera\s*c|primera\s*d|metropolitana/i,
-  },
-  {
-    country: 'Angleterre',
-    countryCode: 'EN',
-    countryMatch: /\b(angleterre|england)\b/i,
-    div1Match: /(?<!southern\s)(?<!northern\s)(?<!isthmian\s)\bpremier\s*league\b/i,
-    div2Match: /\bchampionship\b/i,
-    excludeMatch: /league\s*one|league\s*two|ligue\s*1|ligue\s*2|national\s*league|southern|northern|isthmian|trophy|fa\s*cup|efl\s*cup|carabao|u\d{2}|women|wsl|pl2|reserve|f[eé]m/i,
-  },
-  {
-    country: 'États-Unis',
-    countryCode: 'US',
-    countryMatch: /[eé]tats[- ]?unis|\busa\b|united\s*states|\bmls\b/i,
-    div1Match: /\bmls\b|major\s*league\s*soccer/i,
-    div2Match: /\busl\s*championship\b/i,
-    excludeMatch: /next\s*pro|nwsl|women|f[eé]m|u\d{2}|college|ncaa|league\s*one|league\s*two/i,
-  },
-  {
-    country: 'Mali',
-    countryCode: 'ML',
-    countryMatch: /\bmali\b/i,
-    div1Match: /premi[eè]re\s*division|ligue\s*1|championnat|mali/i,
-    div2Match: /deuxi[eè]me\s*division|ligue\s*2/i,
-    excludeMatch: /f[eé]m|women|u\d{2}/i,
-  },
-  {
     country: 'France',
     countryCode: 'FR',
     countryMatch: /\bfrance\b/i,
     div1Match: /\bligue\s*1\b/i,
     div2Match: /\bligue\s*2\b/i,
     excludeMatch: /national|f[eé]min|women|arkema|u\d{2}|r[eé]serve|gambardella|coupe/i,
-  },
-  {
-    country: 'Danemark',
-    countryCode: 'DK',
-    countryMatch: /\b(danemark|denmark)\b/i,
-    div1Match: /\bsuperliga\b/i,
-    div2Match: /\b1\.?\s*division\b|\b1st\s*division\b/i,
-    excludeMatch: /2\.\s*division|3\.\s*division|women|kvinder|f[eé]m|u\d{2}|reserve|coupe|cup/i,
-  },
-  {
-    country: 'Norvège',
-    countryCode: 'NO',
-    countryMatch: /\b(norv[eè]ge|norway)\b/i,
-    div1Match: /\beliteserien\b/i,
-    div2Match: /obos[- ]?ligaen|\b1\.?\s*division\b|\b1st\s*division\b/i,
-    excludeMatch: /2\.\s*division|3\.\s*division|toppserien|women|kvinner|f[eé]m|u\d{2}|coupe|cup/i,
-  },
-  {
-    country: 'Autriche',
-    countryCode: 'AT',
-    countryMatch: /\b(autriche|austria)\b/i,
-    div1Match: /\bbundesliga\b/i,
-    div2Match: /\b2\.\s*liga\b|\b2\s+liga\b/i,
-    excludeMatch: /regionalliga|frauen|women|f[eé]m|u\d{2}|amateur|coupe|cup/i,
   },
   {
     country: 'Italie',
@@ -144,12 +90,84 @@ const PRIORITY_COUNTRIES: PriorityCountryRule[] = [
     excludeMatch: /serie\s*c|serie\s*d|primavera|femminile|women|f[eé]m|u\d{2}|coupe|coppa|super\s*coupe/i,
   },
   {
+    country: 'Danemark',
+    countryCode: 'DK',
+    countryMatch: /\b(danemark|denmark)\b/i,
+    div1Match: /\bsuperliga\b/i,
+    div2Match: /\b1\.?\s*division\b|\b1st\s*division\b/i,
+    excludeMatch: /2\.\s*division|3\.\s*division|women|kvinder|f[eé]m|u\d{2}|reserve|coupe|cup/i,
+  },
+  {
+    country: 'Mali',
+    countryCode: 'ML',
+    countryMatch: /\bmali\b/i,
+    div1Match: /premi[eè]re\s*division|ligue\s*1|championnat|mali/i,
+    div2Match: /deuxi[eè]me\s*division|ligue\s*2/i,
+    excludeMatch: /f[eé]m|women|u\d{2}/i,
+  },
+  {
+    country: 'Norvège',
+    countryCode: 'NO',
+    countryMatch: /\b(norv[eè]ge|norway)\b/i,
+    div1Match: /\beliteserien\b/i,
+    div2Match: /obos[- ]?ligaen|\b1\.?\s*division\b|\b1st\s*division\b/i,
+    excludeMatch: /2\.\s*division|3\.\s*division|toppserien|women|kvinner|f[eé]m|u\d{2}|coupe|cup/i,
+  },
+  {
     country: 'Turquie',
     countryCode: 'TR',
     countryMatch: /\b(turquie|turkey|t[uü]rkiye)\b/i,
-    div1Match: /s[uü]per\s*lig|super\s*lig|turquie|turkey/i,
+    div1Match: /s[uü]per\s*lig|super\s*lig|premi[eè]re\s*ligue/i,
     div2Match: /\b1\.\s*lig\b|\b1st\s*lig\b/i,
-    excludeMatch: /2\.\s*lig|3\.\s*lig|women|f[eé]m|u\d{2}|u19|reserve/i,
+    excludeMatch: /2\.\s*lig|3\.\s*lig|women|f[eé]m|u\d{2}|u19|reserve|coupe|cup/i,
+  },
+  {
+    country: 'Pays-Bas',
+    countryCode: 'NL',
+    countryMatch: /\b(pays[- ]?bas|netherlands|holland)\b/i,
+    div1Match: /\beredivisie\b/i,
+    div2Match: /\beerste\s*divisie\b/i,
+    excludeMatch: /vrouwen|women|f[eé]m|u\d{2}|tweede|derde|amateur|coupe|cup/i,
+  },
+  {
+    country: 'Autriche',
+    countryCode: 'AT',
+    countryMatch: /\b(autriche|austria)\b/i,
+    div1Match: /\bbundesliga\b/i,
+    div2Match: /\b2\.\s*liga\b|\b2\s+liga\b/i,
+    excludeMatch: /regionalliga|frauen|women|f[eé]m|u\d{2}|amateur|coupe|cup/i,
+  },
+  {
+    country: 'Belgique',
+    countryCode: 'BE',
+    countryMatch: /\b(belgique|belgium)\b/i,
+    div1Match: /(?<!challenger\s)(?:pro\s*league|jupiler|division\s*1a|\b1a\b|premi[eè]re\s*division(?!\s*b))/i,
+    div2Match: /challenger\s*pro\s*league|division\s*1b|\b1b\b|premi[eè]re\s*division\s*b|deuxi[eè]me\s*division/i,
+    excludeMatch: /nationale\s*1|amateur|women|f[eé]m|u\d{2}|reserve|coupe|cup|super\s*coupe/i,
+  },
+  {
+    country: 'Brésil',
+    countryCode: 'BR',
+    countryMatch: /\b(br[eé]sil|brazil)\b/i,
+    div1Match: /s[eé]rie\s*a\b|brasileir[aã]o(?!\s*s[eé]rie\s*b)/i,
+    div2Match: /s[eé]rie\s*b\b/i,
+    excludeMatch: /s[eé]rie\s*c|s[eé]rie\s*d|paulista|carioca|mineiro|gaucho|baiano|paranaense|catarinense|nordeste|copa|coupe|f[eé]m|women|u\d{2}|sub[- ]?\d{2}|reserve/i,
+  },
+  {
+    country: 'Angleterre',
+    countryCode: 'EN',
+    countryMatch: /\b(angleterre|england)\b/i,
+    div1Match: /(?<!southern\s)(?<!northern\s)(?<!isthmian\s)\bpremier\s*league\b/i,
+    div2Match: /\bchampionship\b/i,
+    excludeMatch: /league\s*one|league\s*two|ligue\s*1|ligue\s*2|national\s*league|southern|northern|isthmian|trophy|fa\s*cup|efl\s*cup|carabao|u\d{2}|women|wsl|pl2|reserve|f[eé]m/i,
+  },
+  {
+    country: 'Argentine',
+    countryCode: 'AR',
+    countryMatch: /\bargentin[ea]?\b/i,
+    div1Match: /liga\s*profesional|primera\s*divisi[oó]n|copa\s*de\s*la\s*liga|torneo\s*betano/i,
+    div2Match: /primera\s*nacional|primera\s*b\s*nacional/i,
+    excludeMatch: /reserve|reserva|u\d{2}|f[eé]m|women|primera\s*c|primera\s*d|metropolitana/i,
   },
 ];
 
@@ -185,19 +203,22 @@ interface RawZipSubGame {
 }
 
 interface RealExactScoreMarketData {
-  firstHalfZeroZeroOdd: number | null;
+  firstHalfUnder15Odd: number | null;
   highExactScores: Array<{ score: string; totalGoals: number; odds: number; impliedProb: number }>;
 }
 
 async function fetchGameZipRaw(id: number, isSubGames: boolean): Promise<{ GE?: RawZipGroup[]; SG?: RawZipSubGame[] } | null> {
+  const subParam = isSubGames
+    ? 'isSubGames=true&allEventsGroupSubGames=true&countevents=400'
+    : 'isSubGames=false&countevents=300';
   const path = `/service-api/LineFeed/GetGameZip?id=${encodeURIComponent(
     String(id)
-  )}&lng=fr&isSubGames=${isSubGames ? 'true' : 'false'}&GroupEvents=true&countevents=300&grMode=4&marketType=1`;
+  )}&lng=fr&${subParam}&GroupEvents=true&grMode=4&marketType=1`;
   for (const host of EXACT_SCORE_HOSTS) {
     try {
       const res = await fetch(`${host}${path}`, {
         headers: { 'User-Agent': EXACT_SCORE_UA, Accept: 'application/json' },
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(4000),
       });
       if (!res.ok) continue;
       const json = (await res.json()) as { Value?: { GE?: RawZipGroup[]; SG?: RawZipSubGame[] } };
@@ -220,8 +241,956 @@ function decodeExactScoreP(rawP: number | undefined): { home: number; away: numb
   return { home, away, label: `${home} - ${away}` };
 }
 
+function findEventsInGroup(ge: RawZipGroup[] | undefined, groupId: number): RawZipEvent[] {
+  const grp = (ge ?? []).find((g) => g.G === groupId);
+  if (!grp || !Array.isArray(grp.E)) return [];
+  const flat: RawZipEvent[] = [];
+  for (const col of grp.E) {
+    if (!Array.isArray(col)) continue;
+    for (const ev of col) {
+      if (ev && typeof ev.C === 'number' && Number.isFinite(ev.C) && ev.C > 1.0) {
+        flat.push(ev);
+      }
+    }
+  }
+  return flat;
+}
+
+function findOddInGroup(
+  ge: RawZipGroup[] | undefined,
+  groupId: number,
+  t: number,
+  p?: number
+): number | null {
+  const evs = findEventsInGroup(ge, groupId);
+  const hit = evs.find(
+    (e) =>
+      e.T === t &&
+      typeof e.C === 'number' &&
+      e.C > 1.0 &&
+      (p === undefined || Math.abs((e.P ?? 0) - p) < 0.01)
+  );
+  return hit?.C ?? null;
+}
+
+function extractBalancedTeamLines(
+  ge: RawZipGroup[] | undefined,
+  groupId: number,
+  overT: number,
+  underT: number
+): StatLineCandidate[] {
+  const evs = findEventsInGroup(ge, groupId);
+  const map = new Map<number, { over?: number; under?: number }>();
+  for (const ev of evs) {
+    if (typeof ev.P !== 'number' || typeof ev.C !== 'number' || ev.C <= 1.05) continue;
+    if (ev.T !== overT && ev.T !== underT) continue;
+    const entry = map.get(ev.P) ?? {};
+    if (ev.T === overT) entry.over = ev.C;
+    if (ev.T === underT) entry.under = ev.C;
+    map.set(ev.P, entry);
+  }
+  const list: StatLineCandidate[] = [];
+  for (const [line, pair] of map.entries()) {
+    if (pair.over && pair.under) {
+      list.push({ line, overOdd: pair.over, underOdd: pair.under });
+    }
+  }
+  return list.sort((a, b) => Math.abs(a.overOdd - a.underOdd) - Math.abs(b.overOdd - b.underOdd));
+}
+
+function selectDiverseOptionsForAi(options: VerifiedOneXBetOption[], maxTotal = 26): VerifiedOneXBetOption[] {
+  const byFamily = new Map<string, VerifiedOneXBetOption[]>();
+  for (const opt of options) {
+    const fam = opt.marketFamily || opt.marketCategory || 'Autre';
+    const arr = byFamily.get(fam) ?? [];
+    arr.push(opt);
+    byFamily.set(fam, arr);
+  }
+  // Within each family, prefer playable balanced odds (1.55..3.20) then implied probability
+  for (const arr of byFamily.values()) {
+    arr.sort((a, b) => {
+      const score = (o: VerifiedOneXBetOption) => {
+        let s = o.impliedProbPct;
+        if (o.odds >= 1.55 && o.odds <= 2.35) s += 20;
+        else if (o.odds > 2.35 && o.odds <= 3.6) s += 10;
+        else if (o.odds > 6.5) s -= 15;
+        return s;
+      };
+      return score(b) - score(a);
+    });
+  }
+  const out: VerifiedOneXBetOption[] = [];
+  const familyKeys = Array.from(byFamily.keys());
+  let round = 0;
+  while (out.length < maxTotal && round < 5) {
+    let added = false;
+    for (const fam of familyKeys) {
+      const arr = byFamily.get(fam)!;
+      if (round < arr.length) {
+        out.push(arr[round]);
+        added = true;
+        if (out.length >= maxTotal) break;
+      }
+    }
+    if (!added) break;
+    round++;
+  }
+  return out;
+}
+
+async function extractAll1xBetOptionsFromZip(
+  matchId: number,
+  home: string,
+  away: string
+): Promise<{ zipAvailable: boolean; options: VerifiedOneXBetOption[] }> {
+  const mainZip = await fetchGameZipRaw(matchId, true);
+  if (!mainZip || !Array.isArray(mainZip.GE) || mainZip.GE.length === 0) {
+    return { zipAvailable: false, options: [] };
+  }
+
+  const sg = Array.isArray(mainZip.SG) ? mainZip.SG : [];
+  const htSub = sg.find((s) => {
+    const pn = (s?.PN || '').trim();
+    const tg = (s?.TG || '').trim();
+    if (tg && /corner|carton|yellow|faute|foul|touche|hors[- ]?jeu|tirs|shot/i.test(tg)) return false;
+    return /1[èe]re\s*mi[- ]?temps|1st\s*half|1re\s*mi[- ]?temps|1re\s*mt/i.test(`${pn} ${tg}`);
+  });
+  const cornersSub = sg.find((s) => {
+    const pn = (s?.PN || '').trim();
+    const tg = (s?.TG || '').trim();
+    if (pn && /mi[- ]?temps|half|period/i.test(pn)) return false;
+    if (s?.P === 1 || s?.P === 2) return false;
+    return /^corners?$/i.test(tg);
+  });
+  const cardsSub = sg.find((s) => {
+    const pn = (s?.PN || '').trim();
+    const tg = (s?.TG || '').trim();
+    if (pn && /mi[- ]?temps|half|period/i.test(pn)) return false;
+    if (s?.P === 1 || s?.P === 2) return false;
+    return /cartons?\s*jaunes?|yellow\s*cards?/i.test(tg);
+  });
+  const sotFtSub = sg.find((s) => {
+    const pn = (s?.PN || '').trim();
+    const tg = (s?.TG || '').trim();
+    if (pn && /mi[- ]?temps|half|period/i.test(pn)) return false;
+    if (s?.P === 1 || s?.P === 2) return false;
+    return /tirs?\s*cadr|shots?\s*on\s*target/i.test(tg);
+  });
+  const sotHtSub = sg.find((s) => {
+    const pn = (s?.PN || '').trim();
+    const tg = (s?.TG || '').trim();
+    const isSot = /tirs?\s*cadr|shots?\s*on\s*target/i.test(tg);
+    const isHt = /1[èe]re\s*mi[- ]?temps|1st\s*half|1re\s*mi[- ]?temps|1re\s*mt/i.test(pn);
+    return isSot && isHt;
+  });
+  const foulsFtSub = sg.find((s) => {
+    const pn = (s?.PN || '').trim();
+    const tg = (s?.TG || '').trim();
+    if (pn && /mi[- ]?temps|half|period/i.test(pn)) return false;
+    if (s?.P === 1 || s?.P === 2) return false;
+    return /^fautes?$|^fouls?$/i.test(tg);
+  });
+  const foulsHtSub = sg.find((s) => {
+    const pn = (s?.PN || '').trim();
+    const tg = (s?.TG || '').trim();
+    const isFouls = /^fautes?$|^fouls?$/i.test(tg);
+    const isHt = /1[èe]re\s*mi[- ]?temps|1st\s*half|1re\s*mi[- ]?temps|1re\s*mt/i.test(pn);
+    return isFouls && isHt;
+  });
+  const throwsFtSub = sg.find((s) => {
+    const pn = (s?.PN || '').trim();
+    const tg = (s?.TG || '').trim();
+    if (pn && /mi[- ]?temps|half|period/i.test(pn)) return false;
+    if (s?.P === 1 || s?.P === 2) return false;
+    return /^touches?$|^throw[- ]?ins?$/i.test(tg);
+  });
+  const throwsHtSub = sg.find((s) => {
+    const pn = (s?.PN || '').trim();
+    const tg = (s?.TG || '').trim();
+    const isThrows = /^touches?$|^throw[- ]?ins?$/i.test(tg);
+    const isHt = /1[èe]re\s*mi[- ]?temps|1st\s*half|1re\s*mi[- ]?temps|1re\s*mt/i.test(pn);
+    return isThrows && isHt;
+  });
+
+  const [htZip, cornersZip, cardsZip, sotFtZip, sotHtZip, foulsFtZip, foulsHtZip, throwsFtZip, throwsHtZip] =
+    await Promise.all([
+      htSub?.I ? fetchGameZipRaw(htSub.I, false).catch(() => null) : Promise.resolve(null),
+      cornersSub?.I ? fetchGameZipRaw(cornersSub.I, false).catch(() => null) : Promise.resolve(null),
+      cardsSub?.I ? fetchGameZipRaw(cardsSub.I, false).catch(() => null) : Promise.resolve(null),
+      sotFtSub?.I ? fetchGameZipRaw(sotFtSub.I, false).catch(() => null) : Promise.resolve(null),
+      sotHtSub?.I ? fetchGameZipRaw(sotHtSub.I, false).catch(() => null) : Promise.resolve(null),
+      foulsFtSub?.I ? fetchGameZipRaw(foulsFtSub.I, false).catch(() => null) : Promise.resolve(null),
+      foulsHtSub?.I ? fetchGameZipRaw(foulsHtSub.I, false).catch(() => null) : Promise.resolve(null),
+      throwsFtSub?.I ? fetchGameZipRaw(throwsFtSub.I, false).catch(() => null) : Promise.resolve(null),
+      throwsHtSub?.I ? fetchGameZipRaw(throwsHtSub.I, false).catch(() => null) : Promise.resolve(null),
+    ]);
+
+  const options: VerifiedOneXBetOption[] = [];
+  const seenKeys = new Set<string>();
+  const pushOpt = (opt: VerifiedOneXBetOption) => {
+    if (!Number.isFinite(opt.odds) || opt.odds < VIP_ELITE_MIN_ODDS || opt.odds > 15.0) return;
+    if (seenKeys.has(opt.optionKey)) return;
+    seenKeys.add(opt.optionKey);
+    options.push({
+      ...opt,
+      odds: roundOdd(opt.odds),
+      impliedProbPct: Math.max(6, Math.min(88, Math.round(opt.impliedProbPct))),
+    });
+  };
+
+  const ge = mainZip.GE;
+
+  // 1) 1X2 (G=1)
+  const w1 = findOddInGroup(ge, 1, 1);
+  const draw = findOddInGroup(ge, 1, 2);
+  const w2 = findOddInGroup(ge, 1, 3);
+  const sum1x2 = (w1 ? 1 / w1 : 0) + (draw ? 1 / draw : 0) + (w2 ? 1 / w2 : 0);
+  if (w1) {
+    pushOpt({
+      optionKey: '1X2_1',
+      marketCategory: '1X2',
+      marketFamily: '1X2',
+      periodLabel: 'FT',
+      selection: `Victoire ${home}`,
+      odds: w1,
+      impliedProbPct: sum1x2 > 0 ? ((1 / w1) / sum1x2) * 100 : (1 / w1) * 94,
+    });
+  }
+  if (draw) {
+    pushOpt({
+      optionKey: '1X2_X',
+      marketCategory: '1X2',
+      marketFamily: '1X2',
+      periodLabel: 'FT',
+      selection: 'Match nul',
+      odds: draw,
+      impliedProbPct: sum1x2 > 0 ? ((1 / draw) / sum1x2) * 100 : (1 / draw) * 94,
+    });
+  }
+  if (w2) {
+    pushOpt({
+      optionKey: '1X2_2',
+      marketCategory: '1X2',
+      marketFamily: '1X2',
+      periodLabel: 'FT',
+      selection: `Victoire ${away}`,
+      odds: w2,
+      impliedProbPct: sum1x2 > 0 ? ((1 / w2) / sum1x2) * 100 : (1 / w2) * 94,
+    });
+  }
+
+  // 2) Double Chance (G=8)
+  const dc1X = findOddInGroup(ge, 8, 4);
+  const dc12 = findOddInGroup(ge, 8, 5);
+  const dcX2 = findOddInGroup(ge, 8, 6);
+  if (dc1X) {
+    pushOpt({
+      optionKey: 'DC_1X',
+      marketCategory: 'Double chance',
+      marketFamily: 'Double chance',
+      periodLabel: 'FT',
+      selection: `1X (${home} ou Nul)`,
+      odds: dc1X,
+      impliedProbPct: (1 / dc1X) * 94,
+    });
+  }
+  if (dc12) {
+    pushOpt({
+      optionKey: 'DC_12',
+      marketCategory: 'Double chance',
+      marketFamily: 'Double chance',
+      periodLabel: 'FT',
+      selection: `12 (${home} ou ${away})`,
+      odds: dc12,
+      impliedProbPct: (1 / dc12) * 94,
+    });
+  }
+  if (dcX2) {
+    pushOpt({
+      optionKey: 'DC_X2',
+      marketCategory: 'Double chance',
+      marketFamily: 'Double chance',
+      periodLabel: 'FT',
+      selection: `X2 (Nul ou ${away})`,
+      odds: dcX2,
+      impliedProbPct: (1 / dcX2) * 94,
+    });
+  }
+
+  // 3) Handicap (G=2)
+  const hcpCandidates = findEventsInGroup(ge, 2)
+    .filter(
+      (e) =>
+        (e.T === 7 || e.T === 8) &&
+        typeof e.P === 'number' &&
+        typeof e.C === 'number' &&
+        e.C >= VIP_ELITE_MIN_ODDS &&
+        e.C <= 4.0
+    )
+    .sort((a, b) => Math.abs((a.C ?? 2) - 1.85) - Math.abs((b.C ?? 2) - 1.85))
+    .slice(0, 2);
+  for (const hcp of hcpCandidates) {
+    if (typeof hcp.P !== 'number' || typeof hcp.C !== 'number') continue;
+    const team = hcp.T === 7 ? home : away;
+    const sign = hcp.P > 0 ? `+${hcp.P}` : `${hcp.P}`;
+    pushOpt({
+      optionKey: `HCP_${hcp.T}_${hcp.P}`,
+      marketCategory: 'Handicap',
+      marketFamily: 'Handicap',
+      periodLabel: 'FT',
+      targetSide: hcp.T === 7 ? 'home' : 'away',
+      line: hcp.P,
+      selection: `${team} (${sign})`,
+      odds: hcp.C,
+      impliedProbPct: (1 / hcp.C) * 93,
+    });
+  }
+
+  // 4) Total buts FT (G=17) — clean playable lines
+  for (const line of [1.5, 2.5, 3.5]) {
+    const ov = findOddInGroup(ge, 17, 9, line);
+    const un = findOddInGroup(ge, 17, 10, line);
+    if (ov) {
+      pushOpt({
+        optionKey: `OVER_${line}`,
+        marketCategory: 'Total de buts',
+        marketFamily: 'Total buts',
+        periodLabel: 'FT',
+        targetSide: 'total',
+        direction: 'over',
+        line,
+        selection: `Plus de ${line} buts`,
+        odds: ov,
+        impliedProbPct: normalizePairProb(ov, un, 'a'),
+      });
+    }
+    if (un) {
+      pushOpt({
+        optionKey: `UNDER_${line}`,
+        marketCategory: 'Total de buts',
+        marketFamily: 'Total buts',
+        periodLabel: 'FT',
+        targetSide: 'total',
+        direction: 'under',
+        line,
+        selection: `Moins de ${line} buts`,
+        odds: un,
+        impliedProbPct: normalizePairProb(ov, un, 'b'),
+      });
+    }
+  }
+
+  // 5) BTTS Oui / Non (G=19)
+  const bttsYes = findOddInGroup(ge, 19, 180);
+  const bttsNo = findOddInGroup(ge, 19, 181);
+  if (bttsYes) {
+    pushOpt({
+      optionKey: 'BTTS_YES',
+      marketCategory: 'Les 2 équipes marquent',
+      marketFamily: 'BTTS',
+      periodLabel: 'FT',
+      selection: 'Les 2 équipes marquent : Oui',
+      odds: bttsYes,
+      impliedProbPct: normalizePairProb(bttsYes, bttsNo, 'a'),
+    });
+  }
+  if (bttsNo) {
+    pushOpt({
+      optionKey: 'BTTS_NO',
+      marketCategory: 'Les 2 équipes marquent',
+      marketFamily: 'BTTS',
+      periodLabel: 'FT',
+      selection: 'Les 2 équipes marquent : Non',
+      odds: bttsNo,
+      impliedProbPct: normalizePairProb(bttsYes, bttsNo, 'b'),
+    });
+  }
+
+  // 6) 1ère Mi-temps · Total buts 0.5 & 1.5
+  if (htZip?.GE) {
+    for (const line of [0.5, 1.5]) {
+      const ov = findOddInGroup(htZip.GE, 17, 9, line);
+      const un = findOddInGroup(htZip.GE, 17, 10, line);
+      if (ov) {
+        pushOpt({
+          optionKey: `HT_OVER_${line}`,
+          marketCategory: '1ère mi-temps · Total buts',
+          marketFamily: '1ère mi-temps',
+          periodLabel: 'HT',
+          targetSide: 'total',
+          direction: 'over',
+          line,
+          selection: `1ère MT : Plus de ${line} buts`,
+          odds: ov,
+          impliedProbPct: normalizePairProb(ov, un, 'a'),
+        });
+      }
+      if (un) {
+        pushOpt({
+          optionKey: `HT_UNDER_${line}`,
+          marketCategory: '1ère mi-temps · Total buts',
+          marketFamily: '1ère mi-temps',
+          periodLabel: 'HT',
+          targetSide: 'total',
+          direction: 'under',
+          line,
+          selection: `1ère MT : Moins de ${line} buts`,
+          odds: un,
+          impliedProbPct: normalizePairProb(ov, un, 'b'),
+        });
+      }
+    }
+  }
+
+  // 7) Score exact 2 confiance (G=136, T=731) — top 2 lowest-odd (highest-probability) scores with odds 1.50..12.0
+  const exactScores = findEventsInGroup(ge, 136)
+    .filter((e) => e.T === 731 && typeof e.C === 'number' && e.C >= VIP_ELITE_MIN_ODDS && e.C <= 12.0)
+    .map((e) => ({ ev: e, decoded: decodeExactScoreP(e.P) }))
+    .filter((x): x is { ev: RawZipEvent; decoded: { home: number; away: number; label: string } } => x.decoded !== null)
+    .sort((a, b) => (a.ev.C ?? 99) - (b.ev.C ?? 99));
+  const topUniqueScores: Array<{ home: number; away: number; label: string; odd: number; prob: number }> = [];
+  const seenScores = new Set<string>();
+  for (const item of exactScores) {
+    if (topUniqueScores.length >= 2) break;
+    if (seenScores.has(item.decoded.label)) continue;
+    seenScores.add(item.decoded.label);
+    const odd = item.ev.C!;
+    topUniqueScores.push({
+      home: item.decoded.home,
+      away: item.decoded.away,
+      label: item.decoded.label,
+      odd: roundOdd(odd),
+      prob: Math.max(8, Math.min(28, Math.round((1 / odd) * 90))),
+    });
+  }
+  if (topUniqueScores.length >= 2) {
+    const s1 = topUniqueScores[0];
+    const s2 = topUniqueScores[1];
+    pushOpt({
+      optionKey: `EXACT2_${s1.home}_${s1.away}_${s2.home}_${s2.away}`,
+      marketCategory: 'Score exact (2 confiance)',
+      marketFamily: 'Score exact 2 confiance',
+      periodLabel: 'FT',
+      selection: s1.label,
+      odds: s1.odd,
+      secondarySelection: s2.label,
+      secondaryOdds: s2.odd,
+      secondaryProbability: s2.prob,
+      impliedProbPct: Math.min(45, s1.prob + s2.prob),
+    });
+  } else if (topUniqueScores.length === 1) {
+    const s1 = topUniqueScores[0];
+    pushOpt({
+      optionKey: `EXACT_${s1.home}_${s1.away}`,
+      marketCategory: 'Score exact',
+      marketFamily: 'Score exact',
+      periodLabel: 'FT',
+      selection: s1.label,
+      odds: s1.odd,
+      impliedProbPct: s1.prob,
+    });
+  }
+
+  // 8) Équipe 1 / 2 & +1.5 / +2.5 buts (verified G=2663 / G=2665)
+  for (const line of [1.5, 2.5]) {
+    const hWinOver = findOddInGroup(ge, 2663, 197, line);
+    if (hWinOver) {
+      pushOpt({
+        optionKey: `HOME_AND_OVER_${line}`,
+        marketCategory: 'Résultat & Buts',
+        marketFamily: 'Résultat & Buts',
+        periodLabel: 'FT',
+        targetSide: 'home',
+        direction: 'over',
+        line,
+        selection: `${home} & Plus de ${line} buts`,
+        odds: hWinOver,
+        impliedProbPct: (1 / hWinOver) * 92,
+      });
+    }
+    const aWinOver = findOddInGroup(ge, 2665, 192, line);
+    if (aWinOver) {
+      pushOpt({
+        optionKey: `AWAY_AND_OVER_${line}`,
+        marketCategory: 'Résultat & Buts',
+        marketFamily: 'Résultat & Buts',
+        periodLabel: 'FT',
+        targetSide: 'away',
+        direction: 'over',
+        line,
+        selection: `${away} & Plus de ${line} buts`,
+        odds: aWinOver,
+        impliedProbPct: (1 / aWinOver) * 92,
+      });
+    }
+  }
+
+  // 9) BTTS & +1.5 / +2.5 buts (verified G=2444 / G=2851)
+  for (const line of [1.5, 2.5]) {
+    const bttsYesOver = findOddInGroup(ge, 2444, 3523, line) ?? (line === 2.5 ? findOddInGroup(ge, 2851, 2837, 2.5) : null);
+    if (bttsYesOver) {
+      pushOpt({
+        optionKey: `BTTS_YES_OVER_${line}`,
+        marketCategory: 'BTTS & Buts',
+        marketFamily: 'BTTS & Buts',
+        periodLabel: 'FT',
+        targetSide: 'total',
+        direction: 'over',
+        line,
+        selection: `Les 2 équipes marquent : Oui & Plus de ${line} buts`,
+        odds: bttsYesOver,
+        impliedProbPct: (1 / bttsYesOver) * 92,
+      });
+    }
+  }
+  const bttsNoUnder25 = findOddInGroup(ge, 2851, 2840, 2.5);
+  if (bttsNoUnder25) {
+    pushOpt({
+      optionKey: 'BTTS_NO_UNDER_2.5',
+      marketCategory: 'BTTS & Buts',
+      marketFamily: 'BTTS & Buts',
+      periodLabel: 'FT',
+      targetSide: 'total',
+      direction: 'under',
+      line: 2.5,
+      selection: 'Les 2 équipes marquent : Non & Moins de 2.5 buts',
+      odds: bttsNoUnder25,
+      impliedProbPct: (1 / bttsNoUnder25) * 92,
+    });
+  }
+
+  // 10) Corners FT (subgame TG='Corners')
+  if (cornersZip?.GE) {
+    const balanced = extractBalancedStatLines(cornersZip.GE).slice(0, 2);
+    for (const ln of balanced) {
+      pushOpt({
+        optionKey: `CORNERS_OVER_${ln.line}`,
+        marketCategory: 'Corners',
+        marketFamily: 'Corners',
+        periodLabel: 'FT',
+        statType: 'corners',
+        targetSide: 'total',
+        direction: 'over',
+        line: ln.line,
+        selection: `Corners : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+      pushOpt({
+        optionKey: `CORNERS_UNDER_${ln.line}`,
+        marketCategory: 'Corners',
+        marketFamily: 'Corners',
+        periodLabel: 'FT',
+        statType: 'corners',
+        targetSide: 'total',
+        direction: 'under',
+        line: ln.line,
+        selection: `Corners : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+  }
+
+  // 11) Cartons jaunes FT (subgame TG='Cartons jaunes')
+  if (cardsZip?.GE) {
+    const balanced = extractBalancedStatLines(cardsZip.GE).slice(0, 2);
+    for (const ln of balanced) {
+      pushOpt({
+        optionKey: `YELLOW_OVER_${ln.line}`,
+        marketCategory: 'Cartons jaunes',
+        marketFamily: 'Cartons jaunes',
+        periodLabel: 'FT',
+        statType: 'yellow_cards',
+        targetSide: 'total',
+        direction: 'over',
+        line: ln.line,
+        selection: `Cartons jaunes : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+      pushOpt({
+        optionKey: `YELLOW_UNDER_${ln.line}`,
+        marketCategory: 'Cartons jaunes',
+        marketFamily: 'Cartons jaunes',
+        periodLabel: 'FT',
+        statType: 'yellow_cards',
+        targetSide: 'total',
+        direction: 'under',
+        line: ln.line,
+        selection: `Cartons jaunes : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+  }
+
+  // 12) Tirs cadrés — FT (Total, Équipe 1 Plus, Équipe 2 Plus)
+  if (sotFtZip?.GE) {
+    const totalLines = extractBalancedStatLines(sotFtZip.GE).slice(0, 1);
+    for (const ln of totalLines) {
+      pushOpt({
+        optionKey: `SOT_FT_OVER_${ln.line}`,
+        marketCategory: 'Tirs cadrés',
+        marketFamily: 'Tirs cadrés',
+        periodLabel: 'FT',
+        statType: 'shots_on_target',
+        targetSide: 'total',
+        direction: 'over',
+        line: ln.line,
+        selection: `Tirs cadrés : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+      pushOpt({
+        optionKey: `SOT_FT_UNDER_${ln.line}`,
+        marketCategory: 'Tirs cadrés',
+        marketFamily: 'Tirs cadrés',
+        periodLabel: 'FT',
+        statType: 'shots_on_target',
+        targetSide: 'total',
+        direction: 'under',
+        line: ln.line,
+        selection: `Tirs cadrés : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+    const homeSotLines = extractBalancedTeamLines(sotFtZip.GE, 15, 11, 12).slice(0, 1);
+    for (const ln of homeSotLines) {
+      pushOpt({
+        optionKey: `SOT_FT_H_OVER_${ln.line}`,
+        marketCategory: 'Tirs cadrés',
+        marketFamily: 'Tirs cadrés',
+        periodLabel: 'FT',
+        statType: 'shots_on_target',
+        targetSide: 'home',
+        direction: 'over',
+        line: ln.line,
+        selection: `Tirs cadrés (${home}) : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+    }
+    const awaySotLines = extractBalancedTeamLines(sotFtZip.GE, 62, 13, 14).slice(0, 1);
+    for (const ln of awaySotLines) {
+      pushOpt({
+        optionKey: `SOT_FT_A_OVER_${ln.line}`,
+        marketCategory: 'Tirs cadrés',
+        marketFamily: 'Tirs cadrés',
+        periodLabel: 'FT',
+        statType: 'shots_on_target',
+        targetSide: 'away',
+        direction: 'over',
+        line: ln.line,
+        selection: `Tirs cadrés (${away}) : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+    }
+  }
+
+  // 13) Tirs cadrés — 1ère MT (Équipe 1 Moins, Équipe 2 Moins, Total)
+  if (sotHtZip?.GE) {
+    const htTotalLines = extractBalancedStatLines(sotHtZip.GE).slice(0, 1);
+    for (const ln of htTotalLines) {
+      pushOpt({
+        optionKey: `SOT_HT_UNDER_${ln.line}`,
+        marketCategory: '1ère MT · Tirs cadrés',
+        marketFamily: 'Tirs cadrés',
+        periodLabel: 'HT',
+        statType: 'shots_on_target',
+        targetSide: 'total',
+        direction: 'under',
+        line: ln.line,
+        selection: `1ère MT · Tirs cadrés : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+    const htHomeLines = extractBalancedTeamLines(sotHtZip.GE, 15, 11, 12).slice(0, 1);
+    for (const ln of htHomeLines) {
+      pushOpt({
+        optionKey: `SOT_HT_H_UNDER_${ln.line}`,
+        marketCategory: '1ère MT · Tirs cadrés',
+        marketFamily: 'Tirs cadrés',
+        periodLabel: 'HT',
+        statType: 'shots_on_target',
+        targetSide: 'home',
+        direction: 'under',
+        line: ln.line,
+        selection: `1ère MT · Tirs cadrés (${home}) : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+    const htAwayLines = extractBalancedTeamLines(sotHtZip.GE, 62, 13, 14).slice(0, 1);
+    for (const ln of htAwayLines) {
+      pushOpt({
+        optionKey: `SOT_HT_A_UNDER_${ln.line}`,
+        marketCategory: '1ère MT · Tirs cadrés',
+        marketFamily: 'Tirs cadrés',
+        periodLabel: 'HT',
+        statType: 'shots_on_target',
+        targetSide: 'away',
+        direction: 'under',
+        line: ln.line,
+        selection: `1ère MT · Tirs cadrés (${away}) : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+  }
+
+  // 14) Fautes — FT (Total, Équipe 1, Équipe 2) & 1ère MT (Total)
+  if (foulsFtZip?.GE) {
+    const totalLines = extractBalancedStatLines(foulsFtZip.GE).slice(0, 1);
+    for (const ln of totalLines) {
+      pushOpt({
+        optionKey: `FOULS_FT_OVER_${ln.line}`,
+        marketCategory: 'Fautes',
+        marketFamily: 'Fautes',
+        periodLabel: 'FT',
+        statType: 'fouls',
+        targetSide: 'total',
+        direction: 'over',
+        line: ln.line,
+        selection: `Fautes : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+      pushOpt({
+        optionKey: `FOULS_FT_UNDER_${ln.line}`,
+        marketCategory: 'Fautes',
+        marketFamily: 'Fautes',
+        periodLabel: 'FT',
+        statType: 'fouls',
+        targetSide: 'total',
+        direction: 'under',
+        line: ln.line,
+        selection: `Fautes : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+    const homeFoulLines = extractBalancedTeamLines(foulsFtZip.GE, 15, 11, 12).slice(0, 1);
+    for (const ln of homeFoulLines) {
+      pushOpt({
+        optionKey: `FOULS_FT_H_OVER_${ln.line}`,
+        marketCategory: 'Fautes',
+        marketFamily: 'Fautes',
+        periodLabel: 'FT',
+        statType: 'fouls',
+        targetSide: 'home',
+        direction: 'over',
+        line: ln.line,
+        selection: `Fautes (${home}) : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+      pushOpt({
+        optionKey: `FOULS_FT_H_UNDER_${ln.line}`,
+        marketCategory: 'Fautes',
+        marketFamily: 'Fautes',
+        periodLabel: 'FT',
+        statType: 'fouls',
+        targetSide: 'home',
+        direction: 'under',
+        line: ln.line,
+        selection: `Fautes (${home}) : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+    const awayFoulLines = extractBalancedTeamLines(foulsFtZip.GE, 62, 13, 14).slice(0, 1);
+    for (const ln of awayFoulLines) {
+      pushOpt({
+        optionKey: `FOULS_FT_A_OVER_${ln.line}`,
+        marketCategory: 'Fautes',
+        marketFamily: 'Fautes',
+        periodLabel: 'FT',
+        statType: 'fouls',
+        targetSide: 'away',
+        direction: 'over',
+        line: ln.line,
+        selection: `Fautes (${away}) : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+      pushOpt({
+        optionKey: `FOULS_FT_A_UNDER_${ln.line}`,
+        marketCategory: 'Fautes',
+        marketFamily: 'Fautes',
+        periodLabel: 'FT',
+        statType: 'fouls',
+        targetSide: 'away',
+        direction: 'under',
+        line: ln.line,
+        selection: `Fautes (${away}) : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+  }
+  if (foulsHtZip?.GE) {
+    const htLines = extractBalancedStatLines(foulsHtZip.GE).slice(0, 1);
+    for (const ln of htLines) {
+      pushOpt({
+        optionKey: `FOULS_HT_OVER_${ln.line}`,
+        marketCategory: '1ère MT · Fautes',
+        marketFamily: 'Fautes',
+        periodLabel: 'HT',
+        statType: 'fouls',
+        targetSide: 'total',
+        direction: 'over',
+        line: ln.line,
+        selection: `1ère MT · Fautes : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+      pushOpt({
+        optionKey: `FOULS_HT_UNDER_${ln.line}`,
+        marketCategory: '1ère MT · Fautes',
+        marketFamily: 'Fautes',
+        periodLabel: 'HT',
+        statType: 'fouls',
+        targetSide: 'total',
+        direction: 'under',
+        line: ln.line,
+        selection: `1ère MT · Fautes : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+  }
+
+  // 15) Touches — FT (Total, Équipe 1, Équipe 2) & 1ère MT (Total)
+  if (throwsFtZip?.GE) {
+    const totalLines = extractBalancedStatLines(throwsFtZip.GE).slice(0, 1);
+    for (const ln of totalLines) {
+      pushOpt({
+        optionKey: `THROWS_FT_OVER_${ln.line}`,
+        marketCategory: 'Touches',
+        marketFamily: 'Touches',
+        periodLabel: 'FT',
+        statType: 'throw_ins',
+        targetSide: 'total',
+        direction: 'over',
+        line: ln.line,
+        selection: `Touches : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+      pushOpt({
+        optionKey: `THROWS_FT_UNDER_${ln.line}`,
+        marketCategory: 'Touches',
+        marketFamily: 'Touches',
+        periodLabel: 'FT',
+        statType: 'throw_ins',
+        targetSide: 'total',
+        direction: 'under',
+        line: ln.line,
+        selection: `Touches : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+    const homeThrowLines = extractBalancedTeamLines(throwsFtZip.GE, 15, 11, 12).slice(0, 1);
+    for (const ln of homeThrowLines) {
+      pushOpt({
+        optionKey: `THROWS_FT_H_OVER_${ln.line}`,
+        marketCategory: 'Touches',
+        marketFamily: 'Touches',
+        periodLabel: 'FT',
+        statType: 'throw_ins',
+        targetSide: 'home',
+        direction: 'over',
+        line: ln.line,
+        selection: `Touches (${home}) : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+      pushOpt({
+        optionKey: `THROWS_FT_H_UNDER_${ln.line}`,
+        marketCategory: 'Touches',
+        marketFamily: 'Touches',
+        periodLabel: 'FT',
+        statType: 'throw_ins',
+        targetSide: 'home',
+        direction: 'under',
+        line: ln.line,
+        selection: `Touches (${home}) : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+    const awayThrowLines = extractBalancedTeamLines(throwsFtZip.GE, 62, 13, 14).slice(0, 1);
+    for (const ln of awayThrowLines) {
+      pushOpt({
+        optionKey: `THROWS_FT_A_OVER_${ln.line}`,
+        marketCategory: 'Touches',
+        marketFamily: 'Touches',
+        periodLabel: 'FT',
+        statType: 'throw_ins',
+        targetSide: 'away',
+        direction: 'over',
+        line: ln.line,
+        selection: `Touches (${away}) : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+      pushOpt({
+        optionKey: `THROWS_FT_A_UNDER_${ln.line}`,
+        marketCategory: 'Touches',
+        marketFamily: 'Touches',
+        periodLabel: 'FT',
+        statType: 'throw_ins',
+        targetSide: 'away',
+        direction: 'under',
+        line: ln.line,
+        selection: `Touches (${away}) : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+  }
+  if (throwsHtZip?.GE) {
+    const htLines = extractBalancedStatLines(throwsHtZip.GE).slice(0, 1);
+    for (const ln of htLines) {
+      pushOpt({
+        optionKey: `THROWS_HT_OVER_${ln.line}`,
+        marketCategory: '1ère MT · Touches',
+        marketFamily: 'Touches',
+        periodLabel: 'HT',
+        statType: 'throw_ins',
+        targetSide: 'total',
+        direction: 'over',
+        line: ln.line,
+        selection: `1ère MT · Touches : Plus de ${ln.line}`,
+        odds: ln.overOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'a'),
+      });
+      pushOpt({
+        optionKey: `THROWS_HT_UNDER_${ln.line}`,
+        marketCategory: '1ère MT · Touches',
+        marketFamily: 'Touches',
+        periodLabel: 'HT',
+        statType: 'throw_ins',
+        targetSide: 'total',
+        direction: 'under',
+        line: ln.line,
+        selection: `1ère MT · Touches : Moins de ${ln.line}`,
+        odds: ln.underOdd,
+        impliedProbPct: normalizePairProb(ln.overOdd, ln.underOdd, 'b'),
+      });
+    }
+  }
+
+  return { zipAvailable: true, options };
+}
+
 async function fetchRealExactScoresFrom1xBet(matchId: number): Promise<RealExactScoreMarketData> {
-  const out: RealExactScoreMarketData = { firstHalfZeroZeroOdd: null, highExactScores: [] };
+  const out: RealExactScoreMarketData = { firstHalfUnder15Odd: null, highExactScores: [] };
   const val = await fetchGameZipRaw(matchId, true);
   if (!val) return out;
 
@@ -251,7 +1220,7 @@ async function fetchRealExactScoresFrom1xBet(matchId: number): Promise<RealExact
     out.highExactScores.sort((a, b) => a.odds - b.odds);
   }
 
-  // 2) First-half 0-0 exact score odd from 1ère mi-temps subgame
+  // 2) First-half Under 1.5 goals odd (1ère MT · Moins de 1.5 buts) from 1ère mi-temps subgame
   const sg = Array.isArray(val.SG) ? val.SG : [];
   const htSub = sg.find((s) => {
     const txt = `${s?.PN || ''} ${s?.TG || ''}`;
@@ -261,32 +1230,21 @@ async function fetchRealExactScoresFrom1xBet(matchId: number): Promise<RealExact
   if (htSub?.I) {
     const htVal = await fetchGameZipRaw(htSub.I, false);
     if (htVal?.GE) {
-      const ht136 = htVal.GE.find((g) => g.G === 136);
-      if (ht136 && Array.isArray(ht136.E)) {
-        for (const col of ht136.E) {
+      const ht17 = htVal.GE.find((g) => g.G === 17);
+      if (ht17 && Array.isArray(ht17.E)) {
+        for (const col of ht17.E) {
           if (!Array.isArray(col)) continue;
-          for (const ev of col) {
-            if (ev?.T !== 731 || typeof ev.C !== 'number' || ev.C <= 1.2) continue;
-            const p = typeof ev.P === 'number' && Number.isFinite(ev.P) ? ev.P : 0;
-            if (Math.abs(p) < 0.0001) {
-              out.firstHalfZeroZeroOdd = roundOdd(ev.C);
-              break;
-            }
-          }
-          if (out.firstHalfZeroZeroOdd) break;
-        }
-      }
-      // Fallback exact equivalent: 1ère MT Moins de 0.5 buts (G=17, T=10, P=0.5)
-      if (!out.firstHalfZeroZeroOdd) {
-        const ht17 = htVal.GE.find((g) => g.G === 17);
-        if (ht17 && Array.isArray(ht17.E)) {
-          for (const col of ht17.E) {
-            if (!Array.isArray(col)) continue;
-            const under05 = col.find((ev) => ev?.T === 10 && Math.abs((ev.P ?? -1) - 0.5) < 0.01 && typeof ev.C === 'number' && ev.C > 1.2);
-            if (under05?.C) {
-              out.firstHalfZeroZeroOdd = roundOdd(under05.C);
-              break;
-            }
+          const under15 = col.find(
+            (ev) =>
+              ev?.T === 10 &&
+              Math.abs((ev.P ?? -1) - 1.5) < 0.01 &&
+              typeof ev.C === 'number' &&
+              ev.C >= 1.12 &&
+              ev.C <= 2.8
+          );
+          if (under15?.C) {
+            out.firstHalfUnder15Odd = roundOdd(under15.C);
+            break;
           }
         }
       }
@@ -546,7 +1504,7 @@ interface LeagueClassification {
 }
 
 function classifyLeague(leagueName: string): LeagueClassification {
-  const clean = leagueName.trim();
+  const clean = (leagueName || '').trim();
   for (let i = 0; i < PRIORITY_COUNTRIES.length; i++) {
     const rule = PRIORITY_COUNTRIES[i];
     if (!rule.countryMatch.test(clean)) continue;
@@ -559,15 +1517,7 @@ function classifyLeague(leagueName: string): LeagueClassification {
     }
     if (rule.excludeMatch && rule.excludeMatch.test(clean)) continue;
 
-    if (rule.div1Match.test(clean)) {
-      return {
-        isPriority: true,
-        countryLabel: rule.country,
-        countryCode: rule.countryCode,
-        divisionLabel: 'Ligue 1',
-        priorityScore: 1000 - i,
-      };
-    }
+    // Check D2 before D1 for leagues like "Challenger Pro League" or "Primera Division B"
     if (rule.div2Match.test(clean)) {
       return {
         isPriority: true,
@@ -577,19 +1527,52 @@ function classifyLeague(leagueName: string): LeagueClassification {
         priorityScore: 900 - i,
       };
     }
+    if (rule.div1Match.test(clean)) {
+      return {
+        isPriority: true,
+        countryLabel: rule.country,
+        countryCode: rule.countryCode,
+        divisionLabel: 'Ligue 1',
+        priorityScore: 1000 - i,
+      };
+    }
   }
 
   // Extract a readable country prefix if formatted as "Pays. Compétition"
   const dotIdx = clean.indexOf('.');
   const countryGuess = dotIdx > 1 && dotIdx < 28 ? clean.slice(0, dotIdx).trim() : 'Football';
-  const isYouthOrWomen = EXCLUDED_NOISE_RE.test(clean);
   return {
     isPriority: false,
     countryLabel: countryGuess,
     countryCode: 'INT',
     divisionLabel: 'Autre championnat',
-    priorityScore: isYouthOrWomen ? 10 : 200,
+    priorityScore: 0,
   };
+}
+
+export function isAllowedEliteFootballLeague(leagueName: string): boolean {
+  if (!leagueName) return false;
+  if (EXCLUDED_SPECIAL_RE.test(leagueName) || EXCLUDED_VIRTUAL_RE.test(leagueName)) return false;
+  if (EXCLUDED_NOISE_RE.test(leagueName)) return false;
+  return classifyLeague(leagueName).isPriority;
+}
+
+export function isAllowedEliteCountryLeague(leagueName: string): boolean {
+  const clean = (leagueName || '').trim();
+  if (!clean) return false;
+  if (EXCLUDED_SPECIAL_RE.test(clean) || EXCLUDED_VIRTUAL_RE.test(clean)) return false;
+  if (EXCLUDED_NOISE_RE.test(clean) || EXCLUDED_MULTI_NOISE_RE.test(clean)) return false;
+  for (const rule of PRIORITY_COUNTRIES) {
+    if (!rule.countryMatch.test(clean)) continue;
+    if (rule.country === 'France' && /\bmali\b/i.test(clean)) continue;
+    if (rule.country === 'Allemagne' && /autriche|austria/i.test(clean)) continue;
+    if (rule.country === 'Autriche' && /allemagne|germany/i.test(clean)) continue;
+    if (rule.country === 'Angleterre' && /ecosse|scotland|irlande|ireland|russie|russia|ukraine|egypte|egypt|maroc|morocco|ghana|nigeria|afrique|africa/i.test(clean)) {
+      continue;
+    }
+    return true;
+  }
+  return false;
 }
 
 function isValidRealFootballFixture(m: RawSportFixture, nowSec: number, targetDateKey: string): boolean {
@@ -932,28 +1915,30 @@ async function runGeminiSelection(
   const compactInput = candidates.map((c) => ({
     matchId: c.matchId,
     championnat: `${c.classification.countryLabel} (${c.classification.divisionLabel}) · ${c.league}`,
-    prioritaire: c.classification.isPriority,
     match: `${c.homeTeam} vs ${c.awayTeam}`,
     heureUTC: new Date(c.kickoffUnix * 1000).toISOString().slice(11, 16),
-    options1xBet: c.verifiedOptions.slice(0, 12).map((o) => ({
+    options1xBet: selectDiverseOptionsForAi(c.verifiedOptions, 26).map((o) => ({
       optionKey: o.optionKey,
+      famille: o.marketFamily || o.marketCategory,
       marche: o.marketCategory,
-      selection: o.selection,
+      periode: o.periodLabel === 'HT' ? '1ère MT' : 'Match entier',
+      selection: o.secondarySelection ? `${o.selection} / ${o.secondarySelection}` : o.selection,
       cote: o.odds,
+      ...(o.secondaryOdds ? { cote2: o.secondaryOdds } : {}),
       probaImplicite: o.impliedProbPct,
     })),
   }));
 
   const systemInstruction = `Tu es l'analyste sportif senior de VIP Élite.
-Ta mission : analyser objectivement chaque match de football du jour (${dateKey}) et choisir **EXACTEMENT 1** option de pari disponible sur 1xBet par match (AUCUN doublon de matchId, AUCUNE double prédiction).
+Ta mission : analyser objectivement chaque match de football autorisé du jour (${dateKey}) et choisir **EXACTEMENT 1** meilleur marché vérifié 1xBet par match (AUCUN doublon de matchId).
 Règles strictes :
-- Tu DOIS utiliser exactement un \`optionKey\` présent dans \`options1xBet\` du match correspondant. N'invente jamais de cote ni de marché.
-- Privilégie la valeur et la probabilité réaliste (généralement entre 52% et 82%), avec des cotes équilibrées et jouables (évite les cotes ridicules sauf justification solide).
-- Varie les marchés intelligemment selon le profil du match (1X2, Double chance, Total de buts, Les 2 équipes marquent, 1ère mi-temps, Handicap).
-- \`probability\` : entier entre 40 et 88 reflétant une estimation prudente et cohérente avec la cote 1xBet.
-- \`analysis\` : 1 à 2 phrases courtes en français clair, factuelles et orientées probabilités / marché choisi (pas de promesses de gain garanti).`;
+- Toutes les options fournies ont déjà été vérifiées sur 1xBet avec une **cote >= ${VIP_ELITE_MIN_ODDS.toFixed(2)}**. Utilise EXACTEMENT un \`optionKey\` présent dans \`options1xBet\` du match correspondant. N'invente jamais de cote ni de marché.
+- Privilégie la valeur et la cohérence statistique entre tous les marchés disponibles (1X2, Double chance, Handicap, Total buts, BTTS, 1ère mi-temps 0.5/1.5, Score exact 2 confiance, Résultat & Buts, BTTS & Buts, Corners, Cartons jaunes, Tirs cadrés FT / 1ère MT, Fautes FT / 1ère MT, Touches FT / 1ère MT).
+- Varie les familles de marchés sur l'ensemble du pack pour éviter de répéter uniquement du 1X2 ou Double chance. Lorsque disponibles, intègre idéalement 1 à 2 sélections **Fautes**, 1 à 2 sélections **Touches**, et 1 à 2 sélections **Score exact 2 confiance** (2 scores exacts les plus probables sur un même match).
+- \`probability\` : entier réaliste entre 35 et 82 cohérent avec la cote 1xBet (ex: cote ~1.60 -> ~58-64%, cote ~2.20 -> ~42-48%, Score exact 2 confiance -> probabilité combinée réaliste ~18-38%).
+- \`analysis\` : 1 à 2 phrases courtes en français clair et factuel (aucune promesse de gain garanti).`;
 
-  const prompt = `Analyse ces ${candidates.length} matchs uniques du ${dateKey} et retourne exactement 1 pronostic 1xBet par match :\n${JSON.stringify(compactInput)}`;
+  const prompt = `Analyse ces ${candidates.length} matchs uniques du ${dateKey} et sélectionne exactement 1 meilleur pronostic 1xBet (cote >= ${VIP_ELITE_MIN_ODDS.toFixed(2)}) par match :\n${JSON.stringify(compactInput)}`;
 
   const attempts: Array<{ model: string; thinkingLevel: 'low' | 'minimal' }> = [
     { model: 'gemini-helium', thinkingLevel: 'low' },
@@ -1236,6 +2221,11 @@ function collectMultiSportCandidates(
       const homeTeam = (fixture.O1 || '').trim();
       const awayTeam = (fixture.O2 || '').trim();
       if (!homeTeam || !awayTeam) continue;
+      const league = (fixture.L || '').trim();
+      // Strictly restrict to the 13 allowed championships (never Egypt, Taiwan, Japan, etc.)
+      const leagueAllowed =
+        sportId === 1 ? isAllowedEliteFootballLeague(league) : isAllowedEliteCountryLeague(league);
+      if (!leagueAllowed) continue;
       const fixtureKey = normalizeVipEliteFixtureKey(homeTeam, awayTeam);
       if (seenKeys.has(fixtureKey)) continue;
 
@@ -1249,7 +2239,7 @@ function collectMultiSportCandidates(
         sportLabel,
         matchId: fixture.I,
         fixtureKey,
-        league: (fixture.L || sportLabel).trim(),
+        league: league || sportLabel,
         homeTeam,
         awayTeam,
         homeLogo: toLogoUrl(fixture.O1IMG),
@@ -1262,9 +2252,8 @@ function collectMultiSportCandidates(
     return out;
   };
 
-  const todayOnly = buildList(false);
-  if (todayOnly.length >= 2) return todayOnly;
-  return buildList(true);
+  // Strictly today's matches only inside the allowed championships
+  return buildList(false);
 }
 
 function buildMultiSportPick(
@@ -1404,33 +2393,14 @@ export function generateVipEliteMultiSportSections(options: {
     nowSec,
     options.dateKey
   );
-  const tennisCandidates = collectMultiSportCandidates(
-    options.tennisFixtures ?? [],
-    4,
-    'Tennis',
-    nowSec,
-    options.dateKey
-  );
-  const hockeyCandidates = collectMultiSportCandidates(
-    options.hockeyFixtures ?? [],
-    2,
-    'Hockey sur glace',
-    nowSec,
-    options.dateKey
-  );
-
   const basketballPicks = selectTopTwoForSport(basketCandidates);
-  const tennisPicks = selectTopTwoForSport(tennisCandidates);
-  const hockeyPicks = selectTopTwoForSport(hockeyCandidates);
+  const tennisPicks: VipEliteMultiSportPick[] = [];
+  const hockeyPicks: VipEliteMultiSportPick[] = [];
 
-  const usedIds = new Set<number>([
-    ...basketballPicks.map((p) => p.matchId),
-    ...tennisPicks.map((p) => p.matchId),
-    ...hockeyPicks.map((p) => p.matchId),
-  ]);
+  const usedIds = new Set<number>(basketballPicks.map((p) => p.matchId));
 
   const safePick = selectSafeCrossSportPick(
-    [...footballCandidates, ...basketCandidates, ...tennisCandidates, ...hockeyCandidates],
+    [...footballCandidates, ...basketCandidates],
     usedIds
   );
 
@@ -1452,10 +2422,22 @@ export async function generateVipEliteDailyPack(options: {
   const { dateKey, upcomingFixtures } = options;
   const nowSec = Math.floor(Date.now() / 1000);
 
-  // Deduplicate and filter strictly to real upcoming Football matches kicking off today
+  // Deduplicate and filter strictly to real upcoming Football matches kicking off today in the 15 allowed championships
   const seenIds = new Set<number>();
   const seenFixtureKeys = new Set<string>();
-  const pool: CandidateMatch[] = [];
+  const rawCandidates: Array<{
+    fixture: RawSportFixture;
+    matchId: number;
+    fixtureKey: string;
+    league: string;
+    homeTeam: string;
+    awayTeam: string;
+    homeLogo: string | null;
+    awayLogo: string | null;
+    kickoffUnix: number;
+    classification: LeagueClassification;
+    baseEventCount: number;
+  }> = [];
 
   for (const fixture of upcomingFixtures) {
     if (!isValidRealFootballFixture(fixture, nowSec, dateKey)) continue;
@@ -1468,13 +2450,13 @@ export async function generateVipEliteDailyPack(options: {
 
     const league = (fixture.L || '').trim();
     const classification = classifyLeague(league);
-    const verifiedOptions = extractVerifiedOptionsFromRaw(fixture);
-    if (verifiedOptions.length === 0) continue;
+    // Strictly allow ONLY the 15 configured championships (Premier / Ligue 1 / Ligue 2)
+    if (!classification.isPriority) continue;
 
     seenIds.add(fixture.I);
     seenFixtureKeys.add(fixtureKey);
 
-    pool.push({
+    rawCandidates.push({
       fixture,
       matchId: fixture.I,
       fixtureKey,
@@ -1485,18 +2467,88 @@ export async function generateVipEliteDailyPack(options: {
       awayLogo: toLogoUrl(fixture.O2IMG),
       kickoffUnix: fixture.S!,
       classification,
-      verifiedOptions,
-      availableMarketCategories: Array.from(new Set(verifiedOptions.map((o) => o.marketCategory))),
+      baseEventCount: Array.isArray(fixture.E) ? fixture.E.length : 0,
     });
   }
 
-  // Sort: priority 13 countries first (D1 then D2), then liquidity (market count), then earliest kickoff
-  pool.sort((a, b) => {
-    if (a.classification.isPriority !== b.classification.isPriority) {
-      return a.classification.isPriority ? -1 : 1;
-    }
+  // Sort: priority tier (D1 then D2), country order, market depth, earliest kickoff
+  rawCandidates.sort((a, b) => {
     if (a.classification.priorityScore !== b.classification.priorityScore) {
       return b.classification.priorityScore - a.classification.priorityScore;
+    }
+    if (a.baseEventCount !== b.baseEventCount) {
+      return b.baseEventCount - a.baseEventCount;
+    }
+    return a.kickoffUnix - b.kickoffUnix;
+  });
+
+  // Inspect up to 28 candidates against live 1xBet GetGameZip to verify team/match availability and >= 1.50 markets
+  const toInspect = rawCandidates.slice(0, 28);
+  let excludedUnavailableCount = 0;
+  let excludedLowOddsCount = 0;
+  const qualifiedPool: CandidateMatch[] = [];
+
+  // Process in small batches to avoid hammering 1xBet while finishing quickly
+  const batchSize = 6;
+  for (let i = 0; i < toInspect.length; i += batchSize) {
+    const batch = toInspect.slice(i, i + batchSize);
+    const results = await Promise.all(
+      batch.map(async (item) => {
+        try {
+          const zipRes = await extractAll1xBetOptionsFromZip(
+            item.matchId,
+            item.homeTeam,
+            item.awayTeam
+          );
+          return { item, zipRes };
+        } catch {
+          return { item, zipRes: { zipAvailable: false, options: [] as VerifiedOneXBetOption[] } };
+        }
+      })
+    );
+
+    for (const { item, zipRes } of results) {
+      if (!zipRes.zipAvailable) {
+        excludedUnavailableCount += 1;
+        continue;
+      }
+      const eligibleOptions = zipRes.options.filter(
+        (o) => Number.isFinite(o.odds) && o.odds >= VIP_ELITE_MIN_ODDS
+      );
+      if (eligibleOptions.length === 0) {
+        excludedLowOddsCount += 1;
+        continue;
+      }
+      qualifiedPool.push({
+        fixture: item.fixture,
+        matchId: item.matchId,
+        fixtureKey: item.fixtureKey,
+        league: item.league,
+        homeTeam: item.homeTeam,
+        awayTeam: item.awayTeam,
+        homeLogo: item.homeLogo,
+        awayLogo: item.awayLogo,
+        kickoffUnix: item.kickoffUnix,
+        classification: item.classification,
+        verifiedOptions: eligibleOptions,
+        availableMarketCategories: Array.from(
+          new Set(eligibleOptions.map((o) => o.marketFamily || o.marketCategory))
+        ),
+      });
+    }
+
+    if (qualifiedPool.length >= VIP_ELITE_MAX_PICKS + 3) {
+      break;
+    }
+  }
+
+  // Re-sort qualified matches so richest 1xBet markets and top divisions are picked first (max 15)
+  qualifiedPool.sort((a, b) => {
+    if (a.classification.priorityScore !== b.classification.priorityScore) {
+      return b.classification.priorityScore - a.classification.priorityScore;
+    }
+    if (a.availableMarketCategories.length !== b.availableMarketCategories.length) {
+      return b.availableMarketCategories.length - a.availableMarketCategories.length;
     }
     if (a.verifiedOptions.length !== b.verifiedOptions.length) {
       return b.verifiedOptions.length - a.verifiedOptions.length;
@@ -1504,96 +2556,112 @@ export async function generateVipEliteDailyPack(options: {
     return a.kickoffUnix - b.kickoffUnix;
   });
 
-  const selected = pool.slice(0, VIP_ELITE_MAX_PICKS);
-  const priorityCount = selected.filter((c) => c.classification.isPriority).length;
+  const selected = qualifiedPool.slice(0, VIP_ELITE_MAX_PICKS);
 
-  // No real matches available today -> explicit clean empty pack
   if (selected.length === 0) {
     return {
       packVersion: VIP_ELITE_PACK_VERSION,
       dateKey,
       publishedAt: new Date().toISOString(),
       status: 'no_matches_today',
-      sourceCount: 0,
+      sourceCount: rawCandidates.length,
       priorityCount: 0,
       fallbackCount: 0,
       aiModelUsed: 'none',
       picks: [],
+      firstHalfZeroZeroPicks: [],
+      highExactScorePicks: [],
+      yellowCardsSpecialPicks: [],
+      foulsSpecialPicks: [],
+      cornersSpecialPicks: [],
+      basketballPicks: [],
+      tennisPicks: [],
+      hockeyPicks: [],
+      safePick: null,
+      minOddsRequired: VIP_ELITE_MIN_ODDS,
+      targetCount: VIP_ELITE_MAX_PICKS,
+      excludedUnavailableCount,
+      excludedLowOddsCount,
     };
   }
 
-  // Enrich with real 1xBet GetGameZip markets concurrently (capped to 8s total so generation stays snappy)
-  await Promise.race([
-    Promise.allSettled(
-      selected.map(async (c) => {
-        try {
-          const markets = await fetchOneXBetAvailableMarkets(
-            c.fixture as unknown as Record<string, unknown>,
-            'upcoming'
-          );
-          c.verifiedOptions = mergeGameZipOptions(
-            c.verifiedOptions,
-            markets,
-            c.homeTeam,
-            c.awayTeam
-          );
-          c.availableMarketCategories = Array.from(
-            new Set(c.verifiedOptions.map((o) => o.marketCategory))
-          );
-        } catch {
-          // Keep verified raw 1xBet E-array options
-        }
-      })
-    ),
-    new Promise((resolve) => setTimeout(resolve, 8000)),
-  ]);
-
-  // Run Gemini AI selection strictly grounded in real 1xBet options
-  const { selections, modelUsed } = await runGeminiSelection(dateKey, selected);
+  // Run Gemini AI selection strictly grounded in real 1xBet options >= 1.50
+  let selections = new Map<number, GeminiSelectionItem>();
+  let modelUsed = 'fallback-balanced';
+  try {
+    const aiRes = await runGeminiSelection(dateKey, selected);
+    selections = aiRes.selections;
+    modelUsed = aiRes.modelUsed;
+  } catch {
+    // Fall back deterministically to the best verified >= 1.50 1xBet option per match
+    selections = new Map();
+    modelUsed = 'verified-1xbet-selector';
+  }
 
   const picks: VipElitePickRecord[] = [];
   const finalSeenIds = new Set<number>();
   const finalSeenKeys = new Set<string>();
+  const familyUsage = new Map<string, number>();
 
   for (const c of selected) {
     if (finalSeenIds.has(c.matchId) || finalSeenKeys.has(c.fixtureKey)) continue;
     const aiPick = selections.get(c.matchId);
-    // Match exact verified 1xBet optionKey; if Gemini returned a non-matching key, use best playable real 1xBet option
+    // Match exact verified 1xBet optionKey with odds >= 1.50
     let chosenOpt = aiPick
-      ? c.verifiedOptions.find((o) => o.optionKey === aiPick.optionKey)
+      ? c.verifiedOptions.find(
+          (o) => o.optionKey === aiPick.optionKey && o.odds >= VIP_ELITE_MIN_ODDS
+        )
       : undefined;
-    if (!chosenOpt) {
-      const balanced = [...c.verifiedOptions].sort((a, b) => {
-        const aScore = a.odds >= 1.25 && a.odds <= 2.3 ? a.impliedProbPct + 20 : a.impliedProbPct;
-        const bScore = b.odds >= 1.25 && b.odds <= 2.3 ? b.impliedProbPct + 20 : b.impliedProbPct;
-        return bScore - aScore;
-      });
-      chosenOpt = balanced[0];
-    }
-    if (!chosenOpt) continue;
 
+    if (!chosenOpt) {
+      // Choose balanced verified option >= 1.50 while encouraging family diversity
+      const ranked = [...c.verifiedOptions]
+        .filter((o) => o.odds >= VIP_ELITE_MIN_ODDS)
+        .sort((a, b) => {
+          const score = (o: VerifiedOneXBetOption) => {
+            const fam = o.marketFamily || o.marketCategory;
+            const usedCount = familyUsage.get(fam) ?? 0;
+            let s = o.impliedProbPct;
+            if (o.odds >= 1.5 && o.odds <= 2.25) s += 24;
+            else if (o.odds > 2.25 && o.odds <= 3.1) s += 12;
+            else if (o.odds > 5.0) s -= 20;
+            s -= usedCount * 8;
+            return s;
+          };
+          return score(b) - score(a);
+        });
+      chosenOpt = ranked[0];
+    }
+    if (!chosenOpt || chosenOpt.odds < VIP_ELITE_MIN_ODDS) continue;
+
+    const chosenFamily = chosenOpt.marketFamily || chosenOpt.marketCategory;
+    familyUsage.set(chosenFamily, (familyUsage.get(chosenFamily) ?? 0) + 1);
     finalSeenIds.add(c.matchId);
     finalSeenKeys.add(c.fixtureKey);
 
     const rawProb = aiPick?.probability;
+    const isExact = /score\s*exact/i.test(chosenFamily);
+    const hasDualExact = Boolean(chosenOpt.secondarySelection);
     const probability =
       typeof rawProb === 'number' && Number.isFinite(rawProb)
-        ? Math.max(40, Math.min(88, Math.round(rawProb)))
-        : Math.max(40, Math.min(85, chosenOpt.impliedProbPct));
+        ? Math.max(isExact ? (hasDualExact ? 15 : 10) : 35, Math.min(hasDualExact ? 48 : 82, Math.round(rawProb)))
+        : Math.max(isExact ? (hasDualExact ? 15 : 10) : 35, Math.min(hasDualExact ? 48 : 82, chosenOpt.impliedProbPct));
 
     const riskLevel: 'faible' | 'modéré' | 'élevé' =
       aiPick?.riskLevel === 'faible' || aiPick?.riskLevel === 'modéré' || aiPick?.riskLevel === 'élevé'
         ? aiPick.riskLevel
-        : chosenOpt.odds <= 1.55
+        : chosenOpt.odds <= 1.7
           ? 'faible'
-          : chosenOpt.odds <= 2.15
+          : chosenOpt.odds <= 2.35
             ? 'modéré'
             : 'élevé';
 
     const analysis =
       aiPick?.analysis && aiPick.analysis.trim().length > 8
         ? aiPick.analysis.trim()
-        : `Option ${chosenOpt.marketCategory} disponible sur 1xBet sélectionnée avec une probabilité estimée à ${probability}%.`;
+        : hasDualExact
+          ? `Double score exact vérifié sur 1xBet : ${chosenOpt.selection} (${chosenOpt.odds.toFixed(2)}) et ${chosenOpt.secondarySelection} (${chosenOpt.secondaryOdds?.toFixed(2)}) · Confiance combinée estimée à ${probability}%.`
+          : `Option ${chosenOpt.marketCategory} vérifiée sur 1xBet à ${chosenOpt.odds.toFixed(2)} (≥ 1.50) · Probabilité estimée à ${probability}%.`;
 
     picks.push({
       matchId: c.matchId,
@@ -1610,6 +2678,9 @@ export async function generateVipEliteDailyPack(options: {
       kickoffUnix: c.kickoffUnix,
       marketCategory: chosenOpt.marketCategory,
       selection: chosenOpt.selection,
+      secondarySelection: chosenOpt.secondarySelection,
+      secondaryOdds: chosenOpt.secondaryOdds,
+      secondaryProbability: chosenOpt.secondaryProbability,
       optionKey: chosenOpt.optionKey,
       odds: chosenOpt.odds,
       probability,
@@ -1618,109 +2689,293 @@ export async function generateVipEliteDailyPack(options: {
       analysis,
       availableMarkets: c.availableMarketCategories,
       availableOptionsCount: c.verifiedOptions.length,
+      marketFamily: chosenFamily,
+      periodLabel: chosenOpt.periodLabel ?? 'FT',
+      statType: chosenOpt.statType,
+      targetSide: chosenOpt.targetSide,
+      direction: chosenOpt.direction,
+      line: chosenOpt.line,
     });
   }
 
-  // Enrich the 15 daily picks with real 1xBet Corners / Fautes / Cartons jaunes + real Flashscore H2H/Form/Stats
+  // Lightweight Flashscore form/H2H enrichment (capped at 7s so generation stays snappy)
   await Promise.race([
     Promise.allSettled(
       picks.map(async (pick) => {
         try {
-          const extra = await fetchStatsMarketsAndFlashscore({
-            matchId: pick.matchId,
+          const fsData = await fetchFlashscoreMatchData({
             homeTeam: pick.homeTeam,
             awayTeam: pick.awayTeam,
             league: pick.league,
+            sportId: 1,
             kickoffUnix: pick.kickoffUnix,
           });
-          if (extra.statsMarkets) pick.statsMarkets = extra.statsMarkets;
-          if (extra.flashscore) pick.flashscore = extra.flashscore;
+          if (!fsData) return;
+          const cleanForm = (raw: string | undefined) =>
+            (raw || '').toUpperCase().replace(/[^VNDWL]/g, '').slice(0, 5);
+          const cca = fsData.cornersCardsAnalysis;
+          const avgCorners =
+            cca?.h2hAvg?.avgTotalCorners ||
+            (cca?.homeAvg?.avgTotalCorners && cca?.awayAvg?.avgTotalCorners
+              ? (cca.homeAvg.avgTotalCorners + cca.awayAvg.avgTotalCorners) / 2
+              : null);
+          const avgYellowCards =
+            cca?.h2hAvg?.avgTotalYellowCards ||
+            (cca?.homeAvg?.avgTotalYellowCards && cca?.awayAvg?.avgTotalYellowCards
+              ? (cca.homeAvg.avgTotalYellowCards + cca.awayAvg.avgTotalYellowCards) / 2
+              : null);
+          if (fsData.homeForm5 || fsData.awayForm5 || (fsData.h2hTotals?.total ?? 0) > 0) {
+            pick.flashscore = {
+              homeForm5: cleanForm(fsData.homeForm5),
+              awayForm5: cleanForm(fsData.awayForm5),
+              homeRank: fsData.homeSnapshot && fsData.homeSnapshot.rank > 0 ? fsData.homeSnapshot.rank : null,
+              homePts: fsData.homeSnapshot && fsData.homeSnapshot.rank > 0 ? fsData.homeSnapshot.pts ?? null : null,
+              awayRank: fsData.awaySnapshot && fsData.awaySnapshot.rank > 0 ? fsData.awaySnapshot.rank : null,
+              awayPts: fsData.awaySnapshot && fsData.awaySnapshot.rank > 0 ? fsData.awaySnapshot.pts ?? null : null,
+              h2hTotal: fsData.h2hTotals?.total ?? 0,
+              h2hHomeWins: fsData.h2hTotals?.homeWins ?? 0,
+              h2hDraws: fsData.h2hTotals?.draws ?? 0,
+              h2hAwayWins: fsData.h2hTotals?.awayWins ?? 0,
+              h2hOver25: fsData.h2hTotals?.over25Count ?? 0,
+              h2hBtts: fsData.h2hTotals?.bttsCount ?? 0,
+              avgCorners: avgCorners && avgCorners > 0 ? Number(avgCorners.toFixed(1)) : null,
+              avgFouls: null,
+              avgYellowCards: avgYellowCards && avgYellowCards > 0 ? Number(avgYellowCards.toFixed(1)) : null,
+            };
+          }
         } catch {
-          // Leave undefined cleanly when unavailable
+          // Optional metadata only
         }
       })
     ),
-    new Promise((resolve) => setTimeout(resolve, 12000)),
+    new Promise((resolve) => setTimeout(resolve, 7000)),
   ]);
 
-  // ---- Special Sections across ALL real championships today (including Turquie!) ----
-  const getOptionOdd = (c: CandidateMatch, key: string): number | null =>
-    c.verifiedOptions.find((o) => o.optionKey === key)?.odds ?? null;
+  const rawPack: VipEliteDailyPackRecord = {
+    packVersion: VIP_ELITE_PACK_VERSION,
+    dateKey,
+    publishedAt: new Date().toISOString(),
+    status: picks.length > 0 ? 'ready' : 'no_matches_today',
+    sourceCount: rawCandidates.length,
+    priorityCount: picks.length,
+    fallbackCount: 0,
+    aiModelUsed: modelUsed,
+    picks,
+    firstHalfZeroZeroPicks: [],
+    highExactScorePicks: [],
+    yellowCardsSpecialPicks: [],
+    foulsSpecialPicks: [],
+    cornersSpecialPicks: [],
+    basketballPicks: [],
+    tennisPicks: [],
+    hockeyPicks: [],
+    safePick: null,
+    minOddsRequired: VIP_ELITE_MIN_ODDS,
+    targetCount: VIP_ELITE_MAX_PICKS,
+    excludedUnavailableCount,
+    excludedLowOddsCount,
+  };
+  return capVipElitePackToDailyLimit(rawPack, VIP_ELITE_MAX_PICKS);
+}
 
-  // Pool for 3x 1ère MT 0 - 0: tightest/lowest-scoring matches across ALL leagues (lowest Under 2.5 odd)
-  const htCandidatePool = [...pool]
-    .filter((c) => !EXCLUDED_NOISE_RE.test(c.league))
-    .map((c) => {
-      const under25 = getOptionOdd(c, 'UNDER_2.5');
-      const over25 = getOptionOdd(c, 'OVER_2.5');
-      const bttsNo = getOptionOdd(c, 'BTTS_NO');
-      const turkey = isTurkeyLeague(c.league);
-      // Lower score = tighter defensive match more likely 0-0 at HT
-      const tightScore =
-        (under25 ?? 2.35) * 10 +
-        (bttsNo ?? 2.2) * 4 -
-        (over25 && over25 < 1.65 ? -3 : 0) -
-        (c.classification.isPriority ? 1.5 : 0) -
-        (turkey ? 0.6 : 0);
-      return { c, tightScore, turkey };
-    })
-    .sort((a, b) => a.tightScore - b.tightScore)
-    .slice(0, 10);
+/**
+ * Enforce strict daily total cap (15 matches max):
+ * - For v7+: strictly 1 best verified market per match, odds >= 1.50, 15 allowed countries only, legacy split arrays empty.
+ * - For legacy v6 and earlier: preserve bounded caps while strictly removing disallowed leagues.
+ */
+export function capVipElitePackToDailyLimit(
+  pack: VipEliteDailyPackRecord,
+  maxTotal = VIP_ELITE_MAX_PICKS
+): VipEliteDailyPackRecord {
+  if ((pack.packVersion ?? 0) >= 7) {
+    const seenIds = new Set<number>();
+    const seenKeys = new Set<string>();
+    const picks: VipElitePickRecord[] = [];
+    for (const p of pack.picks ?? []) {
+      if (picks.length >= maxTotal) break;
+      if (!isAllowedEliteFootballLeague(p.league)) continue;
+      if (typeof p.odds !== 'number' || p.odds < VIP_ELITE_MIN_ODDS) continue;
+      if (seenIds.has(p.matchId) || seenKeys.has(p.fixtureKey)) continue;
+      seenIds.add(p.matchId);
+      seenKeys.add(p.fixtureKey);
+      picks.push(p);
+    }
+    return {
+      ...pack,
+      status: picks.length > 0 ? pack.status : 'no_matches_today',
+      picks,
+      priorityCount: picks.length,
+      fallbackCount: 0,
+      firstHalfZeroZeroPicks: [],
+      highExactScorePicks: [],
+      yellowCardsSpecialPicks: [],
+      foulsSpecialPicks: [],
+      cornersSpecialPicks: [],
+      basketballPicks: [],
+      tennisPicks: [],
+      hockeyPicks: [],
+      safePick: null,
+      minOddsRequired: pack.minOddsRequired ?? VIP_ELITE_MIN_ODDS,
+      targetCount: pack.targetCount ?? maxTotal,
+      excludedUnavailableCount: pack.excludedUnavailableCount ?? 0,
+      excludedLowOddsCount: pack.excludedLowOddsCount ?? 0,
+    };
+  }
 
-  // Pool for 2x High Exact Score (2 scores each): highest-scoring matches across ALL leagues (Turquie boosted!)
-  const highCandidatePool = [...pool]
-    .filter((c) => !EXCLUDED_NOISE_RE.test(c.league))
-    .map((c) => {
-      const over25 = getOptionOdd(c, 'OVER_2.5');
-      const over35 = getOptionOdd(c, 'OVER_3.5');
-      const bttsYes = getOptionOdd(c, 'BTTS_YES');
-      const turkey = isTurkeyLeague(c.league);
-      // Higher score = more open/high-scoring match (Turquie strongly rewarded!)
-      const attackScore =
-        (over25 ? Math.max(0, 2.5 - over25) * 14 : 0) +
-        (over35 ? Math.max(0, 3.2 - over35) * 8 : 0) +
-        (bttsYes ? Math.max(0, 2.4 - bttsYes) * 10 : 0) +
-        (c.classification.isPriority ? 3.5 : 0) +
-        (turkey ? 8.0 : 0);
-      return { c, attackScore, turkey };
-    })
-    .sort((a, b) => b.attackScore - a.attackScore)
-    .slice(0, 10);
+  const safeCandidate = pack.safePick ?? null;
+  const safePick =
+    safeCandidate &&
+    (safeCandidate.sportId === 1
+      ? isAllowedEliteFootballLeague(safeCandidate.league)
+      : isAllowedEliteCountryLeague(safeCandidate.league))
+      ? safeCandidate
+      : null;
+  const firstHalfUnder15 = (pack.firstHalfZeroZeroPicks ?? [])
+    .filter(
+      (p) =>
+        p.direction === 'under' &&
+        (p.line === 1.5 || /1\.5/.test(p.selection || '')) &&
+        isAllowedEliteFootballLeague(p.league)
+    )
+    .slice(0, 2);
+  const highExactScorePicks = (pack.highExactScorePicks ?? [])
+    .filter((p) => isAllowedEliteFootballLeague(p.league))
+    .slice(0, 2);
+  const yellowCardsSpecialPicks = (pack.yellowCardsSpecialPicks ?? [])
+    .filter((p) => isAllowedEliteFootballLeague(p.league))
+    .slice(0, 1);
+  const foulsSpecialPicks = (pack.foulsSpecialPicks ?? [])
+    .filter((p) => isAllowedEliteFootballLeague(p.league))
+    .slice(0, 1);
+  const cornersSpecialPicks = (pack.cornersSpecialPicks ?? [])
+    .filter((p) => isAllowedEliteFootballLeague(p.league))
+    .slice(0, 1);
+  const basketballPicks = (pack.basketballPicks ?? [])
+    .filter((p) => isAllowedEliteCountryLeague(p.league))
+    .slice(0, 1);
 
-  const exactMatchIds = Array.from(
-    new Set([...htCandidatePool.map((x) => x.c.matchId), ...highCandidatePool.map((x) => x.c.matchId)])
-  );
-  const exactMap = new Map<number, RealExactScoreMarketData>();
+  const usedSpecialCount =
+    (safePick ? 1 : 0) +
+    firstHalfUnder15.length +
+    highExactScorePicks.length +
+    yellowCardsSpecialPicks.length +
+    foulsSpecialPicks.length +
+    cornersSpecialPicks.length +
+    basketballPicks.length;
+
+  const remainingForMain = Math.max(0, maxTotal - usedSpecialCount);
+  const picks = (pack.picks ?? [])
+    .filter((p) => isAllowedEliteFootballLeague(p.league))
+    .slice(0, remainingForMain);
+  const priorityCount = picks.length;
+  const totalCount = usedSpecialCount + picks.length;
+
+  return {
+    ...pack,
+    status: totalCount > 0 ? pack.status : 'no_matches_today',
+    picks,
+    priorityCount,
+    fallbackCount: 0,
+    firstHalfZeroZeroPicks: firstHalfUnder15,
+    highExactScorePicks,
+    yellowCardsSpecialPicks,
+    foulsSpecialPicks,
+    cornersSpecialPicks,
+    basketballPicks,
+    tennisPicks: [],
+    hockeyPicks: [],
+    safePick,
+  };
+}
+
+export async function generateVipEliteFirstHalfUnder15Picks(options: {
+  dateKey: string;
+  upcomingFixtures: RawSportFixture[];
+  excludeMatchIds?: Set<number>;
+}): Promise<VipEliteFirstHalfZeroPick[]> {
+  const { dateKey, upcomingFixtures, excludeMatchIds } = options;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const seenIds = new Set<number>();
+  const seenKeys = new Set<string>();
+  const candidates: Array<{
+    c: CandidateMatch;
+    tightScore: number;
+    turkey: boolean;
+  }> = [];
+
+  for (const fixture of upcomingFixtures) {
+    if (!isValidRealFootballFixture(fixture, nowSec, dateKey)) continue;
+    if (excludeMatchIds?.has(fixture.I)) continue;
+    if (seenIds.has(fixture.I)) continue;
+    const homeTeam = (fixture.O1 || '').trim();
+    const awayTeam = (fixture.O2 || '').trim();
+    if (!homeTeam || !awayTeam) continue;
+    const fixtureKey = normalizeVipEliteFixtureKey(homeTeam, awayTeam);
+    if (seenKeys.has(fixtureKey)) continue;
+    const league = (fixture.L || '').trim();
+    if (EXCLUDED_NOISE_RE.test(league)) continue;
+    const classification = classifyLeague(league);
+    // Strictly allow ONLY the 13 configured championships
+    if (!classification.isPriority) continue;
+    const verifiedOptions = extractVerifiedOptionsFromRaw(fixture);
+    if (verifiedOptions.length === 0) continue;
+    seenIds.add(fixture.I);
+    seenKeys.add(fixtureKey);
+
+    const getOpt = (k: string) => verifiedOptions.find((o) => o.optionKey === k)?.odds ?? null;
+    const under25 = getOpt('UNDER_2.5');
+    const over25 = getOpt('OVER_2.5');
+    const bttsNo = getOpt('BTTS_NO');
+    const turkey = isTurkeyLeague(league);
+    const tightScore =
+      (under25 ?? 2.35) * 10 +
+      (bttsNo ?? 2.2) * 4 -
+      (over25 && over25 < 1.65 ? -3 : 0) -
+      (classification.isPriority ? 1.5 : 0) -
+      (turkey ? 0.6 : 0);
+
+    candidates.push({
+      c: {
+        fixture,
+        matchId: fixture.I,
+        fixtureKey,
+        league,
+        homeTeam,
+        awayTeam,
+        homeLogo: toLogoUrl(fixture.O1IMG),
+        awayLogo: toLogoUrl(fixture.O2IMG),
+        kickoffUnix: fixture.S!,
+        classification,
+        verifiedOptions,
+        availableMarketCategories: Array.from(new Set(verifiedOptions.map((o) => o.marketCategory))),
+      },
+      tightScore,
+      turkey,
+    });
+  }
+
+  const topPool = candidates.sort((a, b) => a.tightScore - b.tightScore).slice(0, 12);
+  const oddMap = new Map<number, number | null>();
   await Promise.race([
     Promise.allSettled(
-      exactMatchIds.map(async (mid) => {
-        const data = await fetchRealExactScoresFrom1xBet(mid);
-        exactMap.set(mid, data);
+      topPool.map(async (item) => {
+        const data = await fetchRealExactScoresFrom1xBet(item.c.matchId);
+        oddMap.set(item.c.matchId, data.firstHalfUnder15Odd);
       })
     ),
     new Promise((resolve) => setTimeout(resolve, 9000)),
   ]);
 
-  // Build 3 unique matches for Score Exact 1ère MT 0 - 0
-  const usedSpecialIds = new Set<number>();
-  const usedSpecialKeys = new Set<string>();
-  const firstHalfZeroZeroPicks: VipEliteFirstHalfZeroPick[] = [];
+  const picks: VipEliteFirstHalfZeroPick[] = [];
+  const ranked = topPool
+    .map((item) => ({ ...item, oddUnder15: oddMap.get(item.c.matchId) ?? null }))
+    .filter((item) => typeof item.oddUnder15 === 'number' && item.oddUnder15 >= 1.12)
+    .sort((a, b) => (a.oddUnder15 ?? 99) - (b.oddUnder15 ?? 99));
 
-  const rankedHt = htCandidatePool
-    .map((item) => ({
-      ...item,
-      odd00: exactMap.get(item.c.matchId)?.firstHalfZeroZeroOdd ?? null,
-    }))
-    .filter((item) => typeof item.odd00 === 'number' && item.odd00 > 1.2)
-    .sort((a, b) => (a.odd00 ?? 99) - (b.odd00 ?? 99));
-
-  for (const item of rankedHt) {
-    if (firstHalfZeroZeroPicks.length >= 3) break;
-    if (usedSpecialIds.has(item.c.matchId) || usedSpecialKeys.has(item.c.fixtureKey)) continue;
-    const odd00 = item.odd00!;
-    usedSpecialIds.add(item.c.matchId);
-    usedSpecialKeys.add(item.c.fixtureKey);
-    firstHalfZeroZeroPicks.push({
+  for (const item of ranked) {
+    if (picks.length >= 3) break;
+    const oddUnder15 = item.oddUnder15!;
+    picks.push({
       matchId: item.c.matchId,
       fixtureKey: item.c.fixtureKey,
       league: item.c.league,
@@ -1731,244 +2986,16 @@ export async function generateVipEliteDailyPack(options: {
       awayLogo: item.c.awayLogo,
       kickoffUnix: item.c.kickoffUnix,
       isTurkey: item.turkey,
-      score: '0 - 0',
-      odds: odd00,
-      probability: Math.max(22, Math.min(60, Math.round((1 / odd00) * 93))),
+      score: 'Moins de 1.5 buts',
+      selection: 'Moins de 1.5 buts',
+      marketLabel: '1ère MT · Total buts',
+      direction: 'under',
+      line: 1.5,
+      odds: oddUnder15,
+      probability: Math.max(52, Math.min(89, Math.round((1 / oddUnder15) * 94))),
     });
   }
-
-  // Build 2 unique matches (distinct from 1H 0-0!) with 2 real high exact scores each
-  const highExactScorePicks: VipEliteHighExactScorePick[] = [];
-  const rankedHigh = highCandidatePool
-    .map((item) => ({
-      ...item,
-      highScores: exactMap.get(item.c.matchId)?.highExactScores ?? [],
-    }))
-    .filter((item) => item.highScores.length >= 2)
-    .sort((a, b) => b.attackScore - a.attackScore);
-
-  for (const item of rankedHigh) {
-    if (highExactScorePicks.length >= 2) break;
-    if (usedSpecialIds.has(item.c.matchId) || usedSpecialKeys.has(item.c.fixtureKey)) continue;
-    const topTwo: VipEliteHighExactScoreOption[] = item.highScores.slice(0, 2).map((s) => ({
-      score: s.score,
-      odds: s.odds,
-      probability: s.impliedProb,
-    }));
-    usedSpecialIds.add(item.c.matchId);
-    usedSpecialKeys.add(item.c.fixtureKey);
-    highExactScorePicks.push({
-      matchId: item.c.matchId,
-      fixtureKey: item.c.fixtureKey,
-      league: item.c.league,
-      countryLabel: item.c.classification.countryLabel,
-      homeTeam: item.c.homeTeam,
-      awayTeam: item.c.awayTeam,
-      homeLogo: item.c.homeLogo,
-      awayLogo: item.c.awayLogo,
-      kickoffUnix: item.c.kickoffUnix,
-      isTurkey: item.turkey,
-      scores: topTwo,
-    });
-  }
-
-  // ---- Special Stat Sections: 2 Cartons jaunes + 1 Fautes + 2 Corners (distinct matches) ----
-  const pickScoreForStat = (
-    stat: VipEliteStatPick,
-    meta: { isPriorityLeague: boolean; isTurkey: boolean; hasH2h: boolean }
-  ) => {
-    const avgBoost = typeof stat.avgExpected === 'number' && stat.avgExpected > 0 ? 18 : 0;
-    const edgeBoost =
-      typeof stat.avgExpected === 'number' && stat.avgExpected > 0
-        ? Math.min(12, Math.abs(stat.avgExpected - stat.line) * 3)
-        : 0;
-    return (
-      stat.probability * 1.4 +
-      avgBoost +
-      edgeBoost +
-      (meta.isPriorityLeague ? 4 : 0) +
-      (meta.isTurkey ? 3 : 0) +
-      (meta.hasH2h ? 4 : 0)
-    );
-  };
-
-  interface SpecialStatSource {
-    matchId: number;
-    fixtureKey: string;
-    league: string;
-    countryLabel: string;
-    homeTeam: string;
-    awayTeam: string;
-    homeLogo: string | null;
-    awayLogo: string | null;
-    kickoffUnix: number;
-    isPriorityLeague: boolean;
-    isTurkey: boolean;
-    statsMarkets?: VipElitePickRecord['statsMarkets'];
-    flashscore?: VipEliteFlashscoreSummary;
-  }
-
-  const statSources: SpecialStatSource[] = picks.map((p) => ({
-    matchId: p.matchId,
-    fixtureKey: p.fixtureKey,
-    league: p.league,
-    countryLabel: p.countryLabel,
-    homeTeam: p.homeTeam,
-    awayTeam: p.awayTeam,
-    homeLogo: p.homeLogo,
-    awayLogo: p.awayLogo,
-    kickoffUnix: p.kickoffUnix,
-    isPriorityLeague: p.isPriorityLeague,
-    isTurkey: isTurkeyLeague(p.league),
-    statsMarkets: p.statsMarkets,
-    flashscore: p.flashscore,
-  }));
-
-  const countWithStat = (k: 'fouls' | 'yellowCards' | 'corners') =>
-    statSources.filter((s) => Boolean(s.statsMarkets?.[k])).length;
-
-  // Top up from additional real matches only if enriched daily picks don't have enough coverage
-  if (countWithStat('fouls') < 1 || countWithStat('yellowCards') < 2 || countWithStat('corners') < 2) {
-    const existingIds = new Set(statSources.map((s) => s.matchId));
-    const extras = pool
-      .filter((c) => !existingIds.has(c.matchId) && !EXCLUDED_NOISE_RE.test(c.league))
-      .sort((a, b) => {
-        const aScore = (a.classification.isPriority ? 10 : 0) + (isTurkeyLeague(a.league) ? 5 : 0);
-        const bScore = (b.classification.isPriority ? 10 : 0) + (isTurkeyLeague(b.league) ? 5 : 0);
-        return bScore - aScore || a.kickoffUnix - b.kickoffUnix;
-      })
-      .slice(0, 6);
-
-    if (extras.length > 0) {
-      await Promise.race([
-        Promise.allSettled(
-          extras.map(async (c) => {
-            try {
-              const extra = await fetchStatsMarketsAndFlashscore({
-                matchId: c.matchId,
-                homeTeam: c.homeTeam,
-                awayTeam: c.awayTeam,
-                league: c.league,
-                kickoffUnix: c.kickoffUnix,
-              });
-              if (extra.statsMarkets) {
-                statSources.push({
-                  matchId: c.matchId,
-                  fixtureKey: c.fixtureKey,
-                  league: c.league,
-                  countryLabel: c.classification.countryLabel,
-                  homeTeam: c.homeTeam,
-                  awayTeam: c.awayTeam,
-                  homeLogo: c.homeLogo,
-                  awayLogo: c.awayLogo,
-                  kickoffUnix: c.kickoffUnix,
-                  isPriorityLeague: c.classification.isPriority,
-                  isTurkey: isTurkeyLeague(c.league),
-                  statsMarkets: extra.statsMarkets,
-                  flashscore: extra.flashscore,
-                });
-              }
-            } catch {
-              // ignore individual timeout/error
-            }
-          })
-        ),
-        new Promise((resolve) => setTimeout(resolve, 6000)),
-      ]);
-    }
-  }
-
-  const usedStatMatchIds = new Set<number>();
-  const usedStatFixtureKeys = new Set<string>();
-
-  const selectSpecialStatBucket = (
-    statType: 'yellowCards' | 'fouls' | 'corners',
-    limit: number
-  ): VipEliteSpecialStatPick[] => {
-    const ranked = statSources
-      .filter((s) => Boolean(s.statsMarkets?.[statType]))
-      .map((s) => ({
-        s,
-        stat: s.statsMarkets![statType]!,
-        score: pickScoreForStat(s.statsMarkets![statType]!, {
-          isPriorityLeague: s.isPriorityLeague,
-          isTurkey: s.isTurkey,
-          hasH2h: (s.flashscore?.h2hTotal ?? 0) > 0,
-        }),
-      }))
-      .sort((a, b) => b.score - a.score);
-
-    const out: VipEliteSpecialStatPick[] = [];
-    const pickPass = (allowReuse: boolean) => {
-      for (const { s, stat } of ranked) {
-        if (out.length >= limit) break;
-        if (out.some((o) => o.matchId === s.matchId || o.fixtureKey === s.fixtureKey)) continue;
-        if (!allowReuse && (usedStatMatchIds.has(s.matchId) || usedStatFixtureKeys.has(s.fixtureKey))) {
-          continue;
-        }
-        usedStatMatchIds.add(s.matchId);
-        usedStatFixtureKeys.add(s.fixtureKey);
-        out.push({
-          statType,
-          matchId: s.matchId,
-          fixtureKey: s.fixtureKey,
-          league: s.league,
-          countryLabel: s.countryLabel,
-          homeTeam: s.homeTeam,
-          awayTeam: s.awayTeam,
-          homeLogo: s.homeLogo,
-          awayLogo: s.awayLogo,
-          kickoffUnix: s.kickoffUnix,
-          isTurkey: s.isTurkey,
-          direction: stat.direction,
-          line: stat.line,
-          odds: stat.odds,
-          probability: stat.probability,
-          avgExpected: stat.avgExpected ?? null,
-          flashscore: s.flashscore,
-        });
-      }
-    };
-
-    // Strict non-overlap first; reuse across different stat categories only if total pool is tiny
-    pickPass(false);
-    if (out.length < limit) pickPass(true);
-    return out;
-  };
-
-  // Pick scarcest market first for maximum distinct match coverage (1 Fouls + 2 Cartons + 2 Corners)
-  const foulsSpecialPicks = selectSpecialStatBucket('fouls', 1);
-  const yellowCardsSpecialPicks = selectSpecialStatBucket('yellowCards', 2);
-  const cornersSpecialPicks = selectSpecialStatBucket('corners', 2);
-
-  const multiSport = generateVipEliteMultiSportSections({
-    dateKey,
-    footballFixtures: upcomingFixtures,
-    basketballFixtures: options.basketballFixtures,
-    tennisFixtures: options.tennisFixtures,
-    hockeyFixtures: options.hockeyFixtures,
-  });
-
-  return {
-    packVersion: VIP_ELITE_PACK_VERSION,
-    dateKey,
-    publishedAt: new Date().toISOString(),
-    status: picks.length > 0 ? 'ready' : 'no_matches_today',
-    sourceCount: pool.length,
-    priorityCount,
-    fallbackCount: Math.max(0, picks.length - priorityCount),
-    aiModelUsed: modelUsed,
-    picks,
-    firstHalfZeroZeroPicks,
-    highExactScorePicks,
-    yellowCardsSpecialPicks,
-    foulsSpecialPicks,
-    cornersSpecialPicks,
-    basketballPicks: multiSport.basketballPicks,
-    tennisPicks: multiSport.tennisPicks,
-    hockeyPicks: multiSport.hockeyPicks,
-    safePick: multiSport.safePick,
-  };
+  return picks;
 }
 
 export function buildVipElitePayload(options: {
@@ -2009,14 +3036,23 @@ export function buildVipElitePayload(options: {
       tennisPicks: [],
       hockeyPicks: [],
       safePick: null,
+      packVersion: VIP_ELITE_PACK_VERSION,
+      minOddsRequired: VIP_ELITE_MIN_ODDS,
+      targetCount: VIP_ELITE_MAX_PICKS,
+      qualifiedCount: 0,
+      excludedUnavailableCount: 0,
+      excludedLowOddsCount: 0,
+      shortfallAlert: false,
+      shortfallMessage: null,
     };
   }
 
-  const sanitizedPicks = pack.picks.map((p) => {
+  const cappedPack = capVipElitePackToDailyLimit(pack, VIP_ELITE_MAX_PICKS);
+  const sanitizedPicks = cappedPack.picks.map((p) => {
     if (unlocked) {
       return p;
     }
-    // Server-side gating for non-VIP visitors: never leak selection, odds, probability, or analysis
+    // Server-side gating for non-VIP visitors: never leak selection, market family, odds, probability, or analysis
     return {
       matchId: p.matchId,
       fixtureKey: p.fixtureKey,
@@ -2032,6 +3068,9 @@ export function buildVipElitePayload(options: {
       kickoffUnix: p.kickoffUnix,
       marketCategory: null,
       selection: null,
+      secondarySelection: null,
+      secondaryOdds: null,
+      secondaryProbability: null,
       optionKey: null,
       odds: null,
       probability: null,
@@ -2040,29 +3079,40 @@ export function buildVipElitePayload(options: {
       analysis: null,
       availableMarkets: [],
       availableOptionsCount: p.availableOptionsCount,
+      marketFamily: null,
+      periodLabel: null,
+      statType: null,
+      targetSide: null,
+      direction: null,
+      line: null,
     };
   });
 
-  const sanitizedFirstHalf = (pack.firstHalfZeroZeroPicks ?? []).map((p) => {
-    if (unlocked) return p;
-    return {
-      matchId: p.matchId,
-      fixtureKey: p.fixtureKey,
-      league: p.league,
-      countryLabel: p.countryLabel,
-      homeTeam: p.homeTeam,
-      awayTeam: p.awayTeam,
-      homeLogo: p.homeLogo,
-      awayLogo: p.awayLogo,
-      kickoffUnix: p.kickoffUnix,
-      isTurkey: p.isTurkey,
-      score: null,
-      odds: null,
-      probability: null,
-    };
-  });
+  const sanitizedFirstHalf = (cappedPack.firstHalfZeroZeroPicks ?? [])
+    .map((p) => {
+      if (unlocked) return p;
+      return {
+        matchId: p.matchId,
+        fixtureKey: p.fixtureKey,
+        league: p.league,
+        countryLabel: p.countryLabel,
+        homeTeam: p.homeTeam,
+        awayTeam: p.awayTeam,
+        homeLogo: p.homeLogo,
+        awayLogo: p.awayLogo,
+        kickoffUnix: p.kickoffUnix,
+        isTurkey: p.isTurkey,
+        score: null,
+        selection: null,
+        marketLabel: null,
+        direction: null,
+        line: null,
+        odds: null,
+        probability: null,
+      };
+    });
 
-  const sanitizedHighScores = (pack.highExactScorePicks ?? []).map((p) => {
+  const sanitizedHighScores = (cappedPack.highExactScorePicks ?? []).map((p) => {
     if (unlocked) return p;
     return {
       matchId: p.matchId,
@@ -2128,20 +3178,20 @@ export function buildVipElitePayload(options: {
       };
     });
 
-  const sanitizedSafePick = pack.safePick
+  const sanitizedSafePick = cappedPack.safePick
     ? unlocked
-      ? pack.safePick
+      ? cappedPack.safePick
       : {
-          sportId: pack.safePick.sportId,
-          sportLabel: pack.safePick.sportLabel,
-          matchId: pack.safePick.matchId,
-          fixtureKey: pack.safePick.fixtureKey,
-          league: pack.safePick.league,
-          homeTeam: pack.safePick.homeTeam,
-          awayTeam: pack.safePick.awayTeam,
-          homeLogo: pack.safePick.homeLogo,
-          awayLogo: pack.safePick.awayLogo,
-          kickoffUnix: pack.safePick.kickoffUnix,
+          sportId: cappedPack.safePick.sportId,
+          sportLabel: cappedPack.safePick.sportLabel,
+          matchId: cappedPack.safePick.matchId,
+          fixtureKey: cappedPack.safePick.fixtureKey,
+          league: cappedPack.safePick.league,
+          homeTeam: cappedPack.safePick.homeTeam,
+          awayTeam: cappedPack.safePick.awayTeam,
+          homeLogo: cappedPack.safePick.homeLogo,
+          awayLogo: cappedPack.safePick.awayLogo,
+          kickoffUnix: cappedPack.safePick.kickoffUnix,
           marketCategory: null,
           selection: null,
           optionKey: null,
@@ -2151,36 +3201,219 @@ export function buildVipElitePayload(options: {
           riskLevel: null,
           analysis: null,
           availableMarkets: [],
-          availableOptionsCount: pack.safePick.availableOptionsCount,
-          minOddsTarget: pack.safePick.minOddsTarget,
+          availableOptionsCount: cappedPack.safePick.availableOptionsCount,
+          minOddsTarget: cappedPack.safePick.minOddsTarget,
         }
     : null;
 
+  const sanitizedHighScoresCapped = sanitizedHighScores;
+  const sanitizedYellow = sanitizeSpecialStatList(cappedPack.yellowCardsSpecialPicks);
+  const sanitizedFouls = sanitizeSpecialStatList(cappedPack.foulsSpecialPicks);
+  const sanitizedCorners = sanitizeSpecialStatList(cappedPack.cornersSpecialPicks);
+  const sanitizedBasket = sanitizeMultiSportList(cappedPack.basketballPicks);
+  const totalDisplayed =
+    sanitizedPicks.length +
+    sanitizedFirstHalf.length +
+    sanitizedHighScoresCapped.length +
+    sanitizedYellow.length +
+    sanitizedFouls.length +
+    sanitizedCorners.length +
+    sanitizedBasket.length +
+    (sanitizedSafePick ? 1 : 0);
+
   return {
-    dateKey: pack.dateKey,
-    publishedAt: pack.publishedAt,
-    status: pack.status,
+    dateKey: cappedPack.dateKey,
+    publishedAt: cappedPack.publishedAt,
+    status: cappedPack.status,
     isLocked: !unlocked,
     isVip,
     isAdmin,
     generating,
     error,
-    sourceCount: pack.sourceCount,
-    priorityCount: pack.priorityCount,
-    fallbackCount: pack.fallbackCount,
-    totalPicks: pack.picks.length,
+    sourceCount: cappedPack.sourceCount,
+    priorityCount: cappedPack.priorityCount,
+    fallbackCount: cappedPack.fallbackCount,
+    totalPicks: totalDisplayed,
     maxPicks: VIP_ELITE_MAX_PICKS,
     aiLabel: 'Intelligence Artificielle Gemini',
     priorityCountries: PRIORITY_COUNTRIES.map((c) => c.country),
     picks: sanitizedPicks,
     firstHalfZeroZeroPicks: sanitizedFirstHalf,
-    highExactScorePicks: sanitizedHighScores,
-    yellowCardsSpecialPicks: sanitizeSpecialStatList(pack.yellowCardsSpecialPicks),
-    foulsSpecialPicks: sanitizeSpecialStatList(pack.foulsSpecialPicks),
-    cornersSpecialPicks: sanitizeSpecialStatList(pack.cornersSpecialPicks),
-    basketballPicks: sanitizeMultiSportList(pack.basketballPicks),
-    tennisPicks: sanitizeMultiSportList(pack.tennisPicks),
-    hockeyPicks: sanitizeMultiSportList(pack.hockeyPicks),
+    highExactScorePicks: sanitizedHighScoresCapped,
+    yellowCardsSpecialPicks: sanitizedYellow,
+    foulsSpecialPicks: sanitizedFouls,
+    cornersSpecialPicks: sanitizedCorners,
+    basketballPicks: sanitizedBasket,
+    tennisPicks: [],
+    hockeyPicks: [],
     safePick: sanitizedSafePick,
+    packVersion: cappedPack.packVersion ?? VIP_ELITE_PACK_VERSION,
+    minOddsRequired: cappedPack.minOddsRequired ?? VIP_ELITE_MIN_ODDS,
+    targetCount: cappedPack.targetCount ?? VIP_ELITE_MAX_PICKS,
+    qualifiedCount: totalDisplayed,
+    excludedUnavailableCount: cappedPack.excludedUnavailableCount ?? 0,
+    excludedLowOddsCount: cappedPack.excludedLowOddsCount ?? 0,
+    shortfallAlert: totalDisplayed < (cappedPack.targetCount ?? VIP_ELITE_MAX_PICKS),
+    shortfallMessage:
+      totalDisplayed === 0
+        ? 'Aucun match autorisé ne dispose d’une option 1xBet vérifiée à cote ≥ 1.50 aujourd’hui.'
+        : totalDisplayed < (cappedPack.targetCount ?? VIP_ELITE_MAX_PICKS)
+          ? `${totalDisplayed} / ${cappedPack.targetCount ?? VIP_ELITE_MAX_PICKS} matchs qualifiés avec option 1xBet vérifiée à cote ≥ 1.50.`
+          : null,
   };
 }
+
+export interface VipEliteTomorrowMatchRecord {
+  matchId: number;
+  fixtureKey: string;
+  league: string;
+  countryLabel: string;
+  countryCode: string;
+  divisionLabel: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeLogo: string | null;
+  awayLogo: string | null;
+  kickoffUnix: number;
+  homeRank: number | null;
+  awayRank: number | null;
+  homeForm5: string;
+  awayForm5: string;
+  predictionStatus: 'pending_tomorrow';
+}
+
+export async function buildVipEliteTomorrowMatches(options: {
+  tomorrowDateKey: string;
+  upcomingFixtures: RawSportFixture[];
+  maxMatches?: number;
+}): Promise<{
+  dateKey: string;
+  generatedAt: string;
+  count: number;
+  totalAvailable: number;
+  priorityCountries: string[];
+  matches: VipEliteTomorrowMatchRecord[];
+}> {
+  const { tomorrowDateKey, upcomingFixtures, maxMatches = VIP_ELITE_MAX_PICKS } = options;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const seenIds = new Set<number>();
+  const seenKeys = new Set<string>();
+  const candidates: Array<{
+    matchId: number;
+    fixtureKey: string;
+    league: string;
+    homeTeam: string;
+    awayTeam: string;
+    homeLogo: string | null;
+    awayLogo: string | null;
+    kickoffUnix: number;
+    classification: LeagueClassification;
+  }> = [];
+
+  for (const fixture of upcomingFixtures) {
+    if (!fixture?.I || !fixture.O1 || !fixture.O2) continue;
+    if (typeof fixture.S !== 'number' || !Number.isFinite(fixture.S)) continue;
+    if (fixture.S <= nowSec + 5 * 60) continue;
+    if (getDateKeyFromUnix(fixture.S) !== tomorrowDateKey) continue;
+    const league = (fixture.L || '').trim();
+    const teams = `${fixture.O1} ${fixture.O2}`;
+    if (EXCLUDED_SPECIAL_RE.test(league)) continue;
+    if (EXCLUDED_VIRTUAL_RE.test(league) || EXCLUDED_VIRTUAL_RE.test(teams)) continue;
+    if (EXCLUDED_NOISE_RE.test(league)) continue;
+    if (seenIds.has(fixture.I)) continue;
+    const homeTeam = (fixture.O1 || '').trim();
+    const awayTeam = (fixture.O2 || '').trim();
+    if (!homeTeam || !awayTeam) continue;
+    const fixtureKey = normalizeVipEliteFixtureKey(homeTeam, awayTeam);
+    if (seenKeys.has(fixtureKey)) continue;
+    const classification = classifyLeague(league);
+    if (!classification.isPriority) continue;
+
+    seenIds.add(fixture.I);
+    seenKeys.add(fixtureKey);
+    candidates.push({
+      matchId: fixture.I,
+      fixtureKey,
+      league,
+      homeTeam,
+      awayTeam,
+      homeLogo: toLogoUrl(fixture.O1IMG),
+      awayLogo: toLogoUrl(fixture.O2IMG),
+      kickoffUnix: fixture.S,
+      classification,
+    });
+  }
+
+  candidates.sort((a, b) => {
+    if (a.classification.priorityScore !== b.classification.priorityScore) {
+      return b.classification.priorityScore - a.classification.priorityScore;
+    }
+    return a.kickoffUnix - b.kickoffUnix;
+  });
+
+  const selected = candidates.slice(0, maxMatches);
+  const matches: VipEliteTomorrowMatchRecord[] = selected.map((c) => ({
+    matchId: c.matchId,
+    fixtureKey: c.fixtureKey,
+    league: c.league,
+    countryLabel: c.classification.countryLabel,
+    countryCode: c.classification.countryCode,
+    divisionLabel: c.classification.divisionLabel,
+    homeTeam: c.homeTeam,
+    awayTeam: c.awayTeam,
+    homeLogo: c.homeLogo,
+    awayLogo: c.awayLogo,
+    kickoffUnix: c.kickoffUnix,
+    homeRank: null,
+    awayRank: null,
+    homeForm5: '',
+    awayForm5: '',
+    predictionStatus: 'pending_tomorrow',
+  }));
+
+  // Optional real Flashscore enrichment for rank & last-5 form badges (capped at 5s; zero 1xBet odds verification)
+  if (matches.length > 0) {
+    const cleanForm = (raw: string | undefined) =>
+      (raw || '')
+        .toUpperCase()
+        .replace(/W/g, 'V')
+        .replace(/L/g, 'D')
+        .replace(/[^VND]/g, '')
+        .slice(0, 5);
+    await Promise.race([
+      Promise.allSettled(
+        matches.map(async (m) => {
+          try {
+            const fsData = await fetchFlashscoreMatchData({
+              homeTeam: m.homeTeam,
+              awayTeam: m.awayTeam,
+              league: m.league,
+              sportId: 1,
+              kickoffUnix: m.kickoffUnix,
+            });
+            if (!fsData) return;
+            m.homeForm5 = cleanForm(fsData.homeForm5);
+            m.awayForm5 = cleanForm(fsData.awayForm5);
+            m.homeRank =
+              fsData.homeSnapshot && fsData.homeSnapshot.rank > 0 ? fsData.homeSnapshot.rank : null;
+            m.awayRank =
+              fsData.awaySnapshot && fsData.awaySnapshot.rank > 0 ? fsData.awaySnapshot.rank : null;
+          } catch {
+            // Leave blank when unavailable (never fabricate)
+          }
+        })
+      ),
+      new Promise((resolve) => setTimeout(resolve, 5000)),
+    ]);
+  }
+
+  return {
+    dateKey: tomorrowDateKey,
+    generatedAt: new Date().toISOString(),
+    count: matches.length,
+    totalAvailable: candidates.length,
+    priorityCountries: PRIORITY_COUNTRIES.map((c) => c.country),
+    matches,
+  };
+}
+

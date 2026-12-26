@@ -673,6 +673,11 @@ export interface PaymentRecord {
 }
 
 export interface AdminAccountSummary {
+  accountType?: 'phone' | 'email';
+  accountKey?: string;
+  email?: string | null;
+  displayName?: string | null;
+  uid?: string | null;
   phoneKey: string;
   accountPhone: string;
   countryCode: string;
@@ -1039,6 +1044,15 @@ export interface VipElitePickItem {
   analysis: string | null;
   availableMarkets: string[];
   availableOptionsCount: number;
+  marketFamily?: string | null;
+  periodLabel?: 'FT' | 'HT' | null;
+  statType?: 'corners' | 'yellow_cards' | 'shots_on_target' | 'fouls' | 'throw_ins' | null;
+  targetSide?: 'total' | 'home' | 'away' | null;
+  direction?: 'over' | 'under' | null;
+  line?: number | null;
+  secondarySelection?: string | null;
+  secondaryOdds?: number | null;
+  secondaryProbability?: number | null;
   statsMarkets?: {
     corners?: {
       direction: 'over' | 'under';
@@ -1093,6 +1107,10 @@ export interface VipEliteFirstHalfZeroItem {
   kickoffUnix: number;
   isTurkey: boolean;
   score: string | null;
+  selection?: string | null;
+  marketLabel?: string | null;
+  direction?: 'under' | 'over' | null;
+  line?: number | null;
   odds: number | null;
   probability: number | null;
 }
@@ -1188,6 +1206,61 @@ export interface VipEliteDailyApiResponse {
   tennisPicks?: VipEliteMultiSportPickItem[];
   hockeyPicks?: VipEliteMultiSportPickItem[];
   safePick?: VipEliteSafePickItem | null;
+  packVersion?: number;
+  minOddsRequired?: number;
+  targetCount?: number;
+  qualifiedCount?: number;
+  excludedUnavailableCount?: number;
+  excludedLowOddsCount?: number;
+  shortfallAlert?: boolean;
+  shortfallMessage?: string | null;
+}
+
+export interface VipEliteTomorrowMatchItem {
+  matchId: number;
+  fixtureKey: string;
+  league: string;
+  countryLabel: string;
+  countryCode: string;
+  divisionLabel: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeLogo: string | null;
+  awayLogo: string | null;
+  kickoffUnix: number;
+  homeRank: number | null;
+  awayRank: number | null;
+  homeForm5: string;
+  awayForm5: string;
+  predictionStatus: 'pending_tomorrow';
+}
+
+export interface VipEliteTomorrowApiResponse {
+  dateKey: string;
+  generatedAt: string;
+  count: number;
+  totalAvailable: number;
+  priorityCountries: string[];
+  matches: VipEliteTomorrowMatchItem[];
+}
+
+export interface UserReviewItem {
+  id: string;
+  authorName: string;
+  authorRole: string;
+  category: 'vip_elite' | 'radar_prediction';
+  rating: 1 | 2 | 3 | 4 | 5;
+  title: string;
+  comment: string;
+  isVipMember: boolean;
+  createdAt: string;
+}
+
+export interface UserReviewsApiResponse {
+  reviews: UserReviewItem[];
+  totalCount: number;
+  averageRating: number;
+  distribution: Record<1 | 2 | 3 | 4 | 5, number>;
 }
 
 export interface FavoriteSummaryMatchInput {

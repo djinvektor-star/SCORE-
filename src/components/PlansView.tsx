@@ -24,6 +24,7 @@ interface PlansViewProps {
   userEmail: string | null;
   accountPhone?: string | null;
   phoneToken?: string | null;
+  emailToken?: string | null;
   clientId: string;
   userPayments: PaymentRecord[];
   onVipActivated: (vipToken: string, expiresAtMs: number) => void;
@@ -98,6 +99,7 @@ export function PlansView({
   userEmail,
   accountPhone,
   phoneToken,
+  emailToken,
   clientId,
   userPayments,
   onVipActivated,
@@ -129,14 +131,14 @@ export function PlansView({
 
   const accountPhoneCheck = validatePhoneLabel(accountPhone);
   const hasVerifiedPhoneAccount = Boolean(accountPhone && accountPhoneCheck.ok && phoneToken);
+  const hasVerifiedEmailAccount = Boolean(
+    userEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail.trim()) && (emailToken || authToken)
+  );
+  const hasVerifiedAccount = hasVerifiedPhoneAccount || hasVerifiedEmailAccount;
   const resolvedAccountLabel = accountPhoneCheck.ok ? accountPhoneCheck.displayPhone : null;
-  const accountBlockReason = !accountPhone
-    ? 'Aucun compte WhatsApp valide connecté. Connectez votre vrai numéro dans Paramètres avant de payer.'
-    : !accountPhoneCheck.ok
-      ? accountPhoneCheck.error
-      : !phoneToken
-        ? 'Session WhatsApp non vérifiée. Reconnectez votre numéro avec votre code PIN dans Paramètres avant de payer.'
-        : null;
+  const accountBlockReason = !hasVerifiedAccount
+    ? 'Connectez votre compte (WhatsApp ou e-mail) dans Paramètres avant d’envoyer la capture.'
+    : null;
 
   const handleActivateCode = async (e: FormEvent) => {
     e.preventDefault();
@@ -150,6 +152,7 @@ export function PlansView({
       };
       if (authToken) headers['x-auth-token'] = authToken;
       if (phoneToken) headers['x-phone-token'] = phoneToken;
+      if (emailToken) headers['x-email-token'] = emailToken;
       if (accountPhone) headers['x-phone-account'] = accountPhone;
 
       const res = await fetch('/api/vip/activate', {
@@ -205,12 +208,12 @@ export function PlansView({
 
   const handlePaymentSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!hasVerifiedPhoneAccount) {
+    if (!hasVerifiedAccount) {
       setPayResult({
         type: 'err',
         text:
           accountBlockReason ||
-          'Un compte WhatsApp valide et vérifié est obligatoire pour effectuer un paiement.',
+          'Un compte connecté (WhatsApp ou e-mail) est requis pour envoyer la capture.',
       });
       return;
     }
@@ -230,6 +233,7 @@ export function PlansView({
       };
       if (authToken) headers['x-auth-token'] = authToken;
       if (phoneToken) headers['x-phone-token'] = phoneToken;
+      if (emailToken) headers['x-email-token'] = emailToken;
       if (accountPhone) headers['x-phone-account'] = accountPhone;
 
       const res = await fetch('/api/payments/verify-screenshot', {
@@ -259,7 +263,7 @@ export function PlansView({
       }>(res);
       if (!res.ok) throw new Error(json?.error || `HTTP ${res.status}`);
 
-      if (authToken && !authToken.startsWith('admphone.')) {
+      if (authToken && !authToken.startsWith('admphone.') && !authToken.startsWith('email.')) {
         await onSubmitFirestorePayment({
           provider,
           reference: json.reference,
@@ -462,10 +466,19 @@ export function PlansView({
                 {resolvedAccountLabel}
               </span>
             </div>
+          ) : hasVerifiedEmailAccount && userEmail ? (
+            <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-between gap-2 text-xs">
+              <span className="text-blue-800 dark:text-sky-200 font-medium shrink-0">
+                Compte connecté :
+              </span>
+              <span className="font-mono font-bold text-slate-900 dark:text-sky-400 truncate">
+                {userEmail}
+              </span>
+            </div>
           ) : (
             <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/70 space-y-2 text-xs">
               <div className="font-semibold text-red-700 dark:text-red-300">
-                Compte WhatsApp réel requis pour payer
+                Compte requis pour envoyer la capture
               </div>
               <p className="text-red-600 dark:text-red-300/90 leading-relaxed">
                 {accountBlockReason}
@@ -476,7 +489,7 @@ export function PlansView({
                   onClick={onOpenSettings}
                   className="inline-flex items-center px-3 py-1.5 text-xs font-bold rounded-lg bg-red-600 text-white hover:bg-red-500 transition-colors"
                 >
-                  Connecter / Vérifier mon numéro
+                  Connecter / Vérifier mon compte
                 </button>
               )}
             </div>
@@ -557,7 +570,7 @@ export function PlansView({
 
           <button
             type="submit"
-            disabled={payLoading || !hasVerifiedPhoneAccount}
+            disabled={payLoading || !hasVerifiedAccount}
             className="w-full min-h-[44px] py-2.5 px-4 text-xs font-semibold rounded-xl bg-blue-600 dark:bg-blue-500 text-white hover:bg-blue-500 dark:hover:bg-blue-400 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {payLoading ? 'Envoi et analyse de la capture…' : 'Envoyer la capture à l’administrateur'}

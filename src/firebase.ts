@@ -30,7 +30,8 @@ try {
     app,
     typeof window !== 'undefined'
       ? {
-          experimentalAutoDetectLongPolling: true,
+          experimentalForceLongPolling: true,
+          experimentalLongPollingOptions: { timeoutSeconds: 20 },
           ignoreUndefinedProperties: true,
         }
       : {
@@ -50,6 +51,7 @@ try {
       browserLocalPersistence,
       browserSessionPersistence,
     ],
+    popupRedirectResolver: browserPopupRedirectResolver,
   });
 } catch {
   authInstance = getAuth(app);

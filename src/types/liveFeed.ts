@@ -144,15 +144,11 @@ export const SPORT_OPTIONS: SportOption[] = [
   { id: 85, label: 'FIFA Virtuel' },
   { id: 40, label: 'Jeux Virtuels' },
   { id: 3, label: 'Basketball' },
-  { id: 4, label: 'Tennis' },
-  { id: 2, label: 'Hockey sur glace' },
   { id: 6, label: 'Volleyball' },
   { id: 8, label: 'Handball' },
   { id: 10, label: 'Tennis de table' },
   { id: 276, label: 'SEGA Football' },
   { id: 91, label: 'Basketball Virtuel' },
-  { id: 89, label: 'Hockey Virtuel' },
-  { id: 94, label: 'Tennis Virtuel' },
 ];
 
 export const LANG_OPTIONS = [

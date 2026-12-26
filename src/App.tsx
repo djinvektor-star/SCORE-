@@ -20,8 +20,10 @@ import {
   Bell,
   Bot,
   Calendar,
+  Crown,
   LayoutGrid,
   List,
+  Lock,
   Newspaper,
   Radio,
   RefreshCw,
@@ -942,7 +944,50 @@ export default function App() {
       vipStatus.isAdmin
   );
   const isVip = vipStatus.isVip || firestoreVipActive || isAdmin;
+  const canOpenMatchDetails = isVip;
   const effectiveVipExpiresAtMs = vipStatus.expiresAtMs || firestoreVipExpiresAtMs;
+  const [vipMatchLockModalOpen, setVipMatchLockModalOpen] = useState(false);
+
+  const openMatchDetails = useCallback(
+    (match: LiveMatchRaw, mode: 'live' | 'upcoming', autoAnalyze = false) => {
+      if (!canOpenMatchDetails) {
+        setVipMatchLockModalOpen(true);
+        return;
+      }
+      setSelectedMatchMode(mode);
+      setAutoAnalyzeSelected(autoAnalyze);
+      setSelectedMatch(match);
+    },
+    [canOpenMatchDetails]
+  );
+
+  const openFinishedDetails = useCallback(
+    (game: FinishedGameRaw) => {
+      if (!canOpenMatchDetails) {
+        setVipMatchLockModalOpen(true);
+        return;
+      }
+      setSelectedFinishedGame(game);
+    },
+    [canOpenMatchDetails]
+  );
+
+  useEffect(() => {
+    if (!canOpenMatchDetails && (selectedMatch || selectedFinishedGame)) {
+      setSelectedMatch(null);
+      setSelectedFinishedGame(null);
+      setAutoAnalyzeSelected(false);
+    }
+  }, [canOpenMatchDetails, selectedMatch, selectedFinishedGame]);
+
+  useEffect(() => {
+    if (!vipMatchLockModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setVipMatchLockModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [vipMatchLockModalOpen]);
 
   const getFreshAuthToken = useCallback(async (forceRefresh = false): Promise<string | null> => {
     if (user) {
@@ -1121,7 +1166,16 @@ export default function App() {
           }));
         }
 
-        const entSnap = await getDoc(doc(db, 'vipEntitlements', user.uid));
+      } catch (err) {
+        if (!isTransientFirestoreOfflineError(err)) {
+          console.warn('Profile sync warning:', err);
+        }
+      }
+    })();
+
+    const unsubEntitlement = onSnapshot(
+      doc(db, 'vipEntitlements', user.uid),
+      (entSnap) => {
         if (cancelled) return;
         if (entSnap.exists()) {
           const ent = entSnap.data();
@@ -1130,19 +1184,23 @@ export default function App() {
             setFirestoreVipExpiresAtMs(ent.expiresAtMs);
           } else {
             setFirestoreVipActive(false);
+            setFirestoreVipExpiresAtMs(null);
           }
         } else {
           setFirestoreVipActive(false);
+          setFirestoreVipExpiresAtMs(null);
         }
-      } catch (err) {
+      },
+      (err) => {
         if (!isTransientFirestoreOfflineError(err)) {
-          console.warn('Profile sync warning:', err);
+          handleFirestoreError(err, OperationType.GET, `vipEntitlements/${user.uid}`);
         }
       }
-    })();
+    );
 
     return () => {
       cancelled = true;
+      unsubEntitlement();
     };
   }, [authReady, firestoreConnected, user]);
 
@@ -1178,6 +1236,7 @@ export default function App() {
       if (phoneAdminToken) headers['x-admin-token'] = phoneAdminToken;
       if (vipToken) headers['x-vip-token'] = vipToken;
       if (phoneToken) headers['x-phone-token'] = phoneToken;
+      if (emailToken) headers['x-email-token'] = emailToken;
       if (accountPhone) headers['x-phone-account'] = accountPhone;
       const res = await fetch('/api/payments/mine', { headers });
       if (res.ok) {
@@ -1189,7 +1248,7 @@ export default function App() {
     } catch {
       // Silent retry later
     }
-  }, [effectiveAuthToken, phoneAdminToken, vipToken, phoneToken, accountPhone, clientId]);
+  }, [effectiveAuthToken, phoneAdminToken, vipToken, phoneToken, emailToken, accountPhone, clientId]);
 
   const fetchVipDailyPack = useCallback(
     async (silent = false) => {
@@ -1381,9 +1440,8 @@ export default function App() {
     if (!raw.L) raw.L = pick.league;
     if (!raw.O1) raw.O1 = pick.homeTeam;
     if (!raw.O2) raw.O2 = pick.awayTeam;
-    setSelectedMatchMode(pick.isLive ? 'live' : 'upcoming');
-    setSelectedMatch(raw);
-  }, []);
+    openMatchDetails(raw, pick.isLive ? 'live' : 'upcoming', false);
+  }, [openMatchDetails]);
 
   const handleAdminRefreshVipElite = useCallback(async () => {
     setVipEliteRefreshing(true);
@@ -1611,7 +1669,7 @@ export default function App() {
 
   // Real-time Firestore listeners so AI Studio and Vercel update immediately on new packs or settled matches
   useEffect(() => {
-    if (activeTab !== 'vip') return undefined;
+    if (activeTab !== 'vip' || !authReady || !firestoreConnected) return undefined;
     const todayKey = new Date().toISOString().slice(0, 10);
     let debounceHistoryTimer: number | null = null;
     let debouncePackTimer: number | null = null;
@@ -1679,7 +1737,7 @@ export default function App() {
       unsubHistory();
       unsubManifest();
     };
-  }, [activeTab, fetchVipHistory, fetchVipEliteDaily]);
+  }, [activeTab, authReady, firestoreConnected, fetchVipHistory, fetchVipEliteDaily]);
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
@@ -2725,24 +2783,20 @@ export default function App() {
     (matchId: number) => {
       const liveM = rawLiveMatches.find((m) => m.I === matchId);
       if (liveM) {
-        setSelectedMatchMode('live');
-        setAutoAnalyzeSelected(false);
-        setSelectedMatch(liveM);
+        openMatchDetails(liveM, 'live', false);
         return;
       }
       const upM = rawUpcomingMatches.find((m) => m.I === matchId);
       if (upM) {
-        setSelectedMatchMode('upcoming');
-        setAutoAnalyzeSelected(false);
-        setSelectedMatch(upM);
+        openMatchDetails(upM, 'upcoming', false);
         return;
       }
       const finG = rawFinishedGames.find((g) => g.id === matchId);
       if (finG) {
-        setSelectedFinishedGame(finG);
+        openFinishedDetails(finG);
       }
     },
-    [rawLiveMatches, rawUpcomingMatches, rawFinishedGames]
+    [rawLiveMatches, rawUpcomingMatches, rawFinishedGames, openMatchDetails, openFinishedDetails]
   );
 
   const leagues = useMemo(() => {
@@ -3900,11 +3954,7 @@ export default function App() {
                   selectedMatchId={selectedMatch?.I ?? null}
                   favoriteMatchIds={favoriteIdSet}
                   onToggleFavorite={toggleFavoriteMatch}
-                  onSelectMatch={(m) => {
-                    setSelectedMatchMode('live');
-                    setAutoAnalyzeSelected(false);
-                    setSelectedMatch(m);
-                  }}
+                  onSelectMatch={(m) => openMatchDetails(m, 'live', false)}
                   onOpenLeagueStandings={setStandingsTarget}
                   analyzeLabel={t.analyzeAiBtn}
                 />
@@ -3914,11 +3964,7 @@ export default function App() {
                   selectedMatchId={selectedMatch?.I ?? null}
                   favoriteMatchIds={favoriteIdSet}
                   onToggleFavorite={toggleFavoriteMatch}
-                  onSelectMatch={(m) => {
-                    setSelectedMatchMode('live');
-                    setAutoAnalyzeSelected(false);
-                    setSelectedMatch(m);
-                  }}
+                  onSelectMatch={(m) => openMatchDetails(m, 'live', false)}
                   onOpenLeagueStandings={setStandingsTarget}
                   isLoading={feedLoading}
                   error={feedError}
@@ -3944,11 +3990,7 @@ export default function App() {
                   selectedMatchId={selectedMatch?.I ?? null}
                   favoriteMatchIds={favoriteIdSet}
                   onToggleFavorite={toggleFavoriteMatch}
-                  onSelectMatch={(m) => {
-                    setSelectedMatchMode('upcoming');
-                    setAutoAnalyzeSelected(false);
-                    setSelectedMatch(m);
-                  }}
+                  onSelectMatch={(m) => openMatchDetails(m, 'upcoming', false)}
                   onOpenLeagueStandings={setStandingsTarget}
                   analyzeLabel={t.analyzeAiBtn}
                 />
@@ -3958,11 +4000,7 @@ export default function App() {
                   selectedMatchId={selectedMatch?.I ?? null}
                   favoriteMatchIds={favoriteIdSet}
                   onToggleFavorite={toggleFavoriteMatch}
-                  onSelectMatch={(m) => {
-                    setSelectedMatchMode('upcoming');
-                    setAutoAnalyzeSelected(false);
-                    setSelectedMatch(m);
-                  }}
+                  onSelectMatch={(m) => openMatchDetails(m, 'upcoming', false)}
                   onOpenLeagueStandings={setStandingsTarget}
                   isLoading={feedLoading}
                   error={feedError}
@@ -3995,7 +4033,7 @@ export default function App() {
                 selectedGameId={selectedFinishedGame?.id ?? null}
                 favoriteMatchIds={favoriteIdSet}
                 onToggleFavorite={toggleFavoriteMatch}
-                onSelectGame={setSelectedFinishedGame}
+                onSelectGame={openFinishedDetails}
                 isLoading={feedLoading}
                 isRefreshing={feedLoading}
                 isVerifyingAll={isVerifyingAllSports}
@@ -4026,9 +4064,7 @@ export default function App() {
               onLaunchTopPrediction={() => {
                 const topMatch = rawLiveMatches[0] ?? rawUpcomingMatches[0];
                 if (topMatch) {
-                  setSelectedMatchMode(rawLiveMatches[0] ? 'live' : 'upcoming');
-                  setAutoAnalyzeSelected(false);
-                  setSelectedMatch(topMatch);
+                  openMatchDetails(topMatch, rawLiveMatches[0] ? 'live' : 'upcoming', false);
                 } else {
                   setActiveTab('news');
                 }
@@ -4062,6 +4098,7 @@ export default function App() {
               ...(phoneAdminToken ? { 'x-admin-token': phoneAdminToken } : {}),
               ...(vipToken ? { 'x-vip-token': vipToken } : {}),
               ...(phoneToken ? { 'x-phone-token': phoneToken } : {}),
+              ...(emailToken ? { 'x-email-token': emailToken } : {}),
               ...(accountPhone ? { 'x-phone-account': accountPhone } : {}),
             }}
             isVip={isVip}
@@ -4101,9 +4138,10 @@ export default function App() {
             isVip={isVip}
             vipExpiresAtMs={effectiveVipExpiresAtMs}
             authToken={effectiveAuthToken}
-            userEmail={user?.email ?? accountPhone}
+            userEmail={emailUser?.email ?? user?.email ?? accountPhone}
             accountPhone={accountPhone}
             phoneToken={phoneToken}
+            emailToken={emailToken}
             clientId={clientId}
             userPayments={mergedUserPayments}
             onVipActivated={handleVipActivated}
@@ -4147,7 +4185,7 @@ export default function App() {
       </main>
 
       <MatchDetailPanel
-        match={selectedMatch}
+        match={canOpenMatchDetails ? selectedMatch : null}
         mode={selectedMatchMode}
         autoAnalyze={autoAnalyzeSelected}
         isVip={isVip}
@@ -4175,7 +4213,7 @@ export default function App() {
       />
 
       <FinishedDetailPanel
-        game={selectedFinishedGame}
+        game={canOpenMatchDetails ? selectedFinishedGame : null}
         isFavorite={selectedFinishedGame ? favoriteIdSet.has(selectedFinishedGame.id) : false}
         isRefreshing={feedLoading || isVerifyingAllSports}
         refreshTick={finishedRefreshTick}
@@ -4193,6 +4231,68 @@ export default function App() {
         onClose={() => setStandingsTarget(null)}
         onSelectTeam={(teamName) => setSearchQuery(teamName)}
       />
+
+      {vipMatchLockModalOpen && (
+        <div
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="vip-match-lock-title"
+          onClick={() => setVipMatchLockModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#0B172E] border border-amber-300 dark:border-amber-500/35 p-5 sm:p-6 space-y-4 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Lock className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <h3
+                  id="vip-match-lock-title"
+                  className="font-display text-base font-bold text-slate-900 dark:text-white"
+                >
+                  Accès réservé VIP
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVipMatchLockModalOpen(false)}
+                aria-label="Fermer"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              Les comptes gratuits ne peuvent pas ouvrir les matchs ni consulter leurs détails (tous sports confondus). Activez VIP Premium pour débloquer l’accès complet.
+            </p>
+
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setVipMatchLockModalOpen(false);
+                  setActiveTab('plans');
+                }}
+                className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-blue-600 dark:bg-blue-500 text-white text-xs font-bold hover:bg-blue-500 inline-flex items-center justify-center gap-2 transition-colors"
+              >
+                <Crown className="w-4 h-4" aria-hidden="true" />
+                <span>Voir les formules VIP</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setVipMatchLockModalOpen(false)}
+                className="w-full min-h-[40px] px-4 py-2 rounded-xl border border-blue-200 dark:border-blue-500/25 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-[#0F203D] transition-colors"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {!selectedMatch && !selectedFinishedGame && !assistantOpen && !standingsTarget && (
         <button

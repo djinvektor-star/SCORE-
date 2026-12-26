@@ -27,9 +27,17 @@ export const ADMIN_EMAILS = new Set([
 export const ADMIN_PHONE_KEY = '+223:96158059';
 export const ADMIN_PHONE_UID = 'phone-admin-22396158059';
 
-export function isProtectedAdminIdentity(subjectId?: string | null, phoneKey?: string | null): boolean {
+export function isProtectedAdminIdentity(
+  subjectId?: string | null,
+  phoneKey?: string | null,
+  email?: string | null
+): boolean {
   if (phoneKey && phoneKey === ADMIN_PHONE_KEY) return true;
+  if (email && ADMIN_EMAILS.has(email.trim().toLowerCase())) return true;
   if (!subjectId) return false;
+  if (subjectId.startsWith('email:') && ADMIN_EMAILS.has(subjectId.slice(6).trim().toLowerCase())) {
+    return true;
+  }
   return (
     subjectId === `phone:${ADMIN_PHONE_KEY}` ||
     subjectId === `uid:${ADMIN_PHONE_UID}` ||
@@ -382,6 +390,8 @@ export interface ServerStoreData {
   vipPackAutoPaused?: boolean;
   vipHistoryClearedAt?: string | null;
   vipEliteDailyPicks?: Record<string, VipEliteDailyPackRecord>;
+  vipEliteTomorrowSnapshots?: Record<string, unknown>;
+  userReviews?: UserReviewRecord[];
   vapidKeys?: VapidKeysRecord | null;
   pushSubscriptions?: Record<string, PushSubscriptionRecord>;
   pushLastDailyDateKey?: string | null;
@@ -396,6 +406,10 @@ export interface EmailAccountRecord {
   passwordHash: string;
   isAdmin: boolean;
   accepted18: boolean;
+  vipDisabled?: boolean;
+  vipDisabledReason?: string;
+  vipExpiresAtMs?: number | null;
+  vipSource?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -444,6 +458,15 @@ export interface VipElitePickRecord {
   analysis: string;
   availableMarkets: string[];
   availableOptionsCount: number;
+  marketFamily?: string;
+  periodLabel?: 'FT' | 'HT';
+  statType?: 'corners' | 'yellow_cards' | 'shots_on_target' | 'fouls' | 'throw_ins';
+  targetSide?: 'total' | 'home' | 'away';
+  direction?: 'over' | 'under';
+  line?: number;
+  secondarySelection?: string;
+  secondaryOdds?: number;
+  secondaryProbability?: number;
   statsMarkets?: {
     corners?: VipEliteStatPick;
     fouls?: VipEliteStatPick;
@@ -489,7 +512,11 @@ export interface VipEliteFirstHalfZeroPick {
   awayLogo: string | null;
   kickoffUnix: number;
   isTurkey: boolean;
-  score: '0 - 0';
+  score: string;
+  selection?: string;
+  marketLabel?: string;
+  direction?: 'under' | 'over';
+  line?: number;
   odds: number;
   probability: number;
 }
@@ -583,6 +610,10 @@ export interface VipEliteDailyPackRecord {
   tennisPicks?: VipEliteMultiSportPick[];
   hockeyPicks?: VipEliteMultiSportPick[];
   safePick?: VipEliteSafePick | null;
+  minOddsRequired?: number;
+  targetCount?: number;
+  excludedUnavailableCount?: number;
+  excludedLowOddsCount?: number;
 }
 
 const DEFAULT_STORE: ServerStoreData = {
@@ -604,6 +635,8 @@ const DEFAULT_STORE: ServerStoreData = {
   vipPackAutoPaused: false,
   vipHistoryClearedAt: null,
   vipEliteDailyPicks: {},
+  vipEliteTomorrowSnapshots: {},
+  userReviews: [],
   vapidKeys: null,
   pushSubscriptions: {},
   pushLastDailyDateKey: null,
@@ -683,6 +716,8 @@ function loadStore(): ServerStoreData {
         vipPackAutoPaused: typeof parsed.vipPackAutoPaused === 'boolean' ? parsed.vipPackAutoPaused : false,
         vipHistoryClearedAt: typeof parsed.vipHistoryClearedAt === 'string' ? parsed.vipHistoryClearedAt : null,
         vipEliteDailyPicks: parsed.vipEliteDailyPicks ?? {},
+        vipEliteTomorrowSnapshots: parsed.vipEliteTomorrowSnapshots ?? {},
+        userReviews: Array.isArray(parsed.userReviews) ? parsed.userReviews : [],
         vapidKeys: parsed.vapidKeys ?? null,
         pushSubscriptions: parsed.pushSubscriptions ?? {},
         pushLastDailyDateKey:
@@ -1550,15 +1585,42 @@ export function resolveSubjectId(
   return cleanClient ? `anon:${cleanClient}` : 'anon:guest';
 }
 
+export function isIdentityVipDisabled(
+  subjectId: string,
+  phoneKey?: string | null,
+  email?: string | null
+): boolean {
+  const cleanEmail = email ? email.trim().toLowerCase() : null;
+  if (isProtectedAdminIdentity(subjectId, phoneKey, cleanEmail)) return false;
+  const store = loadStore();
+  if (phoneKey) {
+    const acc = store.phoneAccounts[phoneKey];
+    if (acc?.vipDisabled) return true;
+    const phoneGrant = store.vipGrants[`phone:${phoneKey}`];
+    if (phoneGrant && !phoneGrant.active) return true;
+  }
+  if (cleanEmail) {
+    const emailAcc = store.emailAccounts?.[cleanEmail];
+    if (emailAcc?.vipDisabled) return true;
+    const emailGrant = store.vipGrants[`email:${cleanEmail}`];
+    if (emailGrant && !emailGrant.active) return true;
+  }
+  const subjectGrant = store.vipGrants[subjectId];
+  if (subjectGrant && !subjectGrant.active) return true;
+  return false;
+}
+
 export function checkVipStatus(
   subjectId: string,
   vipToken?: string | null,
-  phoneKey?: string | null
+  phoneKey?: string | null,
+  email?: string | null
 ): { isVip: boolean; expiresAtMs: number | null; source: string | null; plan: string | null } {
   const store = loadStore();
   const now = Date.now();
+  const cleanEmail = email ? email.trim().toLowerCase() : null;
 
-  if (isProtectedAdminIdentity(subjectId, phoneKey)) {
+  if (isProtectedAdminIdentity(subjectId, phoneKey, cleanEmail)) {
     const adminGrant =
       store.vipGrants[`phone:${ADMIN_PHONE_KEY}`] ||
       store.vipGrants[`uid:${ADMIN_PHONE_UID}`] ||
@@ -1581,8 +1643,16 @@ export function checkVipStatus(
     }
   }
 
+  if (cleanEmail) {
+    const emailAcc = store.emailAccounts?.[cleanEmail];
+    if (emailAcc?.vipDisabled) {
+      return { isVip: false, expiresAtMs: null, source: null, plan: null };
+    }
+  }
+
   const subjectGrant = store.vipGrants[subjectId];
   const phoneGrant = phoneKey ? store.vipGrants[`phone:${phoneKey}`] : undefined;
+  const emailGrant = cleanEmail ? store.vipGrants[`email:${cleanEmail}`] : undefined;
 
   if (subjectGrant && !subjectGrant.active) {
     return { isVip: false, expiresAtMs: null, source: null, plan: null };
@@ -1590,13 +1660,18 @@ export function checkVipStatus(
   if (phoneGrant && !phoneGrant.active) {
     return { isVip: false, expiresAtMs: null, source: null, plan: null };
   }
+  if (emailGrant && !emailGrant.active) {
+    return { isVip: false, expiresAtMs: null, source: null, plan: null };
+  }
 
   const activeGrant =
     phoneGrant && phoneGrant.active && phoneGrant.expiresAtMs > now
       ? phoneGrant
-      : subjectGrant && subjectGrant.active && subjectGrant.expiresAtMs > now
-        ? subjectGrant
-        : null;
+      : emailGrant && emailGrant.active && emailGrant.expiresAtMs > now
+        ? emailGrant
+        : subjectGrant && subjectGrant.active && subjectGrant.expiresAtMs > now
+          ? subjectGrant
+          : null;
 
   if (activeGrant) {
     return {
@@ -1614,6 +1689,18 @@ export function checkVipStatus(
         isVip: true,
         expiresAtMs: acc.vipExpiresAtMs,
         source: acc.vipSource || 'wave',
+        plan: 'vip_premium_30d',
+      };
+    }
+  }
+
+  if (cleanEmail) {
+    const emailAcc = store.emailAccounts?.[cleanEmail];
+    if (emailAcc && !emailAcc.vipDisabled && emailAcc.vipExpiresAtMs && emailAcc.vipExpiresAtMs > now) {
+      return {
+        isVip: true,
+        expiresAtMs: emailAcc.vipExpiresAtMs,
+        source: emailAcc.vipSource || 'admin',
         plan: 'vip_premium_30d',
       };
     }
@@ -2042,6 +2129,11 @@ export function reviewServerPaymentRef(
 }
 
 export interface AdminPhoneAccountSummary {
+  accountType?: 'phone' | 'email';
+  accountKey?: string;
+  email?: string | null;
+  displayName?: string | null;
+  uid?: string | null;
   phoneKey: string;
   accountPhone: string;
   countryCode: string;
@@ -2075,6 +2167,10 @@ export function listAdminPhoneAccounts(): AdminPhoneAccountSummary[] {
           ((grant?.active && grant.expiresAtMs > now) || (expiresAtMs && expiresAtMs > now))
       );
     byKey.set(acc.phoneKey, {
+      accountType: 'phone',
+      accountKey: acc.phoneKey,
+      email: null,
+      displayName: null,
       phoneKey: acc.phoneKey,
       accountPhone: `${acc.countryCode} ${acc.phone}`,
       countryCode: acc.countryCode,
@@ -2093,36 +2189,145 @@ export function listAdminPhoneAccounts(): AdminPhoneAccountSummary[] {
     });
   }
 
+  for (const emailAcc of Object.values(store.emailAccounts ?? {})) {
+    const cleanEmail = emailAcc.email.trim().toLowerCase();
+    const key = `email:${cleanEmail}`;
+    const grant = store.vipGrants[key];
+    const isAdminAcc = Boolean(emailAcc.isAdmin || ADMIN_EMAILS.has(cleanEmail));
+    const expiresAtMs = grant?.active ? grant.expiresAtMs : emailAcc.vipExpiresAtMs ?? null;
+    const isVip =
+      isAdminAcc ||
+      Boolean(
+        !emailAcc.vipDisabled &&
+          (!grant || grant.active) &&
+          ((grant?.active && grant.expiresAtMs > now) || (expiresAtMs && expiresAtMs > now))
+      );
+    const fullName = `${emailAcc.firstName || ''} ${emailAcc.lastName || ''}`.trim();
+    byKey.set(key, {
+      accountType: 'email',
+      accountKey: key,
+      email: cleanEmail,
+      displayName: fullName || null,
+      phoneKey: key,
+      accountPhone: cleanEmail,
+      countryCode: emailAcc.countryCode || '',
+      phone: '',
+      isAdmin: isAdminAcc,
+      isVip,
+      vipDisabled: isAdminAcc ? false : Boolean(emailAcc.vipDisabled || (grant && !grant.active)),
+      vipExpiresAtMs: isVip ? expiresAtMs ?? now + 30 * 24 * 60 * 60 * 1000 : null,
+      vipSource: isAdminAcc ? 'admin' : isVip ? grant?.source ?? emailAcc.vipSource ?? null : null,
+      paymentsCount: 0,
+      lastPaymentStatus: null,
+      lastPaymentRef: null,
+      lastPaymentDate: null,
+      createdAt: emailAcc.createdAt,
+      updatedAt: emailAcc.updatedAt,
+    });
+  }
+
+  // Include standalone email VIP grants created by admin (e.g. Google users before email login)
+  for (const [subKey, grant] of Object.entries(store.vipGrants)) {
+    if (!subKey.startsWith('email:')) continue;
+    if (byKey.has(subKey)) continue;
+    const cleanEmail = subKey.slice(6).trim().toLowerCase();
+    if (!cleanEmail) continue;
+    const isAdminAcc = ADMIN_EMAILS.has(cleanEmail);
+    const isVip = isAdminAcc || Boolean(grant.active && grant.expiresAtMs > now);
+    byKey.set(subKey, {
+      accountType: 'email',
+      accountKey: subKey,
+      email: cleanEmail,
+      displayName: null,
+      phoneKey: subKey,
+      accountPhone: cleanEmail,
+      countryCode: '',
+      phone: '',
+      isAdmin: isAdminAcc,
+      isVip,
+      vipDisabled: isAdminAcc ? false : !grant.active,
+      vipExpiresAtMs: isVip ? grant.expiresAtMs : null,
+      vipSource: isAdminAcc ? 'admin' : isVip ? grant.source : null,
+      paymentsCount: 0,
+      lastPaymentStatus: null,
+      lastPaymentRef: null,
+      lastPaymentDate: null,
+      createdAt: grant.updatedAt,
+      updatedAt: grant.updatedAt,
+    });
+  }
+
   const sortedPayments = listAllPaymentRefs();
   for (const pay of sortedPayments) {
     const pKey =
       parsePhoneKeyFromLabel(pay.accountPhone || pay.email) ||
       (pay.subjectId.startsWith('phone:') ? pay.subjectId.slice(6) : null);
-    if (!pKey) continue;
-    let entry = byKey.get(pKey);
+    const emailFromPay =
+      pay.email && pay.email.includes('@')
+        ? pay.email.trim().toLowerCase()
+        : pay.subjectId.startsWith('email:')
+          ? pay.subjectId.slice(6).trim().toLowerCase()
+          : null;
+
+    const targetKey = pKey || (emailFromPay ? `email:${emailFromPay}` : null);
+    if (!targetKey) continue;
+
+    let entry = byKey.get(targetKey);
     if (!entry) {
-      const [countryCode, phone] = pKey.split(':');
-      const grant = store.vipGrants[`phone:${pKey}`] || store.vipGrants[pay.subjectId];
-      const isVip = Boolean(grant?.active && grant.expiresAtMs > now);
-      entry = {
-        phoneKey: pKey,
-        accountPhone: `${countryCode} ${phone}`,
-        countryCode,
-        phone,
-        isAdmin: false,
-        isVip,
-        vipDisabled: grant ? !grant.active : false,
-        vipExpiresAtMs: isVip ? grant.expiresAtMs : null,
-        vipSource: isVip ? grant.source : null,
-        paymentsCount: 0,
-        lastPaymentStatus: null,
-        lastPaymentRef: null,
-        lastPaymentDate: null,
-        createdAt: pay.createdAt,
-        updatedAt: pay.updatedAt,
-      };
-      byKey.set(pKey, entry);
+      if (pKey) {
+        const [countryCode, phone] = pKey.split(':');
+        const grant = store.vipGrants[`phone:${pKey}`] || store.vipGrants[pay.subjectId];
+        const isVip = Boolean(grant?.active && grant.expiresAtMs > now);
+        entry = {
+          accountType: 'phone',
+          accountKey: pKey,
+          email: null,
+          displayName: null,
+          phoneKey: pKey,
+          accountPhone: `${countryCode} ${phone}`,
+          countryCode,
+          phone,
+          isAdmin: false,
+          isVip,
+          vipDisabled: grant ? !grant.active : false,
+          vipExpiresAtMs: isVip ? grant.expiresAtMs : null,
+          vipSource: isVip ? grant.source : null,
+          paymentsCount: 0,
+          lastPaymentStatus: null,
+          lastPaymentRef: null,
+          lastPaymentDate: null,
+          createdAt: pay.createdAt,
+          updatedAt: pay.updatedAt,
+        };
+      } else if (emailFromPay) {
+        const grant = store.vipGrants[`email:${emailFromPay}`] || store.vipGrants[pay.subjectId];
+        const isAdminAcc = ADMIN_EMAILS.has(emailFromPay);
+        const isVip = isAdminAcc || Boolean(grant?.active && grant.expiresAtMs > now);
+        entry = {
+          accountType: 'email',
+          accountKey: targetKey,
+          email: emailFromPay,
+          displayName: null,
+          phoneKey: targetKey,
+          accountPhone: emailFromPay,
+          countryCode: '',
+          phone: '',
+          isAdmin: isAdminAcc,
+          isVip,
+          vipDisabled: isAdminAcc ? false : grant ? !grant.active : false,
+          vipExpiresAtMs: isVip && grant ? grant.expiresAtMs : null,
+          vipSource: isAdminAcc ? 'admin' : isVip && grant ? grant.source : null,
+          paymentsCount: 0,
+          lastPaymentStatus: null,
+          lastPaymentRef: null,
+          lastPaymentDate: null,
+          createdAt: pay.createdAt,
+          updatedAt: pay.updatedAt,
+        };
+      }
+      if (entry) byKey.set(targetKey, entry);
     }
+    if (!entry) continue;
     entry.paymentsCount += 1;
     if (!entry.lastPaymentRef) {
       entry.lastPaymentStatus = pay.status;
@@ -2132,24 +2337,130 @@ export function listAdminPhoneAccounts(): AdminPhoneAccountSummary[] {
   }
 
   return Array.from(byKey.values()).sort((a, b) => {
+    if (a.isVip !== b.isVip) return a.isVip ? -1 : 1;
     if (b.paymentsCount !== a.paymentsCount) return b.paymentsCount - a.paymentsCount;
     return b.updatedAt.localeCompare(a.updatedAt);
   });
 }
 
+export function setAdminEmailAccountVip(
+  rawEmail: string,
+  action: 'grant_30d' | 'grant' | 'disable' | 'revoke',
+  reviewedBy: string,
+  durationDays = 30
+): AdminPhoneAccountSummary | null {
+  const cleanEmail = rawEmail.trim().toLowerCase().replace(/^email:/, '');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 160) return null;
+  const isGrant = action === 'grant_30d' || action === 'grant';
+  const key = `email:${cleanEmail}`;
+  if (!isGrant && isProtectedAdminIdentity(key, null, cleanEmail)) {
+    return listAdminPhoneAccounts().find((a) => a.phoneKey === key) ?? null;
+  }
+
+  const store = loadStore();
+  if (!store.emailAccounts) {
+    store.emailAccounts = {};
+  }
+  const nowIso = new Date().toISOString();
+  const safeDays = Math.max(1, Math.min(365, Math.round(durationDays || 30)));
+
+  if (!store.emailAccounts[cleanEmail]) {
+    store.emailAccounts[cleanEmail] = {
+      email: cleanEmail,
+      firstName: '',
+      lastName: '',
+      countryCode: '',
+      passwordHash: '',
+      isAdmin: ADMIN_EMAILS.has(cleanEmail),
+      accepted18: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+  }
+  const acc = store.emailAccounts[cleanEmail];
+
+  if (isGrant) {
+    const expiresAtMs = Date.now() + safeDays * 24 * 60 * 60 * 1000;
+    acc.vipDisabled = false;
+    acc.vipDisabledReason = undefined;
+    acc.vipExpiresAtMs = expiresAtMs;
+    acc.vipSource = 'admin';
+    acc.updatedAt = nowIso;
+    store.vipGrants[key] = {
+      subjectId: key,
+      plan: 'vip_premium_30d',
+      active: true,
+      expiresAtMs,
+      source: 'admin',
+      label: `VIP-${safeDays}J (${reviewedBy})`,
+      updatedAt: nowIso,
+    };
+    for (const pay of Object.values(store.paymentRefs)) {
+      const payEmail = (pay.email || '').trim().toLowerCase();
+      if (payEmail === cleanEmail || pay.subjectId === key) {
+        store.vipGrants[pay.subjectId] = {
+          subjectId: pay.subjectId,
+          plan: 'vip_premium_30d',
+          active: true,
+          expiresAtMs,
+          source: pay.provider,
+          label: pay.reference,
+          updatedAt: nowIso,
+        };
+      }
+    }
+  } else {
+    const reason = 'VIP retiré par l’administrateur';
+    acc.vipDisabled = true;
+    acc.vipDisabledReason = reason;
+    acc.vipExpiresAtMs = null;
+    acc.vipSource = null;
+    acc.updatedAt = nowIso;
+    const existingGrant = store.vipGrants[key];
+    store.vipGrants[key] = {
+      subjectId: key,
+      plan: 'vip_premium_30d',
+      active: false,
+      expiresAtMs: 0,
+      source: existingGrant?.source ?? 'admin',
+      label: reason,
+      updatedAt: nowIso,
+    };
+    for (const pay of Object.values(store.paymentRefs)) {
+      const payEmail = (pay.email || '').trim().toLowerCase();
+      if (payEmail === cleanEmail || pay.subjectId === key) {
+        revokeSubjectAndPhoneVip(store, pay.subjectId, null, reason);
+        if (pay.status === 'validé' || pay.status === 'en attente') {
+          pay.status = 'désactivé';
+          pay.vipExpiresAtMs = null;
+          pay.reviewedBy = reviewedBy;
+          pay.reviewNote = reason;
+          pay.updatedAt = nowIso;
+        }
+      }
+    }
+  }
+
+  saveStore(store);
+  return listAdminPhoneAccounts().find((a) => a.phoneKey === key) ?? null;
+}
+
 export function setAdminPhoneAccountVip(
   phoneKey: string,
-  action: 'grant_30d' | 'disable',
-  reviewedBy: string
+  action: 'grant_30d' | 'grant' | 'disable' | 'revoke',
+  reviewedBy: string,
+  durationDays = 30
 ): AdminPhoneAccountSummary | null {
   const cleanKey = parsePhoneKeyFromLabel(phoneKey) || phoneKey.trim();
   if (!/^\+\d{1,4}:\d{6,15}$/.test(cleanKey)) return null;
-  if (action === 'disable' && isProtectedAdminIdentity(null, cleanKey)) {
+  const isGrant = action === 'grant_30d' || action === 'grant';
+  if (!isGrant && isProtectedAdminIdentity(null, cleanKey)) {
     return listAdminPhoneAccounts().find((a) => a.phoneKey === cleanKey) ?? null;
   }
   const store = loadStore();
   const [countryCode, phone] = cleanKey.split(':');
   const nowIso = new Date().toISOString();
+  const safeDays = Math.max(1, Math.min(365, Math.round(durationDays || 30)));
 
   if (!store.phoneAccounts[cleanKey]) {
     store.phoneAccounts[cleanKey] = {
@@ -2164,8 +2475,8 @@ export function setAdminPhoneAccountVip(
   }
   const acc = store.phoneAccounts[cleanKey];
 
-  if (action === 'grant_30d') {
-    const expiresAtMs = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  if (isGrant) {
+    const expiresAtMs = Date.now() + safeDays * 24 * 60 * 60 * 1000;
     acc.vipDisabled = false;
     acc.vipDisabledReason = undefined;
     acc.vipExpiresAtMs = expiresAtMs;
@@ -2177,7 +2488,7 @@ export function setAdminPhoneAccountVip(
       active: true,
       expiresAtMs,
       source: 'admin',
-      label: `VIP-30J (${reviewedBy})`,
+      label: `VIP-${safeDays}J (${reviewedBy})`,
       updatedAt: nowIso,
     };
     for (const pay of Object.values(store.paymentRefs)) {
@@ -2195,16 +2506,17 @@ export function setAdminPhoneAccountVip(
       }
     }
   } else {
-    revokeSubjectAndPhoneVip(store, `phone:${cleanKey}`, cleanKey, 'Compte désactivé — Pas de VIP');
+    const reason = 'VIP retiré par l’administrateur';
+    revokeSubjectAndPhoneVip(store, `phone:${cleanKey}`, cleanKey, reason);
     for (const pay of Object.values(store.paymentRefs)) {
       const pKey = parsePhoneKeyFromLabel(pay.accountPhone || pay.email);
       if (pKey === cleanKey || pay.subjectId === `phone:${cleanKey}`) {
-        revokeSubjectAndPhoneVip(store, pay.subjectId, cleanKey, 'Compte désactivé — Pas de VIP');
+        revokeSubjectAndPhoneVip(store, pay.subjectId, cleanKey, reason);
         if (pay.status === 'validé' || pay.status === 'en attente') {
           pay.status = 'désactivé';
           pay.vipExpiresAtMs = null;
           pay.reviewedBy = reviewedBy;
-          pay.reviewNote = 'Compte désactivé — Pas de VIP';
+          pay.reviewNote = reason;
           pay.updatedAt = nowIso;
         }
       }
@@ -2946,13 +3258,30 @@ function collectVipEliteHistoryEntries(pack: VipEliteDailyPackRecord): VipHistor
 
   for (const p of pack.picks ?? []) {
     if (!p.selection || !p.odds) continue;
+    const catLower = `${p.marketFamily || ''} ${p.marketCategory || ''}`.toLowerCase();
+    let historyCategory: VipHistoryCategory = 'elite';
+    if (/score\s*exact/.test(catLower)) {
+      historyCategory = 'exact';
+    } else if (p.statType === 'corners' || /corner/.test(catLower)) {
+      historyCategory = 'corners';
+    } else if (p.statType === 'yellow_cards' || /carton|jaune/.test(catLower)) {
+      historyCategory = 'yellow_cards';
+    } else if (p.statType === 'fouls' || /faute|foul/.test(catLower)) {
+      historyCategory = 'fouls';
+    } else if (
+      p.statType !== 'shots_on_target' &&
+      p.statType !== 'throw_ins' &&
+      (p.periodLabel === 'HT' || /1[eè]re\s*mt|mi[- ]?temps/.test(catLower))
+    ) {
+      historyCategory = 'first_half';
+    }
     entries.push({
       id: `elite:${dateKey}:pick:${p.matchId}`,
       dateKey,
       matchId: p.matchId,
       sportId: 1,
-      category: 'elite',
-      categoryLabel: 'VIP Élite',
+      category: historyCategory,
+      categoryLabel: p.marketFamily || 'VIP Élite',
       league: p.league,
       homeTeam: p.homeTeam,
       awayTeam: p.awayTeam,
@@ -2961,6 +3290,7 @@ function collectVipEliteHistoryEntries(pack: VipEliteDailyPackRecord): VipHistor
       kickoffUnix: p.kickoffUnix,
       marketCategory: p.marketCategory || 'Marché 1xBet',
       selection: p.selection,
+      secondarySelection: p.secondarySelection,
       odds: p.odds,
       confidence: p.probability ?? 0,
       status: 'pending',
@@ -2971,21 +3301,29 @@ function collectVipEliteHistoryEntries(pack: VipEliteDailyPackRecord): VipHistor
   }
 
   for (const h of pack.firstHalfZeroZeroPicks ?? []) {
+    const isUnder15 =
+      h.direction === 'under' &&
+      (h.line === 1.5 || /1\.5/.test(h.selection || ''));
+    if (!isUnder15) {
+      // Skip legacy 0 - 0 exact score picks when populating new active history entries
+      continue;
+    }
+    const selectionText = h.selection || 'Moins de 1.5 buts';
     entries.push({
-      id: `elite:${dateKey}:ht00:${h.matchId}`,
+      id: `elite:${dateKey}:ht_u15:${h.matchId}`,
       dateKey,
       matchId: h.matchId,
       sportId: 1,
       category: 'first_half',
-      categoryLabel: '1ère MT',
+      categoryLabel: '1ère MT -1.5 buts',
       league: h.league,
       homeTeam: h.homeTeam,
       awayTeam: h.awayTeam,
       homeLogo: h.homeLogo,
       awayLogo: h.awayLogo,
       kickoffUnix: h.kickoffUnix,
-      marketCategory: '1ère Mi-temps Score Exact',
-      selection: h.score,
+      marketCategory: '1ère Mi-temps Total Buts',
+      selection: selectionText,
       odds: h.odds,
       confidence: h.probability,
       status: 'pending',
@@ -3096,8 +3434,6 @@ function collectVipEliteHistoryEntries(pack: VipEliteDailyPackRecord): VipHistor
   };
 
   pushMultiSport(pack.basketballPicks, 'basket');
-  pushMultiSport(pack.tennisPicks, 'tennis');
-  pushMultiSport(pack.hockeyPicks, 'hockey');
 
   if (pack.safePick && pack.safePick.selection && pack.safePick.odds) {
     const sp = pack.safePick;
@@ -3364,18 +3700,51 @@ export function backfillVipEliteMultiSportSections(
   return existing;
 }
 
+export function replaceVipEliteFirstHalfWithUnder15(
+  dateKey: string,
+  picks: VipEliteFirstHalfZeroPick[]
+): VipEliteDailyPackRecord | null {
+  const store = loadStore();
+  const existing = store.vipEliteDailyPicks?.[dateKey];
+  if (!existing || existing.status !== 'ready') return existing ?? null;
+
+  existing.firstHalfZeroZeroPicks = picks;
+  // Remove pending legacy ht00 entries for this dateKey while keeping already settled history intact
+  for (const [id, entry] of Object.entries(store.vipHistoryEntries)) {
+    if (id.startsWith(`elite:${dateKey}:ht00:`) && entry.status === 'pending') {
+      delete store.vipHistoryEntries[id];
+    }
+  }
+  mergeVipElitePackIntoStoreHistory(store, existing);
+  saveStore(store);
+  return existing;
+}
+
 export function saveVipEliteDailyPack(record: VipEliteDailyPackRecord): VipEliteDailyPackRecord {
   const store = loadStore();
   if (!store.vipEliteDailyPicks) {
     store.vipEliteDailyPicks = {};
   }
-  // Never replace or change an already-saved ready VIP Élite pack for the same day
+  // Never replace or change an already-saved ready VIP Élite pack of the same version
   const existing = store.vipEliteDailyPicks[record.dateKey];
-  if (existing && existing.status === 'ready') {
+  if (
+    existing &&
+    existing.status === 'ready' &&
+    (existing.packVersion ?? 0) >= (record.packVersion ?? 0)
+  ) {
     if (mergeVipElitePackIntoStoreHistory(store, existing)) {
       saveStore(store);
     }
     return existing;
+  }
+
+  // Upgrading packVersion (e.g., stricter championship rules): clear pending entries for this dateKey only
+  if (existing && (record.packVersion ?? 0) > (existing.packVersion ?? 0)) {
+    for (const [id, entry] of Object.entries(store.vipHistoryEntries)) {
+      if (id.startsWith(`elite:${record.dateKey}:`) && entry.status === 'pending') {
+        delete store.vipHistoryEntries[id];
+      }
+    }
   }
 
   store.vipEliteDailyPicks[record.dateKey] = record;
@@ -3527,3 +3896,103 @@ export function setPushMeta(patch: {
   }
   saveStore(store);
 }
+
+export function getVipEliteTomorrowSnapshot<T = unknown>(dateKey: string): T | null {
+  const store = loadStore();
+  const hit = store.vipEliteTomorrowSnapshots?.[dateKey];
+  return (hit ?? null) as T | null;
+}
+
+export function saveVipEliteTomorrowSnapshot<T extends { dateKey: string; count?: number }>(
+  snapshot: T
+): T {
+  const store = loadStore();
+  if (!store.vipEliteTomorrowSnapshots) {
+    store.vipEliteTomorrowSnapshots = {};
+  }
+  const existing = store.vipEliteTomorrowSnapshots[snapshot.dateKey] as T | undefined;
+  if (existing && (existing.count ?? 0) > 0) {
+    return existing;
+  }
+  store.vipEliteTomorrowSnapshots[snapshot.dateKey] = snapshot;
+  const keys = Object.keys(store.vipEliteTomorrowSnapshots).sort((a, b) => b.localeCompare(a));
+  if (keys.length > 30) {
+    for (const oldKey of keys.slice(30)) {
+      delete store.vipEliteTomorrowSnapshots[oldKey];
+    }
+  }
+  saveStore(store);
+  return snapshot;
+}
+
+export interface UserReviewRecord {
+  id: string;
+  subjectId: string;
+  authorName: string;
+  authorRole: string;
+  category: 'vip_elite' | 'radar_prediction';
+  rating: 1 | 2 | 3 | 4 | 5;
+  title: string;
+  comment: string;
+  isVipMember: boolean;
+  createdAt: string;
+}
+
+export function listUserReviews(): {
+  reviews: Omit<UserReviewRecord, 'subjectId'>[];
+  totalCount: number;
+  averageRating: number;
+  distribution: Record<1 | 2 | 3 | 4 | 5, number>;
+} {
+  const store = loadStore();
+  const raw = Array.isArray(store.userReviews) ? store.userReviews : [];
+  const sorted = [...raw].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const distribution: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  let sum = 0;
+  for (const r of sorted) {
+    const k = Math.max(1, Math.min(5, Math.round(r.rating))) as 1 | 2 | 3 | 4 | 5;
+    distribution[k] += 1;
+    sum += k;
+  }
+  const totalCount = sorted.length;
+  const averageRating = totalCount > 0 ? Number((sum / totalCount).toFixed(1)) : 0;
+  return {
+    reviews: sorted.map(({ subjectId: _ignored, ...pub }) => pub),
+    totalCount,
+    averageRating,
+    distribution,
+  };
+}
+
+export function addUserReview(record: UserReviewRecord): UserReviewRecord {
+  const store = loadStore();
+  if (!Array.isArray(store.userReviews)) {
+    store.userReviews = [];
+  }
+  store.userReviews.unshift(record);
+  if (store.userReviews.length > 200) {
+    store.userReviews = store.userReviews.slice(0, 200);
+  }
+  saveStore(store);
+  return record;
+}
+
+export function deleteUserReview(id: string): boolean {
+  const store = loadStore();
+  if (!Array.isArray(store.userReviews)) return false;
+  const before = store.userReviews.length;
+  store.userReviews = store.userReviews.filter((r) => r.id !== id);
+  if (store.userReviews.length === before) return false;
+  saveStore(store);
+  return true;
+}
+
+export function getLastReviewTimeForSubject(subjectId: string): number {
+  const store = loadStore();
+  const hit = (store.userReviews ?? []).find((r) => r.subjectId === subjectId);
+  if (!hit) return 0;
+  const ms = Date.parse(hit.createdAt);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+

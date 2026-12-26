@@ -32,10 +32,16 @@ import {
   getSignalsAutoUpdateEnabled,
   getVipDailyPack,
   getVipEliteDailyPack,
+  getVipEliteTomorrowSnapshot,
   getVipPackAutoPaused,
+  addUserReview,
+  deleteUserReview,
+  getLastReviewTimeForSubject,
+  isIdentityVipDisabled,
   isPaymentRefUsed,
   listAdminExtraCodes,
   listAdminPhoneAccounts,
+  listUserReviews,
   listAllPaymentRefs,
   listAutoSignals,
   listGeneratedCoupons,
@@ -46,6 +52,7 @@ import {
   recordDetectedSignals,
   registerPaymentRef,
   removePushSubscription,
+  replaceVipEliteFirstHalfWithUnder15,
   resolveCuratedSignalsForSlot,
   resolveSubjectId,
   reviewServerPaymentRef,
@@ -54,6 +61,8 @@ import {
   saveGeneratedCoupon,
   saveVipDailyPack,
   saveVipEliteDailyPack,
+  saveVipEliteTomorrowSnapshot,
+  setAdminEmailAccountVip,
   setAdminPhoneAccountVip,
   setSignalsAutoUpdateEnabled,
   setVipPackAutoPaused,
@@ -81,7 +90,9 @@ import {
 } from './server/webPushService.ts';
 import {
   buildVipElitePayload,
+  buildVipEliteTomorrowMatches,
   generateVipEliteDailyPack,
+  generateVipEliteFirstHalfUnder15Picks,
   generateVipEliteMultiSportSections,
   VIP_ELITE_PACK_VERSION,
 } from './server/vipEliteService.ts';
@@ -1288,36 +1299,56 @@ async function ensureTodayVipEliteDailyPack(force = false): Promise<VipEliteDail
   const dateKey = new Date().toISOString().slice(0, 10);
   const existing = getVipEliteDailyPack(dateKey);
 
-  // Strictly immutable once saved as ready for today: NEVER overwrite existing football/special picks.
-  // Only append missing multi-sport (Basket 2, Tennis 2, Hockey 2) & Safe (1.80+) sections once!
-  if (existing && existing.status === 'ready') {
+  // Strictly immutable once saved as ready for today on the current rule version.
+  if (
+    existing &&
+    existing.status === 'ready' &&
+    (existing.packVersion ?? 0) >= VIP_ELITE_PACK_VERSION
+  ) {
+    if ((existing.packVersion ?? 0) >= 7) {
+      return existing;
+    }
     const missingMultiSport =
       existing.basketballPicks === undefined ||
-      existing.tennisPicks === undefined ||
-      existing.hockeyPicks === undefined ||
       existing.safePick === undefined;
-    if (!missingMultiSport) {
+    const hasLegacyFirstHalf00 = (existing.firstHalfZeroZeroPicks ?? []).some(
+      (p) => !(p.direction === 'under' && (p.line === 1.5 || /1\.5/.test(p.selection || '')))
+    );
+    if (!missingMultiSport && !hasLegacyFirstHalf00) {
       return existing;
     }
     if (vipEliteInFlight) return vipEliteInFlight;
     vipEliteInFlight = (async () => {
       try {
-        const [fbRes, bkRes, tnRes, hkRes] = await Promise.all([
+        const [fbRes, bkRes] = await Promise.all([
           fetch1xBetFeed('upcoming', 1, 250, 'fr', 1800, false).catch(() => null),
-          fetch1xBetFeed('upcoming', 3, 150, 'fr', 1800, false).catch(() => null),
-          fetch1xBetFeed('upcoming', 4, 150, 'fr', 1800, false).catch(() => null),
-          fetch1xBetFeed('upcoming', 2, 150, 'fr', 1800, false).catch(() => null),
+          missingMultiSport ? fetch1xBetFeed('upcoming', 3, 150, 'fr', 1800, false).catch(() => null) : Promise.resolve(null),
         ]);
         const extractValue = (r: typeof fbRes) =>
           ((r?.data as { Value?: RawSportFixture[] })?.Value ?? []) as RawSportFixture[];
-        const multiSport = generateVipEliteMultiSportSections({
-          dateKey,
-          footballFixtures: extractValue(fbRes),
-          basketballFixtures: extractValue(bkRes),
-          tennisFixtures: extractValue(tnRes),
-          hockeyFixtures: extractValue(hkRes),
-        });
-        return backfillVipEliteMultiSportSections(dateKey, multiSport) ?? existing;
+        const fbFixtures = extractValue(fbRes);
+        let updated = existing;
+        if (missingMultiSport) {
+          const multiSport = generateVipEliteMultiSportSections({
+            dateKey,
+            footballFixtures: fbFixtures,
+            basketballFixtures: extractValue(bkRes),
+          });
+          updated = backfillVipEliteMultiSportSections(dateKey, multiSport) ?? updated;
+        }
+        if (hasLegacyFirstHalf00) {
+          const excludeIds = new Set<number>([
+            ...(updated.picks ?? []).map((p) => p.matchId),
+            ...(updated.highExactScorePicks ?? []).map((p) => p.matchId),
+          ]);
+          const under15Picks = await generateVipEliteFirstHalfUnder15Picks({
+            dateKey,
+            upcomingFixtures: fbFixtures,
+            excludeMatchIds: excludeIds,
+          });
+          updated = replaceVipEliteFirstHalfWithUnder15(dateKey, under15Picks) ?? updated;
+        }
+        return updated;
       } catch {
         return existing;
       } finally {
@@ -1327,8 +1358,13 @@ async function ensureTodayVipEliteDailyPack(force = false): Promise<VipEliteDail
     return vipEliteInFlight;
   }
 
-  if (!force && existing && existing.status === 'no_matches_today') {
-    // If today had 0 matches, retry only after 15 minutes in case fixtures appear later
+  if (
+    !force &&
+    existing &&
+    existing.status === 'no_matches_today' &&
+    (existing.packVersion ?? 0) >= VIP_ELITE_PACK_VERSION
+  ) {
+    // If today had 0 matches on current version, retry only after 15 minutes in case fixtures appear later
     const ageMs = Date.now() - Date.parse(existing.publishedAt);
     if (Number.isFinite(ageMs) && ageMs < 15 * 60 * 1000) {
       return existing;
@@ -1345,12 +1381,10 @@ async function ensureTodayVipEliteDailyPack(force = false): Promise<VipEliteDail
 
   vipEliteInFlight = (async () => {
     try {
-      // Pull broad real 1xBet upcoming feeds for Football, Basketball, Tennis, and Hockey (next 30h)
-      const [upcomingRes, bkRes, tnRes, hkRes] = await Promise.all([
-        fetch1xBetFeed('upcoming', 1, 300, 'fr', 1800, force).catch(() => null),
+      // Pull broad real 1xBet upcoming feeds for Football and Basketball (next 30h)
+      const [upcomingRes, bkRes] = await Promise.all([
+        fetch1xBetFeed('upcoming', 1, 400, 'fr', 1800, force).catch(() => null),
         fetch1xBetFeed('upcoming', 3, 150, 'fr', 1800, force).catch(() => null),
-        fetch1xBetFeed('upcoming', 4, 150, 'fr', 1800, force).catch(() => null),
-        fetch1xBetFeed('upcoming', 2, 150, 'fr', 1800, force).catch(() => null),
       ]);
       const extractValue = (r: typeof upcomingRes) =>
         ((r?.data as { Value?: RawSportFixture[] })?.Value ?? []) as RawSportFixture[];
@@ -1358,8 +1392,6 @@ async function ensureTodayVipEliteDailyPack(force = false): Promise<VipEliteDail
         dateKey,
         upcomingFixtures: extractValue(upcomingRes),
         basketballFixtures: extractValue(bkRes),
-        tennisFixtures: extractValue(tnRes),
-        hockeyFixtures: extractValue(hkRes),
       });
       vipEliteCooldownUntilMs = 0;
       const saved = saveVipEliteDailyPack(generated);
@@ -1670,8 +1702,10 @@ async function resolveRequestContext(req: express.Request) {
         (rawPhoneToken && !verifiedPhone) ||
         (rawEmailToken && !verifiedEmail))
   );
-  let vip = checkVipStatus(subjectId, vipToken, phoneKey);
-  if (!vip.isVip && !isAdmin && firebaseUser && rawToken && !rawToken.startsWith('admphone.')) {
+  const userEmail = firebaseUser?.email ?? verifiedEmail?.email ?? null;
+  const explicitlyDisabled = isIdentityVipDisabled(subjectId, phoneKey, userEmail);
+  let vip = checkVipStatus(subjectId, vipToken, phoneKey, userEmail);
+  if (!explicitlyDisabled && !vip.isVip && !isAdmin && firebaseUser && rawToken && !rawToken.startsWith('admphone.')) {
     const fsVip = await checkFirestoreVipEntitlement(firebaseUser.uid, rawToken);
     if (fsVip.isVip) {
       vip = fsVip;
@@ -1696,6 +1730,8 @@ async function resolveRequestContext(req: express.Request) {
     vip,
     phoneKey,
     verifiedPhoneKey: verifiedPhone?.phoneKey ?? null,
+    verifiedEmail: verifiedEmail?.email ?? null,
+    userEmail,
     accountPhone,
   };
 }
@@ -3165,7 +3201,7 @@ export function createApiApp(): express.Express {
       const rawHeaderPhone = typeof req.headers['x-phone-account'] === 'string' ? req.headers['x-phone-account'].trim() : '';
       const suppliedPhone = rawBodyPhone || rawHeaderPhone;
 
-      if (suppliedPhone) {
+      if (suppliedPhone && !/@/.test(suppliedPhone)) {
         const suppliedCheck = validatePhoneLabel(suppliedPhone);
         if (!suppliedCheck.ok) {
           res.status(400).json({ error: suppliedCheck.error });
@@ -3179,16 +3215,16 @@ export function createApiApp(): express.Express {
         }
       }
 
-      if (!ctx.verifiedPhoneKey && !ctx.firebaseUser) {
+      if (!ctx.verifiedPhoneKey && !ctx.firebaseUser && !ctx.verifiedEmail) {
         res.status(401).json({
-          error: 'Veuillez connecter un compte WhatsApp valide correspondant à votre pays avant de soumettre un paiement.',
+          error: 'Veuillez connecter votre compte (WhatsApp ou e-mail) avant d’envoyer une capture de paiement.',
         });
         return;
       }
 
-      if (!ctx.phoneKey) {
+      if (!ctx.phoneKey && !ctx.userEmail) {
         res.status(400).json({
-          error: 'Un numéro WhatsApp valide et réel est obligatoire pour effectuer un paiement.',
+          error: 'Un compte valide (WhatsApp ou e-mail) est requis pour identifier votre paiement.',
         });
         return;
       }
@@ -3247,7 +3283,8 @@ export function createApiApp(): express.Express {
           ? imageBase64
           : undefined;
       const bodyEmail = typeof req.body?.userEmail === 'string' ? req.body.userEmail.trim().slice(0, 160) : '';
-      const resolvedAccountPhone = ctx.accountPhone!;
+      const resolvedAccountPhone = ctx.accountPhone || suppliedPhone || ctx.userEmail || bodyEmail || ctx.subjectId;
+      const resolvedEmail = ctx.userEmail || bodyEmail || resolvedAccountPhone;
 
       registerPaymentRef({
         refKey,
@@ -3256,7 +3293,7 @@ export function createApiApp(): express.Express {
         amountFcfa: 15000,
         subjectId: ctx.subjectId,
         accountPhone: resolvedAccountPhone,
-        email: ctx.firebaseUser?.email ?? resolvedAccountPhone,
+        email: resolvedEmail,
         screenshotDataUrl: safeScreenshotUrl,
         aiVerdict,
         aiConfidence,
@@ -3353,16 +3390,44 @@ export function createApiApp(): express.Express {
       res.status(403).json({ error: 'Accès administrateur requis.' });
       return;
     }
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
     const phoneKey = typeof req.body?.phoneKey === 'string' ? req.body.phoneKey.trim() : '';
-    const action: 'grant_30d' | 'disable' | null =
-      req.body?.action === 'grant_30d' || req.body?.action === 'disable' ? req.body.action : null;
-    if (!phoneKey || !action) {
+    const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim() : '';
+    const accountType: 'email' | 'phone' =
+      req.body?.accountType === 'email' ||
+      Boolean(rawEmail) ||
+      phoneKey.startsWith('email:') ||
+      identifier.includes('@')
+        ? 'email'
+        : 'phone';
+    const rawAction = req.body?.action;
+    const action: 'grant_30d' | 'grant' | 'disable' | 'revoke' | null =
+      rawAction === 'grant_30d' ||
+      rawAction === 'grant' ||
+      rawAction === 'disable' ||
+      rawAction === 'revoke'
+        ? rawAction
+        : null;
+    const rawDays = Number(req.body?.durationDays ?? 30);
+    const durationDays = Number.isFinite(rawDays) ? Math.max(1, Math.min(365, Math.round(rawDays))) : 30;
+    const target = accountType === 'email' ? rawEmail || identifier || phoneKey : phoneKey || identifier;
+
+    if (!target || !action) {
       res.status(400).json({ error: 'Paramètres de compte invalides.' });
       return;
     }
-    const account = setAdminPhoneAccountVip(phoneKey, action, firebaseUser.email || firebaseUser.uid);
+    const reviewer = firebaseUser.email || firebaseUser.uid;
+    const account =
+      accountType === 'email'
+        ? setAdminEmailAccountVip(target, action, reviewer, durationDays)
+        : setAdminPhoneAccountVip(target, action, reviewer, durationDays);
     if (!account) {
-      res.status(400).json({ error: 'Numéro de compte invalide.' });
+      res.status(400).json({
+        error:
+          accountType === 'email'
+            ? 'Adresse e-mail invalide.'
+            : 'Numéro de compte invalide (ex: +223 70123456).',
+      });
       return;
     }
     res.json({ ok: true, account, accounts: listAdminPhoneAccounts() });
@@ -3561,7 +3626,7 @@ export function createApiApp(): express.Express {
       let pack = getVipEliteDailyPack(dateKey);
       let errorMsg: string | null = null;
 
-      if (!pack) {
+      if (!pack || (pack.packVersion ?? 0) < VIP_ELITE_PACK_VERSION) {
         try {
           pack = await ensureTodayVipEliteDailyPack(false);
         } catch (err) {
@@ -3575,9 +3640,10 @@ export function createApiApp(): express.Express {
       } else if (
         pack.status === 'ready' &&
         (pack.basketballPicks === undefined ||
-          pack.tennisPicks === undefined ||
-          pack.hockeyPicks === undefined ||
-          pack.safePick === undefined)
+          pack.safePick === undefined ||
+          (pack.firstHalfZeroZeroPicks ?? []).some(
+            (p) => !(p.direction === 'under' && (p.line === 1.5 || /1\.5/.test(p.selection || '')))
+          ))
       ) {
         try {
           pack = await ensureTodayVipEliteDailyPack(false);
@@ -3605,6 +3671,155 @@ export function createApiApp(): express.Express {
     }
   });
 
+  // VIP Élite — Matchs de demain (liste figée une fois enregistrée pour la date, sans vérification 1xBet ni prédiction IA)
+  app.get('/api/vip-elite/tomorrow', async (_req, res) => {
+    try {
+      const tomorrowDateKey = new Date(Date.now() + 86400 * 1000).toISOString().slice(0, 10);
+      const frozen =
+        getVipEliteTomorrowSnapshot<Awaited<ReturnType<typeof buildVipEliteTomorrowMatches>>>(
+          tomorrowDateKey
+        );
+      if (frozen && frozen.count > 0) {
+        res.json(frozen);
+        return;
+      }
+
+      const feed = await fetch1xBetFeed('upcoming', 1, 1000, 'fr', 3000, false);
+      const rawFixtures = ((feed?.data as { Value?: RawSportFixture[] })?.Value ?? []) as RawSportFixture[];
+      const payload = await buildVipEliteTomorrowMatches({
+        tomorrowDateKey,
+        upcomingFixtures: rawFixtures,
+      });
+
+      const persisted = payload.count > 0 ? saveVipEliteTomorrowSnapshot(payload) : payload;
+      res.json(persisted);
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Impossible de charger les matchs de demain.',
+      });
+    }
+  });
+
+  // Avis & commentaires utilisateurs (VIP Élite & Prédiction Radar, 1 à 5 étoiles)
+  app.get('/api/reviews', (_req, res) => {
+    res.json(listUserReviews());
+  });
+
+  app.post('/api/reviews', async (req, res) => {
+    try {
+      const ctx = await resolveRequestContext(req).catch(() => null);
+      const rawClientId = String(req.headers['x-client-id'] ?? req.body?.clientId ?? '')
+        .trim()
+        .slice(0, 80);
+      const fallbackIp = String(req.headers['x-forwarded-for'] ?? req.ip ?? 'guest')
+        .split(',')[0]
+        .trim()
+        .slice(0, 64);
+      const isAdmin = Boolean(ctx?.isAdmin);
+      const isVip = Boolean(ctx?.isVip);
+      const effectiveSubjectId =
+        ctx?.subjectId && ctx.subjectId !== 'anonymous'
+          ? ctx.subjectId
+          : rawClientId
+            ? `client:${rawClientId}`
+            : `guest:${fallbackIp}`;
+
+      const rawRating = Number(req.body?.rating);
+      if (!Number.isInteger(rawRating) || rawRating < 1 || rawRating > 5) {
+        res.status(400).json({ error: 'Choisissez une note entre 1 et 5 étoiles.' });
+        return;
+      }
+      const rating = rawRating as 1 | 2 | 3 | 4 | 5;
+      const category: 'vip_elite' | 'radar_prediction' =
+        req.body?.category === 'radar_prediction' ? 'radar_prediction' : 'vip_elite';
+      const title =
+        typeof req.body?.title === 'string' ? req.body.title.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
+      const comment =
+        typeof req.body?.comment === 'string'
+          ? req.body.comment.trim().replace(/\s+/g, ' ').slice(0, 420)
+          : '';
+      const rawAuthor =
+        typeof req.body?.authorName === 'string'
+          ? req.body.authorName.trim().replace(/\s+/g, ' ').slice(0, 40)
+          : '';
+
+      if (comment.length < 2) {
+        res.status(400).json({ error: 'Écrivez un commentaire avant de publier.' });
+        return;
+      }
+
+      // Gentle anti-spam cooldown (1 comment per 15s per non-admin subject)
+      if (!isAdmin) {
+        const lastMs = getLastReviewTimeForSubject(effectiveSubjectId);
+        if (lastMs > 0 && Date.now() - lastMs < 15_000) {
+          res.status(429).json({
+            error: 'Merci de patienter quelques secondes avant de publier un nouvel avis.',
+          });
+          return;
+        }
+      }
+
+      let authorName = rawAuthor;
+      if (!authorName) {
+        if (ctx?.userEmail) {
+          const local = ctx.userEmail.split('@')[0] || 'Membre';
+          authorName = local.charAt(0).toUpperCase() + local.slice(1, 18);
+        } else {
+          authorName = isVip ? 'Membre VIP' : 'Utilisateur';
+        }
+      }
+
+      const defaultTitle =
+        category === 'vip_elite'
+          ? rating >= 4
+            ? 'Très satisfait de VIP Élite'
+            : 'Retour sur VIP Élite'
+          : rating >= 4
+            ? 'Prédictions Radar très utiles'
+            : 'Retour sur Prédiction Radar';
+
+      const authorRole =
+        category === 'vip_elite'
+          ? isVip
+            ? 'Membre VIP Élite'
+            : 'Avis VIP Élite'
+          : 'Avis Prédiction Radar';
+
+      addUserReview({
+        id: `rev_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        subjectId: effectiveSubjectId,
+        authorName,
+        authorRole,
+        category,
+        rating,
+        title: title || defaultTitle,
+        comment,
+        isVipMember: isVip,
+        createdAt: new Date().toISOString(),
+      });
+
+      res.status(201).json({ ok: true, ...listUserReviews() });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Impossible d’enregistrer votre avis.',
+      });
+    }
+  });
+
+  app.delete('/api/admin/reviews/:id', async (req, res) => {
+    const adminUser = await resolveAdminFromReq(req);
+    if (!adminUser || !adminUser.isAdmin) {
+      res.status(403).json({ error: 'Accès administrateur requis.' });
+      return;
+    }
+    const id = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+    if (!id || !deleteUserReview(id)) {
+      res.status(404).json({ error: 'Avis introuvable.' });
+      return;
+    }
+    res.json({ ok: true, ...listUserReviews() });
+  });
+
   app.post('/api/admin/vip-elite/refresh', async (req, res) => {
     const adminUser = await resolveAdminFromReq(req);
     if (!adminUser || !adminUser.isAdmin) {
@@ -3613,7 +3828,11 @@ export function createApiApp(): express.Express {
     }
     const dateKey = new Date().toISOString().slice(0, 10);
     const existing = getVipEliteDailyPack(dateKey);
-    if (existing && existing.status === 'ready') {
+    if (
+      existing &&
+      existing.status === 'ready' &&
+      (existing.packVersion ?? 0) >= VIP_ELITE_PACK_VERSION
+    ) {
       res.json(
         buildVipElitePayload({
           pack: existing,

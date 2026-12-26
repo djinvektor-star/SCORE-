@@ -273,7 +273,23 @@ export function PhoneAccountGate({
     try {
       await onGoogleLogin();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Connexion Google impossible.');
+      const code = (err as { code?: string } | null)?.code || '';
+      const raw = err instanceof Error ? err.message : '';
+      if (code === 'auth/popup-blocked' || raw.includes('auth/popup-blocked')) {
+        setError(
+          'Votre navigateur a bloqué la fenêtre Google. Touchez « Toujours afficher » en haut de Chrome puis réessayez, ou connectez-vous par e-mail et mot de passe.'
+        );
+      } else if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        raw.includes('popup-closed-by-user')
+      ) {
+        setError('Fenêtre Google fermée avant la fin de la connexion.');
+      } else if (code === 'auth/network-request-failed' || raw.includes('network-request-failed')) {
+        setError('Connexion réseau instable. Vérifiez Internet puis réessayez.');
+      } else {
+        setError(raw || 'Connexion Google impossible.');
+      }
     } finally {
       setGoogleBusy(false);
     }

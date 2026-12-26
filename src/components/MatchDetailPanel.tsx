@@ -43,6 +43,7 @@ import {
 import { LeagueBadge, parseLeagueMeta } from './LeagueHeader';
 import { LeagueStandingsView } from './LeagueStandingsView';
 import { MatchLineupsView } from './MatchLineupsView';
+import { AiMethodologySection } from './AiMethodologySection';
 import { PredictionGoldSection } from './PredictionGoldSection';
 import { RiskAssessmentSection } from './RiskAssessmentSection';
 import { TeamLogo } from './TeamLogo';
@@ -3029,6 +3030,8 @@ export function MatchDetailPanel({
               </div>
             )}
           </section>
+
+          <AiMethodologySection />
 
           {/* Live Match Stats (ST) */}
           {!isUpcoming && (() => {
