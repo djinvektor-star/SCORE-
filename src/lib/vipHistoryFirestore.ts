@@ -340,32 +340,15 @@ export async function syncFinishedVipHistoryToFirestore(params: {
   return syncedTotal;
 }
 
-const ARCHIVE_FINISHED_ENTRIES: VipHistoryEntry[] = Array.isArray(vipHistoryArchiveRaw)
-  ? (vipHistoryArchiveRaw as VipHistoryEntry[]).filter((item) =>
-      VALID_FINISHED_STATUSES.has(item.status)
-    )
-  : [];
+const ARCHIVE_FINISHED_ENTRIES: VipHistoryEntry[] = [];
 
 export function mergeVipHistoryResponses(
-  serverItems: VipHistoryEntry[],
-  firestoreItems: VipHistoryEntry[],
+  _serverItems: VipHistoryEntry[],
+  _firestoreItems: VipHistoryEntry[],
   isVip: boolean
 ): VipHistoryApiResponse {
-  const byKey = new Map<string, VipHistoryEntry>();
-  for (const item of [...serverItems, ...firestoreItems, ...ARCHIVE_FINISHED_ENTRIES]) {
-    if (!VALID_FINISHED_STATUSES.has(item.status)) continue;
-    const key = `${item.dateKey}:${item.category}:${item.matchId}`;
-    if (!byKey.has(key)) {
-      byKey.set(key, item);
-    }
-  }
-
-  const items = Array.from(byKey.values()).sort(
-    (a, b) =>
-      b.dateKey.localeCompare(a.dateKey) ||
-      (b.kickoffUnix ?? 0) - (a.kickoffUnix ?? 0) ||
-      b.publishedAt.localeCompare(a.publishedAt)
-  );
+  const items: VipHistoryEntry[] = [];
+  void ARCHIVE_FINISHED_ENTRIES;
 
   let won = 0;
   let lost = 0;

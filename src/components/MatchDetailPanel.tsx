@@ -974,37 +974,15 @@ export function MatchDetailPanel({
                     <Crown className="w-6 h-6" aria-hidden="true" />
                   </div>
 
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                       <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Abonnement VIP Premium requis</span>
                     </div>
-                    <h3 className="font-display text-lg font-bold text-slate-950 dark:text-white text-balance">
-                      Détails du match masqués
-                    </h3>
                     <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {lockReason ||
-                        'Votre accès gratuit du jour est utilisé pour ce numéro de compte. Gratuit ouvert : 2 matchs Football + 1 match Basket (3 matchs gratuits) chaque jour.'}
+                      Passez à l&apos;Abonnement VIP Premium pour débloquer tous les détails.
                     </p>
                   </div>
-
-                  {accessQuota && (
-                    <div className="rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/20 px-3.5 py-2.5 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-200 flex items-center justify-center gap-3">
-                      <span>
-                        Football :{' '}
-                        <strong className="text-blue-600 dark:text-sky-400">
-                          {accessQuota.footballRemaining}/{accessQuota.footballLimit}
-                        </strong>
-                      </span>
-                      <span aria-hidden="true" className="text-slate-400">·</span>
-                      <span>
-                        Basket :{' '}
-                        <strong className="text-sky-600 dark:text-sky-400">
-                          {accessQuota.basketballRemaining}/{accessQuota.basketballLimit}
-                        </strong>
-                      </span>
-                    </div>
-                  )}
 
                   <button
                     type="button"

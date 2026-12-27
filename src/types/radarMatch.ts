@@ -1334,3 +1334,87 @@ export interface FavoritesSummaryApiResponse {
   isVip: boolean;
   summary: FavoritesConsolidatedSummary;
 }
+
+export interface LiveRadarSignalStats {
+  attacksHome: number | null;
+  attacksAway: number | null;
+  dangerousAttacksHome: number | null;
+  dangerousAttacksAway: number | null;
+  shotsOnTargetHome: number | null;
+  shotsOnTargetAway: number | null;
+  cornersHome: number | null;
+  cornersAway: number | null;
+  yellowCardsHome: number | null;
+  yellowCardsAway: number | null;
+  foulsHome: number | null;
+  foulsAway: number | null;
+}
+
+export interface LiveRadarSignalItem {
+  matchId: number;
+  league: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeLogo: string | null;
+  awayLogo: string | null;
+  homeScore: number;
+  awayScore: number;
+  minute: number;
+  periodText: string;
+  liveStats: LiveRadarSignalStats;
+  availableFamilies: string[];
+  availableFamiliesCount: number;
+  availableOptionsCount: number;
+  isLocked: boolean;
+  bestPick: {
+    marketFamily: string;
+    periodLabel: 'FT' | 'HT';
+    selection: string | null;
+    odds: number | null;
+    impliedProbability: number | null;
+    radarConfidence: number;
+    isStatMarket: boolean;
+    radarReason: string | null;
+  };
+}
+
+export type LiveRadarSignalOutcome = 'pending' | 'won' | 'lost' | 'cancelled';
+
+export interface LiveRadarHistorySummary {
+  total: number;
+  won: number;
+  lost: number;
+  cancelled: number;
+  pending: number;
+  winRate: number | null;
+}
+
+export interface LiveRadarHistoryItem extends LiveRadarSignalItem {
+  slotKey: string;
+  slotStartIso: string;
+  slotEndsAtIso: string;
+  savedAt: string;
+  slotStatus: 'finished' | 'active';
+  outcome?: LiveRadarSignalOutcome;
+  finalScore?: string | null;
+  statResultLabel?: string | null;
+  settledAt?: string | null;
+}
+
+export interface LiveRadarSignalsApiResponse {
+  updatedAt: string;
+  slotKey?: string;
+  slotStartIso?: string;
+  slotEndsAtIso?: string;
+  nextSlotInSec?: number;
+  isFrozen?: boolean;
+  isRestricted?: boolean;
+  restrictedUntilIso?: string | null;
+  totalLiveScanned: number;
+  totalOptionsVerified: number;
+  cached: boolean;
+  signals: LiveRadarSignalItem[];
+  history?: LiveRadarHistoryItem[];
+  historySummary?: LiveRadarHistorySummary;
+}
+

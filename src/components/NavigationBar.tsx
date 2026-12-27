@@ -10,7 +10,12 @@ import {
   Settings,
   Share2,
   Ticket,
+  Trophy,
 } from 'lucide-react';
+import {
+  ALL_ELITE_FILTER_ID,
+  ELITE_CHAMPIONSHIPS,
+} from '../data/eliteLeagues';
 import type { TranslationBundle } from '../i18n/translations';
 import { shareAppLink } from '../lib/shareAppLink';
 import { FINISHED_DAY_OPTIONS } from '../types/liveFeed';
@@ -22,6 +27,9 @@ interface NavigationBarProps {
   onTabChange: (tab: PrimaryTab) => void;
   selectedPastDayOffset?: number | null;
   onSelectPastDay?: (dayOffset: number) => void;
+  selectedEliteId?: string | null;
+  onSelectElite?: (eliteId: string | null) => void;
+  eliteCounts?: Record<string, number>;
   t: TranslationBundle;
 }
 
@@ -32,6 +40,9 @@ export function NavigationBar({
   onTabChange,
   selectedPastDayOffset = null,
   onSelectPastDay,
+  selectedEliteId = null,
+  onSelectElite,
+  eliteCounts,
   t,
 }: NavigationBarProps) {
   const navItems: Array<{
@@ -62,11 +73,15 @@ export function NavigationBar({
     Number.isInteger(selectedPastDayOffset) &&
     selectedPastDayOffset >= 0 &&
     selectedPastDayOffset <= 7;
+  const isEliteActive = Boolean(selectedEliteId);
+  const totalEliteCount = eliteCounts
+    ? Object.values(eliteCounts).reduce((sum, n) => sum + (n || 0), 0)
+    : 0;
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-12 md:h-14 bg-white/95 dark:bg-[#060E1E]/95 backdrop-blur-md border-b border-blue-100 dark:border-blue-500/20">
-        <div className="max-w-[1440px] h-full mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-6">
+      <header className="sticky top-0 z-30 bg-white/95 dark:bg-[#060E1E]/95 backdrop-blur-md border-b border-blue-100 dark:border-blue-500/20">
+        <div className="max-w-[1440px] h-12 md:h-14 mx-auto px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
           <button
             type="button"
             onClick={() => onTabChange('home')}
@@ -85,7 +100,7 @@ export function NavigationBar({
 
           <nav
             aria-label="Navigation principale"
-            className="hidden md:flex items-center gap-6"
+            className="hidden md:flex items-center gap-5 lg:gap-6"
           >
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -116,6 +131,66 @@ export function NavigationBar({
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {onSelectElite && (
+              <div className="relative hidden md:flex items-center shrink-0">
+                <Trophy
+                  className={`w-3.5 h-3.5 pointer-events-none absolute left-2.5 ${
+                    isEliteActive
+                      ? 'text-slate-950'
+                      : 'text-amber-600 dark:text-amber-400'
+                  }`}
+                  aria-hidden="true"
+                />
+                <select
+                  aria-label="Filtre rapide des 15 championnats Élite"
+                  title="Basculer entre les 15 championnats Élite"
+                  value={selectedEliteId ?? ''}
+                  onChange={(e) => {
+                    onSelectElite(e.target.value || null);
+                  }}
+                  className={`appearance-none pl-7 pr-6 py-1.5 text-xs font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap max-w-[168px] lg:max-w-[196px] truncate focus-visible:outline-2 focus-visible:outline-amber-500 ${
+                    isEliteActive
+                      ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
+                      : 'bg-amber-500/10 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300/80 dark:border-amber-500/35 hover:bg-amber-500/20'
+                  }`}
+                >
+                  <option
+                    value=""
+                    className="bg-white dark:bg-[#0B172E] text-slate-900 dark:text-slate-100"
+                  >
+                    15 championnats Élite
+                  </option>
+                  <option
+                    value={ALL_ELITE_FILTER_ID}
+                    className="bg-white dark:bg-[#0B172E] text-slate-900 dark:text-slate-100"
+                  >
+                    Tous les 15 Élite{eliteCounts ? ` (${totalEliteCount})` : ''}
+                  </option>
+                  {ELITE_CHAMPIONSHIPS.map((ch) => {
+                    const count = eliteCounts?.[ch.id];
+                    return (
+                      <option
+                        key={ch.id}
+                        value={ch.id}
+                        className="bg-white dark:bg-[#0B172E] text-slate-900 dark:text-slate-100"
+                      >
+                        {ch.label}
+                        {typeof count === 'number' ? ` (${count})` : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 pointer-events-none absolute right-2 ${
+                    isEliteActive
+                      ? 'text-slate-950/80'
+                      : 'text-amber-700/80 dark:text-amber-300/80'
+                  }`}
+                  aria-hidden="true"
+                />
+              </div>
+            )}
+
             {onSelectPastDay && (
               <div className="relative flex items-center shrink-0">
                 <Calendar
@@ -209,6 +284,72 @@ export function NavigationBar({
             </button>
           </div>
         </div>
+
+        {/* Mobile quick filter bar for the 15 Élite championships */}
+        {onSelectElite && (
+          <div
+            aria-label="Filtre rapide des 15 championnats Élite"
+            className="md:hidden border-t border-blue-100/80 dark:border-blue-500/15 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            <button
+              type="button"
+              onClick={() => onSelectElite(null)}
+              aria-pressed={!selectedEliteId}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors border ${
+                !selectedEliteId
+                  ? 'bg-blue-600 dark:bg-blue-500 text-white border-blue-600 dark:border-blue-500'
+                  : 'bg-[#EFF5FF] dark:bg-[#0F203D] text-slate-700 dark:text-slate-300 border-blue-200/80 dark:border-blue-500/20'
+              }`}
+            >
+              Tous
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onSelectElite(
+                  selectedEliteId === ALL_ELITE_FILTER_ID ? null : ALL_ELITE_FILTER_ID
+                )
+              }
+              aria-pressed={selectedEliteId === ALL_ELITE_FILTER_ID}
+              className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors border inline-flex items-center gap-1 ${
+                selectedEliteId === ALL_ELITE_FILTER_ID
+                  ? 'bg-amber-500 text-slate-950 border-amber-500'
+                  : 'bg-amber-500/10 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300/70 dark:border-amber-500/30'
+              }`}
+            >
+              <Trophy className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>15 Élite{eliteCounts ? ` (${totalEliteCount})` : ''}</span>
+            </button>
+            {ELITE_CHAMPIONSHIPS.map((ch) => {
+              const active = selectedEliteId === ch.id;
+              const count = eliteCounts?.[ch.id];
+              return (
+                <button
+                  key={ch.id}
+                  type="button"
+                  onClick={() => onSelectElite(active ? null : ch.id)}
+                  aria-pressed={active}
+                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors border ${
+                    active
+                      ? 'bg-amber-500 text-slate-950 border-amber-500'
+                      : 'bg-white dark:bg-[#0B172E] text-slate-700 dark:text-slate-300 border-blue-100 dark:border-blue-500/20'
+                  }`}
+                >
+                  {ch.shortLabel}
+                  {typeof count === 'number' && count > 0 ? (
+                    <span
+                      className={`ml-1 font-mono tabular-nums ${
+                        active ? 'text-slate-950/80' : 'text-amber-600 dark:text-amber-400'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </header>
 
       <nav

@@ -10,6 +10,7 @@ import {
   addAdminVipCode,
   authenticateOrRegisterEmailUser,
   authenticateOrRegisterPhoneUser,
+  canonicalizeEmail,
   checkFirestoreVipEntitlement,
   checkVipStatus,
   clearAllVipEliteData,
@@ -22,6 +23,7 @@ import {
   FREE_SIGNAL_WINDOW_MS,
   FREE_WINDOW_MS,
   getAdminEmailAuthStatus,
+  hasEmailAccount,
   getFreeCouponQuota,
   getFreeDailyPicks,
   deleteGeneratedCoupon,
@@ -79,6 +81,7 @@ import {
   type VipEliteDailyPackRecord,
   type VipHistoryStatus,
 } from './server/radarStore.ts';
+import { getVipEliteLiveSignals } from './server/liveSignalsService.ts';
 import {
   buildDailyPackPushCopy,
   buildResultsPushCopy,
@@ -2935,6 +2938,15 @@ export function createApiApp(): express.Express {
     const mode = rawMode === 'register' || rawMode === 'login' ? rawMode : 'auto';
     const accepted18 = req.body?.accepted18 === undefined ? true : Boolean(req.body.accepted18);
 
+    // Block duplicate Gmail creation immediately
+    if (mode === 'register' && email && hasEmailAccount(email)) {
+      res.status(409).json({
+        error:
+          'Un compte existe déjà avec cette adresse Gmail / e-mail. Impossible de le créer deux fois — utilisez « Se connecter ».',
+      });
+      return;
+    }
+
     const authRes = authenticateOrRegisterEmailUser({
       email,
       password,
@@ -2954,7 +2966,7 @@ export function createApiApp(): express.Express {
       isNewAccount: Boolean(authRes.isNewAccount),
       isAdmin: Boolean(authRes.isAdmin),
       isVip: Boolean(authRes.isVip),
-      email: authRes.email,
+      email: canonicalizeEmail(authRes.email || email),
       firstName: authRes.firstName,
       lastName: authRes.lastName,
       countryCode: authRes.countryCode,
@@ -3087,24 +3099,15 @@ export function createApiApp(): express.Express {
   app.get('/api/vip/history', async (req, res) => {
     try {
       const ctx = await resolveRequestContext(req);
-      const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
-
-      await Promise.all([
-        settlePendingVipHistory(forceFresh).catch(() => 0),
-        settleActiveAutoSignals(forceFresh).catch(() => 0),
-      ]);
-
-      const entries = listVipHistoryEntries(350);
-      const autoSignals = listAutoSignals(250);
       res.json(
         buildVipHistoryPayload({
           isVip: ctx.isVip,
-          entries,
-          autoSignals,
+          entries: [],
+          autoSignals: [],
         })
       );
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur historique VIP GOLD';
+      const message = err instanceof Error ? err.message : 'Erreur historique VIP Élite';
       res.status(422).json({ error: message });
     }
   });
@@ -3623,46 +3626,14 @@ export function createApiApp(): express.Express {
     try {
       const ctx = await resolveRequestContext(req);
       const dateKey = new Date().toISOString().slice(0, 10);
-      let pack = getVipEliteDailyPack(dateKey);
-      let errorMsg: string | null = null;
-
-      if (!pack || (pack.packVersion ?? 0) < VIP_ELITE_PACK_VERSION) {
-        try {
-          pack = await ensureTodayVipEliteDailyPack(false);
-        } catch (err) {
-          errorMsg = err instanceof Error ? err.message : 'Erreur analyse automatique VIP Élite.';
-        }
-      } else if (pack.status === 'no_matches_today') {
-        const ageMs = Date.now() - Date.parse(pack.publishedAt);
-        if (!Number.isFinite(ageMs) || ageMs >= 15 * 60 * 1000) {
-          pack = await ensureTodayVipEliteDailyPack(false);
-        }
-      } else if (
-        pack.status === 'ready' &&
-        (pack.basketballPicks === undefined ||
-          pack.safePick === undefined ||
-          (pack.firstHalfZeroZeroPicks ?? []).some(
-            (p) => !(p.direction === 'under' && (p.line === 1.5 || /1\.5/.test(p.selection || '')))
-          ))
-      ) {
-        try {
-          pack = await ensureTodayVipEliteDailyPack(false);
-        } catch {
-          // Keep existing locked pack cleanly
-        }
-      }
-
-      // Trigger non-blocking real-time settlement so finished matches record into Historique
-      void settlePendingVipHistory(false).catch(() => 0);
-
       res.json(
         buildVipElitePayload({
-          pack,
+          pack: null,
           dateKey,
           isVip: ctx.isVip,
           isAdmin: ctx.isAdmin,
-          generating: Boolean(vipEliteInFlight),
-          error: errorMsg,
+          generating: false,
+          error: null,
         })
       );
     } catch (err) {
@@ -3671,31 +3642,29 @@ export function createApiApp(): express.Express {
     }
   });
 
-  // VIP Élite — Matchs de demain (liste figée une fois enregistrée pour la date, sans vérification 1xBet ni prédiction IA)
+  // VIP Élite — Matchs de demain supprimés définitivement
   app.get('/api/vip-elite/tomorrow', async (_req, res) => {
+    const tomorrowDateKey = new Date(Date.now() + 86400 * 1000).toISOString().slice(0, 10);
+    res.json({
+      dateKey: tomorrowDateKey,
+      count: 0,
+      matches: [],
+      frozen: false,
+      fetchedAt: new Date().toISOString(),
+    });
+  });
+
+  // Live Signaux Radar: checks ALL open 1xBet live options via GetGameZip & returns 1 best market per live match
+  app.get('/api/vip-elite/live-signals', async (req, res) => {
     try {
-      const tomorrowDateKey = new Date(Date.now() + 86400 * 1000).toISOString().slice(0, 10);
-      const frozen =
-        getVipEliteTomorrowSnapshot<Awaited<ReturnType<typeof buildVipEliteTomorrowMatches>>>(
-          tomorrowDateKey
-        );
-      if (frozen && frozen.count > 0) {
-        res.json(frozen);
-        return;
-      }
-
-      const feed = await fetch1xBetFeed('upcoming', 1, 1000, 'fr', 3000, false);
-      const rawFixtures = ((feed?.data as { Value?: RawSportFixture[] })?.Value ?? []) as RawSportFixture[];
-      const payload = await buildVipEliteTomorrowMatches({
-        tomorrowDateKey,
-        upcomingFixtures: rawFixtures,
-      });
-
-      const persisted = payload.count > 0 ? saveVipEliteTomorrowSnapshot(payload) : payload;
-      res.json(persisted);
+      const ctx = await resolveRequestContext(req).catch(() => null);
+      const isVip = Boolean(ctx?.isVip || ctx?.isAdmin);
+      const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
+      const payload = await getVipEliteLiveSignals({ isVip, forceFresh });
+      res.json(payload);
     } catch (err) {
-      res.status(500).json({
-        error: err instanceof Error ? err.message : 'Impossible de charger les matchs de demain.',
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Erreur lors du scan des signaux en direct.',
       });
     }
   });
@@ -3827,42 +3796,16 @@ export function createApiApp(): express.Express {
       return;
     }
     const dateKey = new Date().toISOString().slice(0, 10);
-    const existing = getVipEliteDailyPack(dateKey);
-    if (
-      existing &&
-      existing.status === 'ready' &&
-      (existing.packVersion ?? 0) >= VIP_ELITE_PACK_VERSION
-    ) {
-      res.json(
-        buildVipElitePayload({
-          pack: existing,
-          dateKey,
-          isVip: true,
-          isAdmin: true,
-          generating: false,
-          error: null,
-        })
-      );
-      return;
-    }
-    try {
-      vipEliteCooldownUntilMs = 0;
-      const pack = await ensureTodayVipEliteDailyPack(true);
-      res.json(
-        buildVipElitePayload({
-          pack,
-          dateKey,
-          isVip: true,
-          isAdmin: true,
-          generating: false,
-          error: null,
-        })
-      );
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur actualisation VIP Élite.';
-      const status = /quota|429/i.test(message) ? 429 : 422;
-      res.status(status).json({ error: message });
-    }
+    res.json(
+      buildVipElitePayload({
+        pack: null,
+        dateKey,
+        isVip: true,
+        isAdmin: true,
+        generating: false,
+        error: null,
+      })
+    );
   });
 
   // Web Push Notifications (VIP Élite daily picks & daily results)
@@ -4062,7 +4005,6 @@ async function startServer() {
 
     const runBackgroundSignalSync = async () => {
       try {
-        await settlePendingVipHistory(false).catch(() => 0);
         if (!getSignalsAutoUpdateEnabled()) return;
         purgeAutoSignals('old', 24);
         await Promise.allSettled([
@@ -4078,12 +4020,11 @@ async function startServer() {
     const runDailyVipPackScheduler = async () => {
       try {
         await ensureTodayFreeDailyPicks(false);
-        await ensureTodayVipEliteDailyPack(false);
+        await getVipEliteLiveSignals({ isVip: false, forceFresh: false }).catch(() => null);
         const schedule = getVipScheduleInfo();
         if (!getVipPackAutoPaused() && schedule.isReleasedTime && !getVipDailyPack(schedule.dateKey)) {
           await ensureTodayVipDailyPack(false);
         }
-        await settlePendingVipHistory(false);
       } catch {
         // Silent retry on next interval
       }
@@ -4096,9 +4037,6 @@ async function startServer() {
       void runBackgroundSignalSync();
       void runDailyVipPackScheduler();
     }, 2500);
-    setInterval(() => {
-      void settlePendingVipHistory(false).catch(() => 0);
-    }, 60 * 1000);
     setInterval(() => {
       void runBackgroundSignalSync();
     }, 90 * 1000);

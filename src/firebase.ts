@@ -13,6 +13,8 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  disableNetwork,
+  enableNetwork,
   getFirestore,
   initializeFirestore,
   type Firestore,
@@ -30,8 +32,7 @@ try {
     app,
     typeof window !== 'undefined'
       ? {
-          experimentalForceLongPolling: true,
-          experimentalLongPollingOptions: { timeoutSeconds: 20 },
+          experimentalAutoDetectLongPolling: true,
           ignoreUndefinedProperties: true,
         }
       : {
@@ -43,12 +44,27 @@ try {
   dbInstance = getFirestore(app, FIRESTORE_DATABASE_ID);
 }
 
+if (typeof window !== 'undefined') {
+  const syncNetwork = () => {
+    if (navigator.onLine === false) {
+      void disableNetwork(dbInstance).catch(() => {});
+    } else {
+      void enableNetwork(dbInstance).catch(() => {});
+    }
+  };
+  window.addEventListener('online', syncNetwork);
+  window.addEventListener('offline', syncNetwork);
+  if (navigator.onLine === false) {
+    void disableNetwork(dbInstance).catch(() => {});
+  }
+}
+
 let authInstance: Auth;
 try {
   authInstance = initializeAuth(app, {
     persistence: [
-      indexedDBLocalPersistence,
       browserLocalPersistence,
+      indexedDBLocalPersistence,
       browserSessionPersistence,
     ],
     popupRedirectResolver: browserPopupRedirectResolver,
@@ -190,8 +206,16 @@ export async function testConnection(): Promise<boolean> {
 }
 
 export async function signInWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
-  return result.user;
+  try {
+    const result = await signInWithPopup(auth, googleProvider);
+    return result.user;
+  } catch (err) {
+    // If Chrome completed the sign-in but dropped the popup bridge message, keep the active session.
+    if (auth.currentUser && auth.currentUser.email) {
+      return auth.currentUser;
+    }
+    throw err;
+  }
 }
 
 export async function signOutGoogle(): Promise<void> {

@@ -286,7 +286,9 @@ export function PhoneAccountGate({
       ) {
         setError('Fenêtre Google fermée avant la fin de la connexion.');
       } else if (code === 'auth/network-request-failed' || raw.includes('network-request-failed')) {
-        setError('Connexion réseau instable. Vérifiez Internet puis réessayez.');
+        setError(
+          'La liaison réseau avec la fenêtre Google a été interrompue par le navigateur mobile ou le mode aperçu. Réessayez, ouvrez l’application hors aperçu, ou connectez-vous directement par e-mail et mot de passe ci-dessous.'
+        );
       } else {
         setError(raw || 'Connexion Google impossible.');
       }

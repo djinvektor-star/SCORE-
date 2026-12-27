@@ -642,54 +642,7 @@ async function extractAll1xBetOptionsFromZip(
     }
   }
 
-  // 7) Score exact 2 confiance (G=136, T=731) — top 2 lowest-odd (highest-probability) scores with odds 1.50..12.0
-  const exactScores = findEventsInGroup(ge, 136)
-    .filter((e) => e.T === 731 && typeof e.C === 'number' && e.C >= VIP_ELITE_MIN_ODDS && e.C <= 12.0)
-    .map((e) => ({ ev: e, decoded: decodeExactScoreP(e.P) }))
-    .filter((x): x is { ev: RawZipEvent; decoded: { home: number; away: number; label: string } } => x.decoded !== null)
-    .sort((a, b) => (a.ev.C ?? 99) - (b.ev.C ?? 99));
-  const topUniqueScores: Array<{ home: number; away: number; label: string; odd: number; prob: number }> = [];
-  const seenScores = new Set<string>();
-  for (const item of exactScores) {
-    if (topUniqueScores.length >= 2) break;
-    if (seenScores.has(item.decoded.label)) continue;
-    seenScores.add(item.decoded.label);
-    const odd = item.ev.C!;
-    topUniqueScores.push({
-      home: item.decoded.home,
-      away: item.decoded.away,
-      label: item.decoded.label,
-      odd: roundOdd(odd),
-      prob: Math.max(8, Math.min(28, Math.round((1 / odd) * 90))),
-    });
-  }
-  if (topUniqueScores.length >= 2) {
-    const s1 = topUniqueScores[0];
-    const s2 = topUniqueScores[1];
-    pushOpt({
-      optionKey: `EXACT2_${s1.home}_${s1.away}_${s2.home}_${s2.away}`,
-      marketCategory: 'Score exact (2 confiance)',
-      marketFamily: 'Score exact 2 confiance',
-      periodLabel: 'FT',
-      selection: s1.label,
-      odds: s1.odd,
-      secondarySelection: s2.label,
-      secondaryOdds: s2.odd,
-      secondaryProbability: s2.prob,
-      impliedProbPct: Math.min(45, s1.prob + s2.prob),
-    });
-  } else if (topUniqueScores.length === 1) {
-    const s1 = topUniqueScores[0];
-    pushOpt({
-      optionKey: `EXACT_${s1.home}_${s1.away}`,
-      marketCategory: 'Score exact',
-      marketFamily: 'Score exact',
-      periodLabel: 'FT',
-      selection: s1.label,
-      odds: s1.odd,
-      impliedProbPct: s1.prob,
-    });
-  }
+  // Score exact / Score exact 2 confiance market disabled per user request
 
   // 8) Équipe 1 / 2 & +1.5 / +2.5 buts (verified G=2663 / G=2665)
   for (const line of [1.5, 2.5]) {
@@ -1933,9 +1886,9 @@ async function runGeminiSelection(
 Ta mission : analyser objectivement chaque match de football autorisé du jour (${dateKey}) et choisir **EXACTEMENT 1** meilleur marché vérifié 1xBet par match (AUCUN doublon de matchId).
 Règles strictes :
 - Toutes les options fournies ont déjà été vérifiées sur 1xBet avec une **cote >= ${VIP_ELITE_MIN_ODDS.toFixed(2)}**. Utilise EXACTEMENT un \`optionKey\` présent dans \`options1xBet\` du match correspondant. N'invente jamais de cote ni de marché.
-- Privilégie la valeur et la cohérence statistique entre tous les marchés disponibles (1X2, Double chance, Handicap, Total buts, BTTS, 1ère mi-temps 0.5/1.5, Score exact 2 confiance, Résultat & Buts, BTTS & Buts, Corners, Cartons jaunes, Tirs cadrés FT / 1ère MT, Fautes FT / 1ère MT, Touches FT / 1ère MT).
-- Varie les familles de marchés sur l'ensemble du pack pour éviter de répéter uniquement du 1X2 ou Double chance. Lorsque disponibles, intègre idéalement 1 à 2 sélections **Fautes**, 1 à 2 sélections **Touches**, et 1 à 2 sélections **Score exact 2 confiance** (2 scores exacts les plus probables sur un même match).
-- \`probability\` : entier réaliste entre 35 et 82 cohérent avec la cote 1xBet (ex: cote ~1.60 -> ~58-64%, cote ~2.20 -> ~42-48%, Score exact 2 confiance -> probabilité combinée réaliste ~18-38%).
+- Privilégie la valeur et la cohérence statistique entre tous les marchés disponibles (1X2, Double chance, Handicap, Total buts, BTTS, 1ère mi-temps 0.5/1.5, Résultat & Buts, BTTS & Buts, Corners, Cartons jaunes, Tirs cadrés FT / 1ère MT, Fautes FT / 1ère MT, Touches FT / 1ère MT).
+- Varie les familles de marchés sur l'ensemble du pack pour éviter de répéter uniquement du 1X2 ou Double chance. Lorsque disponibles, intègre idéalement 1 à 2 sélections **Fautes** et 1 à 2 sélections **Touches**. Ne sélectionne JAMAIS de marché **Score exact**.
+- \`probability\` : entier réaliste entre 35 et 82 cohérent avec la cote 1xBet (ex: cote ~1.60 -> ~58-64%, cote ~2.20 -> ~42-48%).
 - \`analysis\` : 1 à 2 phrases courtes en français clair et factuel (aucune promesse de gain garanti).`;
 
   const prompt = `Analyse ces ${candidates.length} matchs uniques du ${dateKey} et sélectionne exactement 1 meilleur pronostic 1xBet (cote >= ${VIP_ELITE_MIN_ODDS.toFixed(2)}) par match :\n${JSON.stringify(compactInput)}`;
@@ -2606,17 +2559,23 @@ export async function generateVipEliteDailyPack(options: {
   for (const c of selected) {
     if (finalSeenIds.has(c.matchId) || finalSeenKeys.has(c.fixtureKey)) continue;
     const aiPick = selections.get(c.matchId);
-    // Match exact verified 1xBet optionKey with odds >= 1.50
+    const isExactOpt = (o: VerifiedOneXBetOption) =>
+      /score\s*exact/i.test(`${o.marketFamily || ''} ${o.marketCategory || ''}`) ||
+      /^EXACT2?_/i.test(o.optionKey || '');
+    // Match exact verified 1xBet optionKey with odds >= 1.50 (excluding Score exact)
     let chosenOpt = aiPick
       ? c.verifiedOptions.find(
-          (o) => o.optionKey === aiPick.optionKey && o.odds >= VIP_ELITE_MIN_ODDS
+          (o) =>
+            o.optionKey === aiPick.optionKey &&
+            o.odds >= VIP_ELITE_MIN_ODDS &&
+            !isExactOpt(o)
         )
       : undefined;
 
     if (!chosenOpt) {
       // Choose balanced verified option >= 1.50 while encouraging family diversity
       const ranked = [...c.verifiedOptions]
-        .filter((o) => o.odds >= VIP_ELITE_MIN_ODDS)
+        .filter((o) => o.odds >= VIP_ELITE_MIN_ODDS && !isExactOpt(o))
         .sort((a, b) => {
           const score = (o: VerifiedOneXBetOption) => {
             const fam = o.marketFamily || o.marketCategory;
@@ -2640,12 +2599,10 @@ export async function generateVipEliteDailyPack(options: {
     finalSeenKeys.add(c.fixtureKey);
 
     const rawProb = aiPick?.probability;
-    const isExact = /score\s*exact/i.test(chosenFamily);
-    const hasDualExact = Boolean(chosenOpt.secondarySelection);
     const probability =
       typeof rawProb === 'number' && Number.isFinite(rawProb)
-        ? Math.max(isExact ? (hasDualExact ? 15 : 10) : 35, Math.min(hasDualExact ? 48 : 82, Math.round(rawProb)))
-        : Math.max(isExact ? (hasDualExact ? 15 : 10) : 35, Math.min(hasDualExact ? 48 : 82, chosenOpt.impliedProbPct));
+        ? Math.max(35, Math.min(82, Math.round(rawProb)))
+        : Math.max(35, Math.min(82, chosenOpt.impliedProbPct));
 
     const riskLevel: 'faible' | 'modéré' | 'élevé' =
       aiPick?.riskLevel === 'faible' || aiPick?.riskLevel === 'modéré' || aiPick?.riskLevel === 'élevé'
@@ -2659,9 +2616,7 @@ export async function generateVipEliteDailyPack(options: {
     const analysis =
       aiPick?.analysis && aiPick.analysis.trim().length > 8
         ? aiPick.analysis.trim()
-        : hasDualExact
-          ? `Double score exact vérifié sur 1xBet : ${chosenOpt.selection} (${chosenOpt.odds.toFixed(2)}) et ${chosenOpt.secondarySelection} (${chosenOpt.secondaryOdds?.toFixed(2)}) · Confiance combinée estimée à ${probability}%.`
-          : `Option ${chosenOpt.marketCategory} vérifiée sur 1xBet à ${chosenOpt.odds.toFixed(2)} (≥ 1.50) · Probabilité estimée à ${probability}%.`;
+        : `Option ${chosenOpt.marketCategory} vérifiée sur 1xBet à ${chosenOpt.odds.toFixed(2)} (≥ 1.50) · Probabilité estimée à ${probability}%.`;
 
     picks.push({
       matchId: c.matchId,
@@ -2787,6 +2742,14 @@ export function capVipElitePackToDailyLimit(
   pack: VipEliteDailyPackRecord,
   maxTotal = VIP_ELITE_MAX_PICKS
 ): VipEliteDailyPackRecord {
+  const isExactMarketPick = (p: {
+    marketFamily?: string | null;
+    marketCategory?: string | null;
+    optionKey?: string | null;
+  }) =>
+    /score\s*exact/i.test(`${p.marketFamily || ''} ${p.marketCategory || ''}`) ||
+    /^EXACT2?_/i.test(p.optionKey || '');
+
   if ((pack.packVersion ?? 0) >= 7) {
     const seenIds = new Set<number>();
     const seenKeys = new Set<string>();
@@ -2794,6 +2757,7 @@ export function capVipElitePackToDailyLimit(
     for (const p of pack.picks ?? []) {
       if (picks.length >= maxTotal) break;
       if (!isAllowedEliteFootballLeague(p.league)) continue;
+      if (isExactMarketPick(p)) continue;
       if (typeof p.odds !== 'number' || p.odds < VIP_ELITE_MIN_ODDS) continue;
       if (seenIds.has(p.matchId) || seenKeys.has(p.fixtureKey)) continue;
       seenIds.add(p.matchId);
@@ -2838,9 +2802,7 @@ export function capVipElitePackToDailyLimit(
         isAllowedEliteFootballLeague(p.league)
     )
     .slice(0, 2);
-  const highExactScorePicks = (pack.highExactScorePicks ?? [])
-    .filter((p) => isAllowedEliteFootballLeague(p.league))
-    .slice(0, 2);
+  const highExactScorePicks: VipEliteHighExactScorePick[] = [];
   const yellowCardsSpecialPicks = (pack.yellowCardsSpecialPicks ?? [])
     .filter((p) => isAllowedEliteFootballLeague(p.league))
     .slice(0, 1);
@@ -2857,7 +2819,6 @@ export function capVipElitePackToDailyLimit(
   const usedSpecialCount =
     (safePick ? 1 : 0) +
     firstHalfUnder15.length +
-    highExactScorePicks.length +
     yellowCardsSpecialPicks.length +
     foulsSpecialPicks.length +
     cornersSpecialPicks.length +
@@ -2865,7 +2826,7 @@ export function capVipElitePackToDailyLimit(
 
   const remainingForMain = Math.max(0, maxTotal - usedSpecialCount);
   const picks = (pack.picks ?? [])
-    .filter((p) => isAllowedEliteFootballLeague(p.league))
+    .filter((p) => isAllowedEliteFootballLeague(p.league) && !isExactMarketPick(p))
     .slice(0, remainingForMain);
   const priorityCount = picks.length;
   const totalCount = usedSpecialCount + picks.length;

@@ -391,6 +391,7 @@ export interface ServerStoreData {
   vipHistoryClearedAt?: string | null;
   vipEliteDailyPicks?: Record<string, VipEliteDailyPackRecord>;
   vipEliteTomorrowSnapshots?: Record<string, unknown>;
+  liveHourlySignalSlots?: Record<string, unknown>;
   userReviews?: UserReviewRecord[];
   vapidKeys?: VapidKeysRecord | null;
   pushSubscriptions?: Record<string, PushSubscriptionRecord>;
@@ -405,6 +406,7 @@ export interface EmailAccountRecord {
   countryCode: string;
   passwordHash: string;
   isAdmin: boolean;
+  emailVerified?: boolean;
   accepted18: boolean;
   vipDisabled?: boolean;
   vipDisabledReason?: string;
@@ -636,6 +638,7 @@ const DEFAULT_STORE: ServerStoreData = {
   vipHistoryClearedAt: null,
   vipEliteDailyPicks: {},
   vipEliteTomorrowSnapshots: {},
+  liveHourlySignalSlots: {},
   userReviews: [],
   vapidKeys: null,
   pushSubscriptions: {},
@@ -645,49 +648,12 @@ const DEFAULT_STORE: ServerStoreData = {
 
 let memoryStore: ServerStoreData | null = null;
 
-function seedVipHistoryArchiveIfNeeded(store: ServerStoreData): void {
-  try {
-    const candidates = [
-      path.join(PROJECT_ROOT, 'src', 'data', 'vipHistoryArchive.json'),
-      path.join(process.cwd(), 'src', 'data', 'vipHistoryArchive.json'),
-    ];
-    const archivePath = candidates.find((p) => fs.existsSync(p));
-    if (!archivePath) return;
-    const raw = fs.readFileSync(archivePath, 'utf-8');
-    const items = JSON.parse(raw) as VipHistoryRecord[];
-    if (!Array.isArray(items)) return;
-    const clearedAtMs = store.vipHistoryClearedAt ? Date.parse(store.vipHistoryClearedAt) : 0;
-    for (const item of items) {
-      if (!item || !item.id) continue;
-      if (item.status !== 'won' && item.status !== 'lost' && item.status !== 'cancelled') continue;
-      if (store.vipHistoryEntries[item.id]?.status === item.status) continue;
-      if (clearedAtMs > 0) {
-        const pubMs = item.publishedAt ? Date.parse(item.publishedAt) : 0;
-        if (pubMs > 0 && pubMs <= clearedAtMs) continue;
-      }
-      store.vipHistoryEntries[item.id] = item;
-    }
-  } catch {
-    // Ignore missing/invalid archive file
-  }
+function seedVipHistoryArchiveIfNeeded(_store: ServerStoreData): void {
+  // Disabled: pre-match VIP Élite Historique was permanently removed.
 }
 
-function seedVipEliteArchiveIfNeeded(store: ServerStoreData): void {
-  if (store.vipPackAutoPaused) return;
-  if (!store.vipEliteDailyPicks) {
-    store.vipEliteDailyPicks = {};
-  }
-  const clearedAtMs = store.vipHistoryClearedAt ? Date.parse(store.vipHistoryClearedAt) : 0;
-  for (const [dateKey, archivedPack] of Object.entries(VIP_ELITE_DAILY_ARCHIVE)) {
-    if (!archivedPack || archivedPack.status !== 'ready') continue;
-    const existing = store.vipEliteDailyPicks[dateKey];
-    if (existing && existing.status === 'ready') continue;
-    if (clearedAtMs > 0) {
-      const pubMs = archivedPack.publishedAt ? Date.parse(archivedPack.publishedAt) : 0;
-      if (pubMs > 0 && pubMs <= clearedAtMs) continue;
-    }
-    store.vipEliteDailyPicks[dateKey] = structuredClone(archivedPack);
-  }
+function seedVipEliteArchiveIfNeeded(_store: ServerStoreData): void {
+  // Disabled: pre-match VIP Élite Aujourd'hui/Demain archives were permanently removed.
 }
 
 function loadStore(): ServerStoreData {
@@ -717,6 +683,7 @@ function loadStore(): ServerStoreData {
         vipHistoryClearedAt: typeof parsed.vipHistoryClearedAt === 'string' ? parsed.vipHistoryClearedAt : null,
         vipEliteDailyPicks: parsed.vipEliteDailyPicks ?? {},
         vipEliteTomorrowSnapshots: parsed.vipEliteTomorrowSnapshots ?? {},
+        liveHourlySignalSlots: parsed.liveHourlySignalSlots ?? {},
         userReviews: Array.isArray(parsed.userReviews) ? parsed.userReviews : [],
         vapidKeys: parsed.vapidKeys ?? null,
         pushSubscriptions: parsed.pushSubscriptions ?? {},
@@ -727,6 +694,23 @@ function loadStore(): ServerStoreData {
       };
       seedVipHistoryArchiveIfNeeded(memoryStore);
       seedVipEliteArchiveIfNeeded(memoryStore);
+      const hasStalePreMatch =
+        Object.keys(memoryStore.vipDailyPacks ?? {}).length > 0 ||
+        Object.keys(memoryStore.vipEliteDailyPicks ?? {}).length > 0 ||
+        Object.keys(memoryStore.vipEliteTomorrowSnapshots ?? {}).length > 0 ||
+        Object.keys(memoryStore.vipHistoryEntries ?? {}).length > 0;
+      if (hasStalePreMatch) {
+        memoryStore.vipDailyPacks = {};
+        memoryStore.vipEliteDailyPicks = {};
+        memoryStore.vipEliteTomorrowSnapshots = {};
+        memoryStore.vipHistoryEntries = {};
+        memoryStore.autoSignals = {};
+        memoryStore.signalSlots = {};
+        memoryStore.vipPackAutoPaused = true;
+        memoryStore.signalsAutoUpdateEnabled = false;
+        memoryStore.vipHistoryClearedAt = new Date().toISOString();
+        saveStore(memoryStore);
+      }
       return memoryStore;
     }
   } catch {
@@ -1214,7 +1198,8 @@ export function authenticateOrRegisterEmailUser(params: {
   vipToken?: string;
   expiresAtMs?: number;
 } {
-  const cleanEmail = String(params.email || '').trim().toLowerCase();
+  const cleanEmail = canonicalizeEmail(String(params.email || ''));
+  const rawDisplayEmail = String(params.email || '').trim().toLowerCase();
   const password = String(params.password || '');
   const mode: EmailAuthMode =
     params.mode === 'register' || params.mode === 'login' ? params.mode : 'auto';
@@ -1223,7 +1208,7 @@ export function authenticateOrRegisterEmailUser(params: {
   const lastName = String(params.lastName || '').trim().slice(0, 60);
   const countryCode = String(params.countryCode || '+223').trim().slice(0, 8) || '+223';
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 160) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawDisplayEmail) || rawDisplayEmail.length > 160) {
     return { ok: false, status: 400, error: 'Veuillez saisir une adresse e-mail valide.' };
   }
   if (password.length < 6 || password.length > 128) {
@@ -1233,14 +1218,15 @@ export function authenticateOrRegisterEmailUser(params: {
     return { ok: false, status: 400, error: 'Vous devez accepter les conditions et confirmer +18 ans.' };
   }
 
-  const configuredAdminEmail = getConfiguredAdminEmail();
+  const configuredAdminEmail = canonicalizeEmail(getConfiguredAdminEmail());
   const isAdminEmailAddr = ADMIN_EMAILS.has(cleanEmail) || cleanEmail === configuredAdminEmail;
   const envAdminPass = (process.env.ADMIN_PASSWORD || '').trim();
   const store = loadStore();
   if (!store.emailAccounts) {
     store.emailAccounts = {};
   }
-  const existing = store.emailAccounts[cleanEmail];
+  const existingKey = findExistingEmailAccountKey(store, rawDisplayEmail);
+  const existing = existingKey ? store.emailAccounts[existingKey] : undefined;
   const nowIso = new Date().toISOString();
 
   // If ADMIN_PASSWORD env var is set, it governs all configured admin emails across stateless serverless cold starts
@@ -1249,7 +1235,7 @@ export function authenticateOrRegisterEmailUser(params: {
       return {
         ok: false,
         status: 409,
-        error: 'Ce compte administrateur est déjà configuré. Utilisez « Se connecter ».',
+        error: 'Ce compte administrateur existe déjà. Impossible de le créer deux fois — utilisez « Se connecter ».',
       };
     }
     if (!timingSafePasswordEquals(password, envAdminPass)) {
@@ -1271,14 +1257,19 @@ export function authenticateOrRegisterEmailUser(params: {
   }
 
   if (existing) {
+    // Strictly forbid creating a second account with the same Google / Gmail mailbox
+    if (mode === 'register') {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Un compte existe déjà avec cette adresse Gmail / e-mail. Impossible de le créer deux fois — utilisez « Se connecter ».',
+      };
+    }
     if (!verifyPasswordScrypt(password, existing.passwordHash)) {
       return {
         ok: false,
-        status: mode === 'register' ? 409 : 401,
-        error:
-          mode === 'register'
-            ? 'Cette adresse e-mail possède déjà un compte. Mot de passe incorrect.'
-            : 'E-mail ou mot de passe incorrect.',
+        status: 401,
+        error: 'E-mail ou mot de passe incorrect.',
       };
     }
     existing.updatedAt = nowIso;
@@ -3261,7 +3252,7 @@ function collectVipEliteHistoryEntries(pack: VipEliteDailyPackRecord): VipHistor
     const catLower = `${p.marketFamily || ''} ${p.marketCategory || ''}`.toLowerCase();
     let historyCategory: VipHistoryCategory = 'elite';
     if (/score\s*exact/.test(catLower)) {
-      historyCategory = 'exact';
+      continue;
     } else if (p.statType === 'corners' || /corner/.test(catLower)) {
       historyCategory = 'corners';
     } else if (p.statType === 'yellow_cards' || /carton|jaune/.test(catLower)) {
@@ -3333,34 +3324,8 @@ function collectVipEliteHistoryEntries(pack: VipEliteDailyPackRecord): VipHistor
     });
   }
 
-  for (const e of pack.highExactScorePicks ?? []) {
-    const s1 = e.scores?.[0];
-    const s2 = e.scores?.[1];
-    if (!s1) continue;
-    entries.push({
-      id: `elite:${dateKey}:exact:${e.matchId}`,
-      dateKey,
-      matchId: e.matchId,
-      sportId: 1,
-      category: 'exact',
-      categoryLabel: 'Score Exact',
-      league: e.league,
-      homeTeam: e.homeTeam,
-      awayTeam: e.awayTeam,
-      homeLogo: e.homeLogo,
-      awayLogo: e.awayLogo,
-      kickoffUnix: e.kickoffUnix,
-      marketCategory: 'Score Exact (2 Scores)',
-      selection: s1.score,
-      secondarySelection: s2?.score,
-      odds: s1.odds,
-      confidence: s1.probability,
-      status: 'pending',
-      finalScore: '',
-      publishedAt,
-      settledAt: null,
-    });
-  }
+  // Score exact picks disabled per user request — do not record new entries
+
 
   const pushSpecialStats = (
     list: VipEliteSpecialStatPick[] | undefined,
@@ -3644,6 +3609,8 @@ export function clearAllVipEliteData(): {
   const clearedSignals = Object.keys(store.autoSignals).length;
   const clearedSlots = Object.keys(store.signalSlots).length;
   store.vipDailyPacks = {};
+  store.vipEliteDailyPicks = {};
+  store.vipEliteTomorrowSnapshots = {};
   store.vipHistoryEntries = {};
   store.autoSignals = {};
   store.signalSlots = {};
@@ -3925,6 +3892,37 @@ export function saveVipEliteTomorrowSnapshot<T extends { dateKey: string; count?
   return snapshot;
 }
 
+export function getLiveHourlySignalSlot<T = unknown>(slotKey: string): T | null {
+  const store = loadStore();
+  const hit = store.liveHourlySignalSlots?.[slotKey];
+  return (hit as T) ?? null;
+}
+
+export function listLiveHourlySignalSlots<T extends { slotKey: string }>(): T[] {
+  const store = loadStore();
+  const map = store.liveHourlySignalSlots;
+  if (!map) return [];
+  return Object.values(map)
+    .filter((entry): entry is T => Boolean(entry && typeof (entry as T).slotKey === 'string'))
+    .sort((a, b) => b.slotKey.localeCompare(a.slotKey));
+}
+
+export function saveLiveHourlySignalSlot<T extends { slotKey: string }>(slot: T): T {
+  const store = loadStore();
+  if (!store.liveHourlySignalSlots) {
+    store.liveHourlySignalSlots = {};
+  }
+  store.liveHourlySignalSlots[slot.slotKey] = slot;
+  const keys = Object.keys(store.liveHourlySignalSlots).sort((a, b) => b.localeCompare(a));
+  if (keys.length > 500) {
+    for (const oldKey of keys.slice(500)) {
+      delete store.liveHourlySignalSlots[oldKey];
+    }
+  }
+  saveStore(store);
+  return slot;
+}
+
 export interface UserReviewRecord {
   id: string;
   subjectId: string;
@@ -3994,5 +3992,40 @@ export function getLastReviewTimeForSubject(subjectId: string): number {
   const ms = Date.parse(hit.createdAt);
   return Number.isFinite(ms) ? ms : 0;
 }
+
+export function canonicalizeEmail(email: string): string {
+  const lower = String(email || '').trim().toLowerCase();
+  const atIdx = lower.indexOf('@');
+  if (atIdx <= 0) return lower;
+  let local = lower.slice(0, atIdx);
+  let domain = lower.slice(atIdx + 1);
+  if (domain === 'googlemail.com') domain = 'gmail.com';
+  if (domain === 'gmail.com') {
+    const plusIdx = local.indexOf('+');
+    if (plusIdx >= 0) local = local.slice(0, plusIdx);
+    local = local.replace(/\./g, '');
+  }
+  return `${local}@${domain}`;
+}
+
+function findExistingEmailAccountKey(store: ServerStoreData, email: string): string | null {
+  const accounts = store.emailAccounts;
+  if (!accounts) return null;
+  const canonical = canonicalizeEmail(email);
+  if (accounts[canonical]) return canonical;
+  const lower = String(email || '').trim().toLowerCase();
+  if (accounts[lower]) return lower;
+  for (const key of Object.keys(accounts)) {
+    if (canonicalizeEmail(key) === canonical) return key;
+  }
+  return null;
+}
+
+export function hasEmailAccount(email: string): boolean {
+  const store = loadStore();
+  return Boolean(findExistingEmailAccountKey(store, email));
+}
+
+
 
 

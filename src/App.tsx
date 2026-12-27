@@ -84,6 +84,10 @@ import { SettingsAdminView } from './components/SettingsAdminView';
 import { TechShowcaseSection } from './components/TechShowcaseSection';
 import { UpcomingFeedTable } from './components/UpcomingFeedTable';
 import { VipDailyPackSection } from './components/VipDailyPackSection';
+import {
+  matchEliteChampionshipId,
+  matchesEliteChampionshipFilter,
+} from './data/eliteLeagues';
 import { formatFriendlyError, OFFLINE_ERROR_MESSAGE } from './lib/networkError';
 import {
   extractMarkets,
@@ -408,6 +412,7 @@ export default function App() {
   const [favSummaryData, setFavSummaryData] = useState<FavoritesConsolidatedSummary | null>(null);
   const [favSummaryGeneratedAt, setFavSummaryGeneratedAt] = useState<string | null>(null);
   const [selectedLeague, setSelectedLeague] = useState<string | null>(null);
+  const [selectedEliteId, setSelectedEliteId] = useState<string | null>(null);
   const [selectedFinishedChampId, setSelectedFinishedChampId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -1629,115 +1634,9 @@ export default function App() {
     }
     if (activeTab === 'plans' && hasAccount) {
       void fetchVipDailyPack(false);
-    } else if (activeTab === 'vip') {
-      void fetchVipEliteDaily(Boolean(vipEliteData));
-      void fetchFreeDailyPicks(false);
-      void fetchVipHistory(false, true);
-      const timer = window.setInterval(() => {
-        if (typeof document !== 'undefined' && document.hidden) return;
-        void fetchVipEliteDaily(true);
-        void fetchVipHistory(false, true);
-      }, 30 * 1000);
-      return () => window.clearInterval(timer);
     }
     return undefined;
-  }, [activeTab, phoneUser, emailUser, user, refreshVipStatus, fetchMyServerPayments, fetchVipDailyPack, fetchVipHistory, fetchVipEliteDaily, fetchFreeDailyPicks]);
-
-  useEffect(() => {
-    if (user?.uid && user.emailVerified && isAdminEmail(user.email)) {
-      void fetchVipHistory(false, true);
-    }
-  }, [user, fetchVipHistory]);
-
-  // Publish non-secret VIP Élite daily fixture manifest to Firestore when verified Google Admin views today's pack
-  useEffect(() => {
-    if (!vipEliteData || vipEliteData.status !== 'ready') return;
-    if (!user?.uid || !user.emailVerified || !isAdminEmail(user.email)) return;
-    const manifest = buildVipEliteManifestFromResponse(vipEliteData);
-    if (!manifest) return;
-    void user
-      .getIdToken()
-      .then((idToken) =>
-        syncVipEliteManifestToFirestore({
-          manifest,
-          adminUid: user.uid,
-          idToken,
-        })
-      )
-      .catch(() => false);
-  }, [vipEliteData, user]);
-
-  // Real-time Firestore listeners so AI Studio and Vercel update immediately on new packs or settled matches
-  useEffect(() => {
-    if (activeTab !== 'vip' || !authReady || !firestoreConnected) return undefined;
-    const todayKey = new Date().toISOString().slice(0, 10);
-    let debounceHistoryTimer: number | null = null;
-    let debouncePackTimer: number | null = null;
-
-    let unsubHistory = () => {};
-    let unsubManifest = () => {};
-
-    let isInitialHistorySnap = true;
-    let isInitialManifestSnap = true;
-
-    try {
-      const historyQuery = query(
-        collection(db, 'vipHistory'),
-        where('status', 'in', ['won', 'lost', 'cancelled']),
-        limit(250)
-      );
-      unsubHistory = onSnapshot(
-        historyQuery,
-        () => {
-          if (isInitialHistorySnap) {
-            isInitialHistorySnap = false;
-            return;
-          }
-          if (debounceHistoryTimer !== null) window.clearTimeout(debounceHistoryTimer);
-          debounceHistoryTimer = window.setTimeout(() => {
-            void fetchVipHistory(false, true);
-          }, 500);
-        },
-        (err) => {
-          if (!isTransientFirestoreOfflineError(err)) {
-            console.warn('vipHistory live sync paused:', err);
-          }
-        }
-      );
-    } catch {
-      // Fallback polling remains active above
-    }
-
-    try {
-      unsubManifest = onSnapshot(
-        doc(db, 'vipEliteDailyManifests', todayKey),
-        () => {
-          if (isInitialManifestSnap) {
-            isInitialManifestSnap = false;
-            return;
-          }
-          if (debouncePackTimer !== null) window.clearTimeout(debouncePackTimer);
-          debouncePackTimer = window.setTimeout(() => {
-            void fetchVipEliteDaily(true);
-          }, 500);
-        },
-        (err) => {
-          if (!isTransientFirestoreOfflineError(err)) {
-            console.warn('vipEliteDailyManifests live sync paused:', err);
-          }
-        }
-      );
-    } catch {
-      // Fallback polling remains active above
-    }
-
-    return () => {
-      if (debounceHistoryTimer !== null) window.clearTimeout(debounceHistoryTimer);
-      if (debouncePackTimer !== null) window.clearTimeout(debouncePackTimer);
-      unsubHistory();
-      unsubManifest();
-    };
-  }, [activeTab, authReady, firestoreConnected, fetchVipHistory, fetchVipEliteDaily]);
+  }, [activeTab, phoneUser, emailUser, user, refreshVipStatus, fetchMyServerPayments, fetchVipDailyPack]);
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
@@ -1747,15 +1646,9 @@ export default function App() {
       try {
         const parsed = new URL(data.url, window.location.origin);
         const tab = parsed.searchParams.get('tab');
-        const view = parsed.searchParams.get('view');
         if (tab === 'vip') {
           setActiveTab('vip');
-          if (view === 'history') {
-            setVipInitialViewMode('history');
-            void fetchVipHistory(true, false);
-          } else {
-            setVipInitialViewMode('daily');
-          }
+          setVipInitialViewMode('daily');
         }
       } catch {
         // ignore malformed URL
@@ -1763,7 +1656,7 @@ export default function App() {
     };
     navigator.serviceWorker.addEventListener('message', handleSwMessage);
     return () => navigator.serviceWorker.removeEventListener('message', handleSwMessage);
-  }, [fetchVipHistory]);
+  }, []);
 
   const hasAccountSession = Boolean(phoneUser || emailUser || user);
 
@@ -2377,6 +2270,17 @@ export default function App() {
     setSelectedFinishedChampId(null);
   }, []);
 
+  const handleSelectEliteChampionship = useCallback((eliteId: string | null) => {
+    setSelectedEliteId(eliteId);
+    if (eliteId) {
+      setActiveTab('home');
+      setSports((prev) => (prev === 1 ? prev : 1));
+      setSelectedLeague(null);
+      setSelectedFinishedChampId(null);
+      setFavoriteLeaguesOnly(false);
+    }
+  }, []);
+
   const activeFeedMatches = useMemo(() => {
     const isVirtualSport =
       sports === 85 || sports === 40 || sports === 276 || sports === 91 || sports === 89 || sports === 94;
@@ -2576,12 +2480,31 @@ export default function App() {
     liveMatchIds,
   ]);
 
+  const eliteCounts = useMemo<Record<string, number>>(() => {
+    const counts: Record<string, number> = {};
+    if (showingFinishedFeed) {
+      for (const g of rawFinishedGames) {
+        const id = matchEliteChampionshipId(g.champName || '');
+        if (id) counts[id] = (counts[id] ?? 0) + 1;
+      }
+      return counts;
+    }
+    for (const m of activeFeedMatches) {
+      const id = matchEliteChampionshipId(m.L || '');
+      if (id) counts[id] = (counts[id] ?? 0) + 1;
+    }
+    return counts;
+  }, [showingFinishedFeed, rawFinishedGames, activeFeedMatches]);
+
   const filteredLiveOrUpcoming = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return activeFeedMatches.filter((m) => {
       const leagueName = m.L || 'Autres compétitions';
       if (favoritesOnly && !favoriteIdSet.has(m.I)) return false;
       if (favoriteLeaguesOnly && !favoriteLeagueKeySet.has(normalizeLeagueKey(leagueName))) {
+        return false;
+      }
+      if (selectedEliteId && !matchesEliteChampionshipFilter(leagueName, selectedEliteId)) {
         return false;
       }
       if (selectedLeague && leagueName !== selectedLeague) return false;
@@ -2599,6 +2522,7 @@ export default function App() {
     });
   }, [
     activeFeedMatches,
+    selectedEliteId,
     selectedLeague,
     searchQuery,
     quickFilter,
@@ -2619,6 +2543,9 @@ export default function App() {
       ) {
         return false;
       }
+      if (selectedEliteId && !matchesEliteChampionshipFilter(g.champName || '', selectedEliteId)) {
+        return false;
+      }
       if (q) {
         const hay = `${g.champName} ${g.opp1} ${g.opp2}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -2631,7 +2558,7 @@ export default function App() {
       }
       return true;
     },
-    [searchQuery, quickFilter, favoritesOnly, favoriteIdSet, favoriteLeaguesOnly, favoriteLeagueKeySet]
+    [selectedEliteId, searchQuery, quickFilter, favoritesOnly, favoriteIdSet, favoriteLeaguesOnly, favoriteLeagueKeySet]
   );
 
   const filteredFinishedGames = useMemo(
@@ -3298,6 +3225,9 @@ export default function App() {
         onTabChange={setActiveTab}
         selectedPastDayOffset={topBarPastDayOffset}
         onSelectPastDay={handleQuickSelectPastDay}
+        selectedEliteId={selectedEliteId}
+        onSelectElite={handleSelectEliteChampionship}
+        eliteCounts={eliteCounts}
         t={t}
       />
 
@@ -3556,6 +3486,7 @@ export default function App() {
                       onChange={(e) => {
                         const val = e.target.value;
                         setFavoriteLeaguesOnly(false);
+                        setSelectedEliteId(null);
                         if (showingFinishedFeed) {
                           setSelectedFinishedChampId(val ? Number(val) : null);
                         } else {
@@ -3973,6 +3904,7 @@ export default function App() {
                     setSearchQuery('');
                     setQuickFilter('all');
                     setSelectedLeague(null);
+                    setSelectedEliteId(null);
                     setFavoritesOnly(false);
                   }}
                   hasAnyRawMatches={rawLiveMatches.length > 0}
@@ -4008,6 +3940,7 @@ export default function App() {
                   onResetFilters={() => {
                     setSearchQuery('');
                     setSelectedLeague(null);
+                    setSelectedEliteId(null);
                     setFavoritesOnly(false);
                   }}
                   hasAnyRawMatches={activeFeedMatches.length > 0}
@@ -4052,6 +3985,7 @@ export default function App() {
                   setSearchQuery('');
                   setQuickFilter('all');
                   setSelectedFinishedChampId(null);
+                  setSelectedEliteId(null);
                   setFavoritesOnly(false);
                 }}
                 hasAnyRawGames={rawFinishedGames.length > 0}
