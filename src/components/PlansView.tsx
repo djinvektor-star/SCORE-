@@ -16,6 +16,7 @@ import type { TranslationBundle } from '../i18n/translations';
 import { parseJsonSafe } from '../lib/safeFetchJson';
 import { validatePhoneLabel } from '../../shared/phoneValidation';
 import type { PaymentRecord } from '../types/radarMatch';
+import { MelbetPromoSection } from './MelbetPromoSection';
 
 interface PlansViewProps {
   isVip: boolean;
@@ -756,6 +757,20 @@ export function PlansView({
           )}
         </div>
       </div>
+
+      <MelbetPromoSection
+        hasVerifiedAccount={hasVerifiedAccount}
+        accountBlockReason={accountBlockReason}
+        authToken={authToken}
+        phoneToken={phoneToken}
+        emailToken={emailToken}
+        accountPhone={accountPhone}
+        userEmail={userEmail}
+        clientId={clientId}
+        compressImage={compressScreenshotFile}
+        onPaymentSubmitted={onPaymentSubmitted}
+        onOpenSettings={onOpenSettings}
+      />
     </div>
   );
 }

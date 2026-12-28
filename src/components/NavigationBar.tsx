@@ -142,8 +142,8 @@ export function NavigationBar({
                   aria-hidden="true"
                 />
                 <select
-                  aria-label="Filtre rapide des 15 championnats Élite"
-                  title="Basculer entre les 15 championnats Élite"
+                  aria-label="Filtre rapide des 16 championnats Élite"
+                  title="Basculer entre les 16 championnats Élite"
                   value={selectedEliteId ?? ''}
                   onChange={(e) => {
                     onSelectElite(e.target.value || null);
@@ -158,13 +158,13 @@ export function NavigationBar({
                     value=""
                     className="bg-white dark:bg-[#0B172E] text-slate-900 dark:text-slate-100"
                   >
-                    15 championnats Élite
+                    16 championnats Élite
                   </option>
                   <option
                     value={ALL_ELITE_FILTER_ID}
                     className="bg-white dark:bg-[#0B172E] text-slate-900 dark:text-slate-100"
                   >
-                    Tous les 15 Élite{eliteCounts ? ` (${totalEliteCount})` : ''}
+                    Tous les 16 Élite{eliteCounts ? ` (${totalEliteCount})` : ''}
                   </option>
                   {ELITE_CHAMPIONSHIPS.map((ch) => {
                     const count = eliteCounts?.[ch.id];
@@ -285,10 +285,10 @@ export function NavigationBar({
           </div>
         </div>
 
-        {/* Mobile quick filter bar for the 15 Élite championships */}
+        {/* Mobile quick filter bar for the 16 Élite championships */}
         {onSelectElite && (
           <div
-            aria-label="Filtre rapide des 15 championnats Élite"
+            aria-label="Filtre rapide des 16 championnats Élite"
             className="md:hidden border-t border-blue-100/80 dark:border-blue-500/15 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             <button
@@ -318,7 +318,7 @@ export function NavigationBar({
               }`}
             >
               <Trophy className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>15 Élite{eliteCounts ? ` (${totalEliteCount})` : ''}</span>
+              <span>16 Élite{eliteCounts ? ` (${totalEliteCount})` : ''}</span>
             </button>
             {ELITE_CHAMPIONSHIPS.map((ch) => {
               const active = selectedEliteId === ch.id;

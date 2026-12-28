@@ -95,10 +95,13 @@
   },
   "freeQuotas": {
     "anon:guest": {
-      "windowStartMs": 1796981775405,
-      "matchIds": [
-        778612936,
-        9999992
+      "dateKey": "2026-12-28",
+      "footballMatchIds": [
+        700011,
+        700012
+      ],
+      "basketballMatchIds": [
+        700010
       ]
     },
     "anon:verify-test": {
@@ -345,6 +348,27 @@
       ],
       "basketballMatchIds": [
         2001
+      ]
+    },
+    "anon:smoke-test-ai": {
+      "dateKey": "2026-12-28",
+      "footballMatchIds": [
+        700001
+      ],
+      "basketballMatchIds": []
+    },
+    "anon:smoke-test-fix": {
+      "dateKey": "2026-12-28",
+      "footballMatchIds": [
+        700002
+      ],
+      "basketballMatchIds": []
+    },
+    "anon:smoke-basket-1": {
+      "dateKey": "2026-12-28",
+      "footballMatchIds": [],
+      "basketballMatchIds": [
+        700010
       ]
     }
   },
@@ -5988,245 +6012,1426 @@
           ]
         }
       }
-    }
-  },
-  "vipPackAutoPaused": true,
-  "vipHistoryClearedAt": "2026-12-27T14:19:52.379Z",
-  "vipEliteDailyPicks": {},
-  "vipEliteTomorrowSnapshots": {},
-  "liveHourlySignalSlots": {
-    "2026-12-26T16": {
-      "slotKey": "2026-12-26T16",
-      "slotStartIso": "2026-12-26T16:00:00.000Z",
-      "slotEndsAtIso": "2026-12-26T17:00:00.000Z",
-      "updatedAt": "2026-12-26T16:52:21.615Z",
-      "totalLiveScanned": 6,
-      "totalOptionsVerified": 1135,
-      "item": {
-        "matchId": 782683852,
-        "league": "Italie. Série B",
-        "homeTeam": "Avellino 1912",
-        "awayTeam": "Juve Stabia",
-        "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/0f4d4b10fb394b26de2688690c475f74.png",
-        "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/6b38e3b4f6c662bec87aaccd6c0aa704.png",
-        "homeScore": 1,
-        "awayScore": 0,
-        "minute": 34,
-        "periodText": "1ère mi-temps",
-        "liveStats": {
-          "attacksHome": 25,
-          "attacksAway": 50,
-          "dangerousAttacksHome": 17,
-          "dangerousAttacksAway": 20,
-          "shotsOnTargetHome": 1,
-          "shotsOnTargetAway": 3,
-          "cornersHome": 1,
-          "cornersAway": 2,
-          "yellowCardsHome": 0,
-          "yellowCardsAway": 0,
-          "foulsHome": null,
-          "foulsAway": null
+    },
+    "2026-12-28": {
+      "version": 3,
+      "dateKey": "2026-12-28",
+      "generatedAt": "2026-12-28T09:01:44.236Z",
+      "footballPicks": [
+        {
+          "matchId": 782168577,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Indonésie. Super Ligue",
+          "homeTeam": "Pusamania Borneo",
+          "awayTeam": "Madura United",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/5896a9fc528d67cba8a6556986b2dd97.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/343663.png",
+          "homeImages": [
+            "5896a9fc528d67cba8a6556986b2dd97.png"
+          ],
+          "awayImages": [
+            "343663.png"
+          ],
+          "kickoffUnix": 1798459200,
+          "isLive": false,
+          "marketCategory": "1X2",
+          "selection": "1",
+          "odds": 1.54,
+          "confidence": 85,
+          "rationale": "Pusamania Borneo montre une excellente forme à domicile en Super Ligue d'Indonésie et affronte un Madura United en difficulté à l'extérieur.",
+          "rawMatch": {
+            "I": 782168577,
+            "SI": 1,
+            "SN": "Football",
+            "L": "Indonésie. Super Ligue",
+            "LE": "Indonesia. Super League",
+            "O1": "Pusamania Borneo",
+            "O2": "Madura United",
+            "O1E": "Borneo",
+            "O2E": "Madura United",
+            "O1IMG": [
+              "5896a9fc528d67cba8a6556986b2dd97.png"
+            ],
+            "O2IMG": [
+              "343663.png"
+            ],
+            "S": 1798459200,
+            "WP": {
+              "P1": 0.59,
+              "P2": 0.18,
+              "PX": 0.23
+            },
+            "E": [
+              {
+                "T": 4,
+                "C": 1.09,
+                "CV": "1.09",
+                "G": 8
+              },
+              {
+                "T": 5,
+                "C": 1.162,
+                "CV": "1.162",
+                "G": 8
+              },
+              {
+                "T": 8,
+                "P": 1.5,
+                "C": 1.43,
+                "CV": "1.43",
+                "G": 2,
+                "CE": 1
+              },
+              {
+                "T": 13,
+                "P": 0.5,
+                "C": 1.46,
+                "CV": "1.46",
+                "G": 62,
+                "CE": 1
+              },
+              {
+                "T": 3828,
+                "P": 3.25,
+                "C": 1.48,
+                "CV": "1.48",
+                "G": 99,
+                "CE": 1
+              },
+              {
+                "T": 1,
+                "C": 1.54,
+                "CV": "1.54",
+                "G": 1
+              },
+              {
+                "T": 11,
+                "P": 1.5,
+                "C": 1.56,
+                "CV": "1.56",
+                "G": 15,
+                "CE": 1
+              },
+              {
+                "T": 9,
+                "P": 2.5,
+                "C": 1.66,
+                "CV": "1.66",
+                "G": 17,
+                "CE": 1
+              },
+              {
+                "T": 3829,
+                "P": -0.75,
+                "C": 1.67,
+                "CV": "1.67",
+                "G": 2854,
+                "CE": 1
+              },
+              {
+                "T": 180,
+                "C": 1.7,
+                "CV": "1.7",
+                "G": 19
+              },
+              {
+                "T": 3830,
+                "P": 0.75,
+                "C": 1.98,
+                "CV": "1.98",
+                "G": 2854,
+                "CE": 1
+              },
+              {
+                "T": 181,
+                "C": 1.994,
+                "CV": "1.994",
+                "G": 19
+              },
+              {
+                "T": 10,
+                "P": 2.5,
+                "C": 2.05,
+                "CV": "2.05",
+                "G": 17,
+                "CE": 1
+              },
+              {
+                "T": 6,
+                "C": 2.16,
+                "CV": "2.16",
+                "G": 8
+              },
+              {
+                "T": 12,
+                "P": 1.5,
+                "C": 2.2,
+                "CV": "2.2",
+                "G": 15,
+                "CE": 1
+              },
+              {
+                "T": 3827,
+                "P": 3.25,
+                "C": 2.33,
+                "CV": "2.33",
+                "G": 99,
+                "CE": 1
+              },
+              {
+                "T": 14,
+                "P": 0.5,
+                "C": 2.42,
+                "CV": "2.42",
+                "G": 62,
+                "CE": 1
+              },
+              {
+                "T": 7,
+                "P": -1.5,
+                "C": 2.46,
+                "CV": "2.46",
+                "G": 2,
+                "CE": 1
+              },
+              {
+                "T": 2,
+                "C": 3.84,
+                "CV": "3.84",
+                "G": 1
+              },
+              {
+                "T": 3,
+                "C": 5.01,
+                "CV": "5.01",
+                "G": 1
+              }
+            ]
+          }
         },
-        "availableFamilies": [
-          "Totaux buts",
-          "BTTS",
-          "Corners",
-          "Cartons jaunes"
-        ],
-        "availableFamiliesCount": 4,
-        "availableOptionsCount": 500,
-        "bestPick": {
-          "marketFamily": "Cartons jaunes",
-          "periodLabel": "FT",
-          "selection": "Moins de 3.5 cartons jaunes",
-          "odds": 1.52,
-          "impliedProbability": 66,
-          "radarConfidence": 72,
-          "isStatMarket": true,
-          "radarReason": "Actuel : 0 cartons jaunes à la 34’ · Projection Radar FT : ~1.2"
+        {
+          "matchId": 782920751,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Coupe d'EAU (21)",
+          "homeTeam": "Al Wasl U21",
+          "awayTeam": "Baniyas U21",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/139573.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/b4ae0042e753b186984b9c1836928aa1.png",
+          "homeImages": [
+            "139573.png"
+          ],
+          "awayImages": [
+            "b4ae0042e753b186984b9c1836928aa1.png"
+          ],
+          "kickoffUnix": 1798462200,
+          "isLive": false,
+          "marketCategory": "1X2",
+          "selection": "1",
+          "odds": 1.49,
+          "confidence": 88,
+          "rationale": "Al Wasl U21 dispose d'un effectif supérieur et d'une dynamique très favorable face à Baniyas U21 dans cette Coupe d'EAU.",
+          "rawMatch": {
+            "I": 782920751,
+            "SI": 1,
+            "SN": "Football",
+            "L": "Coupe d'EAU (21)",
+            "LE": "UAE Cup U21",
+            "O1": "Al Wasl U21",
+            "O2": "Baniyas U21",
+            "O1E": "Al Wasl U21",
+            "O2E": "Baniyas U21",
+            "O1IMG": [
+              "139573.png"
+            ],
+            "O2IMG": [
+              "b4ae0042e753b186984b9c1836928aa1.png"
+            ],
+            "S": 1798462200,
+            "WP": {
+              "P1": 0.6,
+              "P2": 0.18,
+              "PX": 0.22
+            },
+            "E": [
+              {
+                "T": 4,
+                "C": 1.093,
+                "CV": "1.093",
+                "G": 8
+              },
+              {
+                "T": 5,
+                "C": 1.136,
+                "CV": "1.136",
+                "G": 8
+              },
+              {
+                "T": 180,
+                "C": 1.43,
+                "CV": "1.43",
+                "G": 19
+              },
+              {
+                "T": 14,
+                "P": 1.5,
+                "C": 1.444,
+                "CV": "1.444",
+                "G": 62,
+                "CE": 1
+              },
+              {
+                "T": 1,
+                "C": 1.49,
+                "CV": "1.49",
+                "G": 1
+              },
+              {
+                "T": 8,
+                "P": 1.5,
+                "C": 1.51,
+                "CV": "1.51",
+                "G": 2,
+                "CE": 1
+              },
+              {
+                "T": 3828,
+                "P": 3.75,
+                "C": 1.58,
+                "CV": "1.58",
+                "G": 99,
+                "CE": 1
+              },
+              {
+                "T": 3829,
+                "P": -0.75,
+                "C": 1.61,
+                "CV": "1.61",
+                "G": 2854,
+                "CE": 1
+              },
+              {
+                "T": 12,
+                "P": 2.5,
+                "C": 1.615,
+                "CV": "1.615",
+                "G": 15,
+                "CE": 1
+              },
+              {
+                "T": 10,
+                "P": 3.5,
+                "C": 1.76,
+                "CV": "1.76",
+                "G": 17,
+                "CE": 1
+              },
+              {
+                "T": 9,
+                "P": 3.5,
+                "C": 1.92,
+                "CV": "1.92",
+                "G": 17,
+                "CE": 1
+              },
+              {
+                "T": 3830,
+                "P": 0.75,
+                "C": 2.07,
+                "CV": "2.07",
+                "G": 2854,
+                "CE": 1
+              },
+              {
+                "T": 3827,
+                "P": 3.75,
+                "C": 2.12,
+                "CV": "2.12",
+                "G": 99,
+                "CE": 1
+              },
+              {
+                "T": 11,
+                "P": 2.5,
+                "C": 2.15,
+                "CV": "2.15",
+                "G": 15,
+                "CE": 1
+              },
+              {
+                "T": 6,
+                "C": 2.25,
+                "CV": "2.25",
+                "G": 8
+              },
+              {
+                "T": 7,
+                "P": -1.5,
+                "C": 2.26,
+                "CV": "2.26",
+                "G": 2,
+                "CE": 1
+              },
+              {
+                "T": 13,
+                "P": 1.5,
+                "C": 2.45,
+                "CV": "2.45",
+                "G": 62,
+                "CE": 1
+              },
+              {
+                "T": 181,
+                "C": 2.557,
+                "CV": "2.557",
+                "G": 19
+              },
+              {
+                "T": 2,
+                "C": 4.15,
+                "CV": "4.15",
+                "G": 1
+              },
+              {
+                "T": 3,
+                "C": 5.06,
+                "CV": "5.06",
+                "G": 1
+              }
+            ]
+          }
         }
-      },
-      "outcome": "won",
-      "finalScore": "6 - 0",
-      "statResultLabel": "3 cartons jaunes",
-      "settledAt": "2026-12-27T09:31:04.718Z"
-    },
-    "2026-12-27T09": {
-      "slotKey": "2026-12-27T09",
-      "slotStartIso": "2026-12-27T09:00:00.000Z",
-      "slotEndsAtIso": "2026-12-27T10:00:00.000Z",
-      "updatedAt": "2026-12-27T09:12:14.726Z",
-      "totalLiveScanned": 12,
-      "totalOptionsVerified": 1013,
-      "item": {
-        "matchId": 782845293,
-        "league": "Malaisie. Ligue A2",
-        "homeTeam": "Perak II",
-        "awayTeam": "Kuala Perlis Titans",
-        "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/611315a260c19b0ae0d2d71ef012e2cd.png",
-        "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/3e033caf26af6bbbafce654a382e706b.png",
-        "homeScore": 0,
-        "awayScore": 1,
-        "minute": 24,
-        "periodText": "1ère mi-temps",
-        "liveStats": {
-          "attacksHome": 19,
-          "attacksAway": 13,
-          "dangerousAttacksHome": 10,
-          "dangerousAttacksAway": 10,
-          "shotsOnTargetHome": 0,
-          "shotsOnTargetAway": 1,
-          "cornersHome": 3,
-          "cornersAway": 2,
-          "yellowCardsHome": 0,
-          "yellowCardsAway": 0,
-          "foulsHome": null,
-          "foulsAway": null
-        },
-        "availableFamilies": [
-          "Totaux buts",
-          "1X2",
-          "Double Chance"
+      ],
+      "basketballPick": {
+        "matchId": 782965053,
+        "sportId": 3,
+        "sportLabel": "Basketball",
+        "league": "Corée du Sud. WKBL. Femmes",
+        "homeTeam": "Bucheon Hana Bank (Femmes)",
+        "awayTeam": "Samsung Life Blueminx (Femmes)",
+        "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/c9e648e2eb2eced3187ec0b7ce5364bb.png",
+        "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/0816189f0c1251a043d0023b6e141941.png",
+        "homeImages": [
+          "c9e648e2eb2eced3187ec0b7ce5364bb.png"
         ],
-        "availableFamiliesCount": 3,
-        "availableOptionsCount": 135,
-        "bestPick": {
-          "marketFamily": "Totaux buts",
-          "periodLabel": "FT",
-          "selection": "Moins de 4.5 buts",
-          "odds": 1.53,
-          "impliedProbability": 65,
-          "radarConfidence": 72,
-          "isStatMarket": false,
-          "radarReason": "Score 0-1 à la 24’ · Projection buts Radar : ~2.5 (1 tirs cadrés)"
-        }
-      },
-      "outcome": "won",
-      "finalScore": "0 - 3",
-      "statResultLabel": null,
-      "settledAt": "2026-12-27T10:47:08.307Z"
-    },
-    "2026-12-27T10": {
-      "slotKey": "2026-12-27T10",
-      "slotStartIso": "2026-12-27T10:00:00.000Z",
-      "slotEndsAtIso": "2026-12-27T11:00:00.000Z",
-      "updatedAt": "2026-12-27T10:47:08.244Z",
-      "totalLiveScanned": 0,
-      "totalOptionsVerified": 0,
-      "item": null,
-      "restricted": true
-    },
-    "2026-12-27T11": {
-      "slotKey": "2026-12-27T11",
-      "slotStartIso": "2026-12-27T11:00:00.000Z",
-      "slotEndsAtIso": "2026-12-27T12:00:00.000Z",
-      "updatedAt": "2026-12-27T11:02:07.615Z",
-      "totalLiveScanned": 11,
-      "totalOptionsVerified": 3487,
-      "item": {
-        "matchId": 782865826,
-        "league": "Maldives. Première Ligue",
-        "homeTeam": "New Radiant",
-        "awayTeam": "Biss Buru",
-        "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/30903.png",
-        "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/f163e6fcc86f405b5cc78c4873c93e95.png",
-        "homeScore": 0,
-        "awayScore": 1,
-        "minute": 11,
-        "periodText": "1ère mi-temps",
-        "liveStats": {
-          "attacksHome": 6,
-          "attacksAway": 10,
-          "dangerousAttacksHome": 15,
-          "dangerousAttacksAway": 1,
-          "shotsOnTargetHome": 2,
-          "shotsOnTargetAway": 1,
-          "cornersHome": 3,
-          "cornersAway": 0,
-          "yellowCardsHome": 0,
-          "yellowCardsAway": 0,
-          "foulsHome": null,
-          "foulsAway": null
-        },
-        "availableFamilies": [
-          "Totaux buts",
-          "1X2",
-          "Double Chance",
-          "Corners"
+        "awayImages": [
+          "0816189f0c1251a043d0023b6e141941.png"
         ],
-        "availableFamiliesCount": 4,
-        "availableOptionsCount": 250,
-        "bestPick": {
-          "marketFamily": "Corners",
-          "periodLabel": "FT",
-          "selection": "Plus de 11.0 corners",
-          "odds": 1.52,
-          "impliedProbability": 66,
-          "radarConfidence": 78,
-          "isStatMarket": true,
-          "radarReason": "Actuel : 3 corners à la 11’ · Projection Radar FT : ~21.0"
-        }
-      },
-      "outcome": "lost",
-      "finalScore": "2 - 1",
-      "statResultLabel": "10 corners",
-      "settledAt": "2026-12-27T14:20:08.054Z"
-    },
-    "2026-12-27T14": {
-      "slotKey": "2026-12-27T14",
-      "slotStartIso": "2026-12-27T14:00:00.000Z",
-      "slotEndsAtIso": "2026-12-27T15:00:00.000Z",
-      "updatedAt": "2026-12-27T14:20:07.949Z",
-      "totalLiveScanned": 12,
-      "totalOptionsVerified": 5320,
-      "item": {
-        "matchId": 782902458,
-        "league": "Italie. Série B",
-        "homeTeam": "Catanzaro 1929",
-        "awayTeam": "Empoli",
-        "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/1996f7b5b38a7be05d474bed04e27fbe.png",
-        "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/3572.png",
-        "homeScore": 0,
-        "awayScore": 0,
-        "minute": 18,
-        "periodText": "1ère mi-temps",
-        "liveStats": {
-          "attacksHome": 19,
-          "attacksAway": 19,
-          "dangerousAttacksHome": 12,
-          "dangerousAttacksAway": 5,
-          "shotsOnTargetHome": 1,
-          "shotsOnTargetAway": 1,
-          "cornersHome": 1,
-          "cornersAway": 1,
-          "yellowCardsHome": 0,
-          "yellowCardsAway": 0,
-          "foulsHome": null,
-          "foulsAway": null
-        },
-        "availableFamilies": [
-          "Totaux buts",
-          "BTTS",
-          "1X2",
-          "Double Chance",
-          "Corners",
-          "Cartons jaunes"
-        ],
-        "availableFamiliesCount": 6,
-        "availableOptionsCount": 506,
-        "bestPick": {
-          "marketFamily": "Cartons jaunes",
-          "periodLabel": "FT",
-          "selection": "Moins de 4.5 cartons jaunes",
-          "odds": 1.41,
-          "impliedProbability": 71,
-          "radarConfidence": 78,
-          "isStatMarket": true,
-          "radarReason": "Actuel : 0 cartons jaunes à la 18’ · Projection Radar FT : ~1.6"
+        "kickoffUnix": 1798452000,
+        "isLive": false,
+        "marketCategory": "Total",
+        "selection": "+1.673",
+        "odds": 1.67,
+        "confidence": 82,
+        "rationale": "Match de WKBL féminin entre Bucheon Hana Bank et Samsung Life Blueminx avec une tendance offensive prononcée favorisant le dépassement de la ligne.",
+        "rawMatch": {
+          "I": 782965053,
+          "SI": 3,
+          "SN": "Basketball",
+          "L": "Corée du Sud. WKBL. Femmes",
+          "LE": "South Korea. WKBL. Women",
+          "O1": "Bucheon Hana Bank (Femmes)",
+          "O2": "Samsung Life Blueminx (Femmes)",
+          "O1E": "Bucheon Hana Bank (Women)",
+          "O2E": "Samsung Life Blueminx (Women)",
+          "O1IMG": [
+            "c9e648e2eb2eced3187ec0b7ce5364bb.png"
+          ],
+          "O2IMG": [
+            "0816189f0c1251a043d0023b6e141941.png"
+          ],
+          "S": 1798452000,
+          "WP": {
+            "P1": 0.53,
+            "P2": 0.47
+          },
+          "E": [
+            {
+              "T": 8,
+              "P": 2.5,
+              "C": 1.621,
+              "CV": "1.621",
+              "G": 2,
+              "CE": 1
+            },
+            {
+              "T": 9,
+              "P": 134.5,
+              "C": 1.673,
+              "CV": "1.673",
+              "G": 17,
+              "CE": 1
+            },
+            {
+              "T": 12,
+              "P": 68.5,
+              "C": 1.675,
+              "CV": "1.675",
+              "G": 15,
+              "CE": 1
+            },
+            {
+              "T": 14,
+              "P": 67.5,
+              "C": 1.692,
+              "CV": "1.692",
+              "G": 62,
+              "CE": 1
+            },
+            {
+              "T": 3827,
+              "P": 134.25,
+              "C": 1.715,
+              "CV": "1.715",
+              "G": 99,
+              "CE": 1
+            },
+            {
+              "T": 13,
+              "P": 67.5,
+              "C": 1.751,
+              "CV": "1.751",
+              "G": 62,
+              "CE": 1
+            },
+            {
+              "T": 11,
+              "P": 68.5,
+              "C": 1.773,
+              "CV": "1.773",
+              "G": 15,
+              "CE": 1
+            },
+            {
+              "T": 401,
+              "C": 1.78,
+              "CV": "1.78",
+              "G": 101
+            },
+            {
+              "T": 10,
+              "P": 134.5,
+              "C": 1.828,
+              "CV": "1.828",
+              "G": 17,
+              "CE": 1
+            },
+            {
+              "T": 3653,
+              "C": 1.84,
+              "CV": "1.84",
+              "G": 2766
+            },
+            {
+              "T": 3828,
+              "P": 134.25,
+              "C": 1.918,
+              "CV": "1.918",
+              "G": 99,
+              "CE": 1
+            },
+            {
+              "T": 7,
+              "P": -2.5,
+              "C": 1.939,
+              "CV": "1.939",
+              "G": 2,
+              "CE": 1
+            },
+            {
+              "T": 402,
+              "C": 1.97,
+              "CV": "1.97",
+              "G": 101
+            },
+            {
+              "T": 3655,
+              "C": 2.05,
+              "CV": "2.05",
+              "G": 2766
+            },
+            {
+              "T": 3654,
+              "C": 13.7,
+              "CV": "13.7",
+              "G": 2766
+            }
+          ]
         }
       }
     }
   },
+  "vipPackAutoPaused": true,
+  "vipHistoryClearedAt": "2026-12-28T09:01:32.768Z",
+  "vipEliteDailyPicks": {},
+  "vipEliteTomorrowSnapshots": {},
+  "vipEliteRadarDaily": {
+    "2026-12-28": {
+      "version": 1,
+      "dateKey": "2026-12-28",
+      "status": "ready",
+      "generatedAt": "2026-12-28T09:43:44.599Z",
+      "lockedForDay": true,
+      "maxPicks": 10,
+      "authorizedCountriesCount": 16,
+      "authorizedCountries": [
+        {
+          "id": "en",
+          "country": "Angleterre",
+          "shortLabel": "Premier League",
+          "countryCode": "EN"
+        },
+        {
+          "id": "es",
+          "country": "Espagne",
+          "shortLabel": "La Liga",
+          "countryCode": "ES"
+        },
+        {
+          "id": "it",
+          "country": "Italie",
+          "shortLabel": "Serie A",
+          "countryCode": "IT"
+        },
+        {
+          "id": "de",
+          "country": "Allemagne",
+          "shortLabel": "Bundesliga",
+          "countryCode": "DE"
+        },
+        {
+          "id": "fr",
+          "country": "France",
+          "shortLabel": "Ligue 1",
+          "countryCode": "FR"
+        },
+        {
+          "id": "pt",
+          "country": "Portugal",
+          "shortLabel": "Portugal",
+          "countryCode": "PT"
+        },
+        {
+          "id": "nl",
+          "country": "Pays-Bas",
+          "shortLabel": "Eredivisie",
+          "countryCode": "NL"
+        },
+        {
+          "id": "be",
+          "country": "Belgique",
+          "shortLabel": "Belgique",
+          "countryCode": "BE"
+        },
+        {
+          "id": "tr",
+          "country": "Turquie",
+          "shortLabel": "Süper Lig",
+          "countryCode": "TR"
+        },
+        {
+          "id": "at",
+          "country": "Autriche",
+          "shortLabel": "Autriche",
+          "countryCode": "AT"
+        },
+        {
+          "id": "dk",
+          "country": "Danemark",
+          "shortLabel": "Danemark",
+          "countryCode": "DK"
+        },
+        {
+          "id": "no",
+          "country": "Norvège",
+          "shortLabel": "Norvège",
+          "countryCode": "NO"
+        },
+        {
+          "id": "br",
+          "country": "Brésil",
+          "shortLabel": "Brésil",
+          "countryCode": "BR"
+        },
+        {
+          "id": "ar",
+          "country": "Argentine",
+          "shortLabel": "Argentine",
+          "countryCode": "AR"
+        },
+        {
+          "id": "ml",
+          "country": "Mali",
+          "shortLabel": "Mali",
+          "countryCode": "ML"
+        },
+        {
+          "id": "sc",
+          "country": "Écosse",
+          "shortLabel": "Écosse",
+          "countryCode": "SC"
+        }
+      ],
+      "matchedLeagues": [
+        "Allemagne. 2. Bundesliga",
+        "Allemagne. Bundesliga",
+        "Angleterre. Championship",
+        "Angleterre. Premier League",
+        "Autriche. Bundesliga",
+        "Belgique. Jupiler Pro League",
+        "Championnat d'Écosse. Première Ligue",
+        "Championnat de Turquie. Süper Lig",
+        "Championnat du Danemark. Superliga",
+        "Championnat du Mali. Première Division",
+        "Championnat du Portugal. Segunda Liga",
+        "Écosse. Championship",
+        "Espagne. Division 2",
+        "Espagne. La Liga",
+        "France. Ligue 1",
+        "France. Ligue 2",
+        "Pays-Bas. Eerste Divisie",
+        "Pays-Bas. Eredivisie",
+        "Portugal. Primeira Liga"
+      ],
+      "totalFixturesFoundToday": 6,
+      "totalOptionsVerified": 186,
+      "excludedUnverifiedMarkets": [
+        "Remplaçant marque (Oui/Non) — non exposé dans le flux public 1xBet"
+      ],
+      "mirrorUsed": "https://1xbit.com",
+      "picks": [
+        {
+          "matchId": 782969968,
+          "fixtureKey": "2026-12-28:stade malien|as kayes",
+          "countryId": "ml",
+          "country": "Mali",
+          "countryCode": "ML",
+          "league": "Championnat du Mali. Première Division",
+          "champId": 596117,
+          "homeTeam": "Stade Malien",
+          "awayTeam": "AS Kayes",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/156397.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/fdba7f714c99e4c1bf99bb4e6a102d2b.png",
+          "kickoffUnix": 1798473600,
+          "kickoffIso": "2026-12-28T16:00:00.000Z",
+          "marketFamily": "total_ft",
+          "marketLabel": "Total buts",
+          "groupId": 17,
+          "typeId": 9,
+          "param": 1.5,
+          "selection": "Plus de 1.5 buts (Match)",
+          "odds": 1.28,
+          "impliedProbability": 0.7064,
+          "radarConfidence": 71,
+          "radarReason": "Ligne 1.5 ouverte et vérifiée sur 1xBet (Match, proba. 71 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 31,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 782969971,
+          "fixtureKey": "2026-12-28:cs bamako|afrique football elite",
+          "countryId": "ml",
+          "country": "Mali",
+          "countryCode": "ML",
+          "league": "Championnat du Mali. Première Division",
+          "champId": 596117,
+          "homeTeam": "CS Bamako",
+          "awayTeam": "Afrique Football Elite",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/a4f6afeb266b48be640795228c081240.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/ce70214d53d26ca6662d3f1eb04a4be6.png",
+          "kickoffUnix": 1798482600,
+          "kickoffIso": "2026-12-28T18:30:00.000Z",
+          "marketFamily": "team1_total",
+          "marketLabel": "Total Équipe 1",
+          "groupId": 15,
+          "typeId": 11,
+          "param": 0.5,
+          "selection": "Plus de 0.5 buts (CS Bamako)",
+          "odds": 1.28,
+          "impliedProbability": 0.7111,
+          "radarConfidence": 71,
+          "radarReason": "Ligne 0.5 ouverte et vérifiée sur 1xBet (CS Bamako, proba. 71 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 31,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 781476725,
+          "fixtureKey": "2026-12-28:gil vicente|arouca",
+          "countryId": "pt",
+          "country": "Portugal",
+          "countryCode": "PT",
+          "league": "Portugal. Primeira Liga",
+          "champId": 3007689,
+          "homeTeam": "Gil Vicente",
+          "awayTeam": "Arouca",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/ea02a26010c00c39c0b8b13c95c35fe1.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/4526.png",
+          "kickoffUnix": 1798483500,
+          "kickoffIso": "2026-12-28T18:45:00.000Z",
+          "marketFamily": "team2_total",
+          "marketLabel": "Total Équipe 2",
+          "groupId": 62,
+          "typeId": 14,
+          "param": 1.5,
+          "selection": "Moins de 1.5 buts (Arouca)",
+          "odds": 1.29,
+          "impliedProbability": 0.7114,
+          "radarConfidence": 71,
+          "radarReason": "Ligne 1.5 ouverte et vérifiée sur 1xBet (Arouca, proba. 71 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 33,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 781476728,
+          "fixtureKey": "2026-12-28:porto|nacional da madeira",
+          "countryId": "pt",
+          "country": "Portugal",
+          "countryCode": "PT",
+          "league": "Portugal. Primeira Liga",
+          "champId": 3007689,
+          "homeTeam": "Porto",
+          "awayTeam": "Nacional da Madeira",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/7e76126457c6bed3a1e67a6fc7bb1bdb.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/38c464fc15334bda048f03c7bef7761a.png",
+          "kickoffUnix": 1798490700,
+          "kickoffIso": "2026-12-28T20:45:00.000Z",
+          "marketFamily": "total_ft",
+          "marketLabel": "Total buts",
+          "groupId": 17,
+          "typeId": 9,
+          "param": 2.5,
+          "selection": "Plus de 2.5 buts (Match)",
+          "odds": 1.331,
+          "impliedProbability": 0.7062,
+          "radarConfidence": 71,
+          "radarReason": "Ligne 2.5 ouverte et vérifiée sur 1xBet (Match, proba. 71 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 28,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 781476722,
+          "fixtureKey": "2026-12-28:maritimo|braga",
+          "countryId": "pt",
+          "country": "Portugal",
+          "countryCode": "PT",
+          "league": "Portugal. Primeira Liga",
+          "champId": 3007689,
+          "homeTeam": "Marítimo",
+          "awayTeam": "Braga",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/86de181fe0c00bbccfb9846b2a134f4a.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/4498.png",
+          "kickoffUnix": 1798480800,
+          "kickoffIso": "2026-12-28T18:00:00.000Z",
+          "marketFamily": "total_1h",
+          "marketLabel": "1ère MT Total",
+          "groupId": 17,
+          "typeId": 9,
+          "param": 0.5,
+          "selection": "Plus de 0.5 buts (1ère MT)",
+          "odds": 1.31,
+          "impliedProbability": 0.7016,
+          "radarConfidence": 70,
+          "radarReason": "Ligne 0.5 ouverte et vérifiée sur 1xBet (1ère MT, proba. 70 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 32,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 782967820,
+          "fixtureKey": "2026-12-28:djoliba ac bamako|as bakaridjan",
+          "countryId": "ml",
+          "country": "Mali",
+          "countryCode": "ML",
+          "league": "Championnat du Mali. Première Division",
+          "champId": 596117,
+          "homeTeam": "Djoliba AC Bamako",
+          "awayTeam": "AS Bakaridjan",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/51713.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/284547.png",
+          "kickoffUnix": 1798473600,
+          "kickoffIso": "2026-12-28T16:00:00.000Z",
+          "marketFamily": "total_2h",
+          "marketLabel": "2ème MT Total",
+          "groupId": 17,
+          "typeId": 10,
+          "param": 1.5,
+          "selection": "Moins de 1.5 buts (2ème MT)",
+          "odds": 1.48,
+          "impliedProbability": 0.6126,
+          "radarConfidence": 63,
+          "radarReason": "Ligne 1.5 ouverte et vérifiée sur 1xBet (2ème MT, proba. 61 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 31,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        }
+      ],
+      "shortfallNote": "6 / 10 matchs qualifiés aujourd'hui : seuls les vrais matchs programmés dans les 16 championnats autorisés sont retenus."
+    },
+    "2026-12-29": {
+      "version": 1,
+      "dateKey": "2026-12-29",
+      "status": "ready",
+      "generatedAt": "2026-12-28T10:33:52.614Z",
+      "lockedForDay": true,
+      "maxPicks": 10,
+      "authorizedCountriesCount": 16,
+      "authorizedCountries": [
+        {
+          "id": "en",
+          "country": "Angleterre",
+          "shortLabel": "Premier League",
+          "countryCode": "EN"
+        },
+        {
+          "id": "es",
+          "country": "Espagne",
+          "shortLabel": "La Liga",
+          "countryCode": "ES"
+        },
+        {
+          "id": "it",
+          "country": "Italie",
+          "shortLabel": "Serie A",
+          "countryCode": "IT"
+        },
+        {
+          "id": "de",
+          "country": "Allemagne",
+          "shortLabel": "Bundesliga",
+          "countryCode": "DE"
+        },
+        {
+          "id": "fr",
+          "country": "France",
+          "shortLabel": "Ligue 1",
+          "countryCode": "FR"
+        },
+        {
+          "id": "pt",
+          "country": "Portugal",
+          "shortLabel": "Portugal",
+          "countryCode": "PT"
+        },
+        {
+          "id": "nl",
+          "country": "Pays-Bas",
+          "shortLabel": "Eredivisie",
+          "countryCode": "NL"
+        },
+        {
+          "id": "be",
+          "country": "Belgique",
+          "shortLabel": "Belgique",
+          "countryCode": "BE"
+        },
+        {
+          "id": "tr",
+          "country": "Turquie",
+          "shortLabel": "Süper Lig",
+          "countryCode": "TR"
+        },
+        {
+          "id": "at",
+          "country": "Autriche",
+          "shortLabel": "Autriche",
+          "countryCode": "AT"
+        },
+        {
+          "id": "dk",
+          "country": "Danemark",
+          "shortLabel": "Danemark",
+          "countryCode": "DK"
+        },
+        {
+          "id": "no",
+          "country": "Norvège",
+          "shortLabel": "Norvège",
+          "countryCode": "NO"
+        },
+        {
+          "id": "br",
+          "country": "Brésil",
+          "shortLabel": "Brésil",
+          "countryCode": "BR"
+        },
+        {
+          "id": "ar",
+          "country": "Argentine",
+          "shortLabel": "Argentine",
+          "countryCode": "AR"
+        },
+        {
+          "id": "ml",
+          "country": "Mali",
+          "shortLabel": "Mali",
+          "countryCode": "ML"
+        },
+        {
+          "id": "sc",
+          "country": "Écosse",
+          "shortLabel": "Écosse",
+          "countryCode": "SC"
+        }
+      ],
+      "matchedLeagues": [
+        "Allemagne. 2. Bundesliga",
+        "Allemagne. Bundesliga",
+        "Angleterre. Championship",
+        "Angleterre. Premier League",
+        "Autriche. Bundesliga",
+        "Belgique. Jupiler Pro League",
+        "Championnat d'Écosse. Première Ligue",
+        "Championnat de Turquie. Süper Lig",
+        "Championnat du Danemark. Superliga",
+        "Championnat du Mali. Première Division",
+        "Championnat du Portugal. Segunda Liga",
+        "Écosse. Championship",
+        "Espagne. Division 2",
+        "Espagne. La Liga",
+        "France. Ligue 1",
+        "France. Ligue 2",
+        "Pays-Bas. Eerste Divisie",
+        "Pays-Bas. Eredivisie",
+        "Portugal. Primeira Liga"
+      ],
+      "totalFixturesFoundToday": 18,
+      "totalOptionsVerified": 582,
+      "excludedUnverifiedMarkets": [
+        "Remplaçant marque (Oui/Non) — non exposé dans le flux public 1xBet"
+      ],
+      "mirrorUsed": "https://1xbit.com",
+      "picks": [
+        {
+          "matchId": 780597035,
+          "fixtureKey": "2026-12-29:hull city|leeds united",
+          "countryId": "en",
+          "country": "Angleterre",
+          "countryCode": "EN",
+          "league": "Angleterre. Premier League",
+          "champId": 88637,
+          "homeTeam": "Hull City",
+          "awayTeam": "Leeds United",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/715c2f5d95d5a5a03bdb4d4e11bbd696.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/8dafff7a4bc7ae83eb47335fae1bd0e9.png",
+          "kickoffUnix": 1798572600,
+          "kickoffIso": "2026-12-29T19:30:00.000Z",
+          "marketFamily": "total_ft",
+          "marketLabel": "Total buts",
+          "groupId": 17,
+          "typeId": 10,
+          "param": 3.5,
+          "selection": "Moins de 3.5 buts (Match)",
+          "odds": 1.292,
+          "impliedProbability": 0.7356,
+          "radarConfidence": 74,
+          "radarReason": "Ligne 3.5 ouverte et vérifiée sur 1xBet (Match, proba. 74 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 33,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 780997037,
+          "fixtureKey": "2026-12-29:everton|manchester city",
+          "countryId": "en",
+          "country": "Angleterre",
+          "countryCode": "EN",
+          "league": "Angleterre. Premier League",
+          "champId": 88637,
+          "homeTeam": "Everton",
+          "awayTeam": "Manchester City",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/1992.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/57060f6368da70fbdfff37cb4b0280a5.png",
+          "kickoffUnix": 1798575300,
+          "kickoffIso": "2026-12-29T20:15:00.000Z",
+          "marketFamily": "total_1h",
+          "marketLabel": "1ère MT Total",
+          "groupId": 17,
+          "typeId": 9,
+          "param": 0.5,
+          "selection": "Plus de 0.5 buts (1ère MT)",
+          "odds": 1.285,
+          "impliedProbability": 0.738,
+          "radarConfidence": 74,
+          "radarReason": "Ligne 0.5 ouverte et vérifiée sur 1xBet (1ère MT, proba. 74 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 32,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 781579483,
+          "fixtureKey": "2026-12-29:casa pia|famalicao",
+          "countryId": "pt",
+          "country": "Portugal",
+          "countryCode": "PT",
+          "league": "Portugal. Primeira Liga",
+          "champId": 3007689,
+          "homeTeam": "Casa Pia",
+          "awayTeam": "Famalicão",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/b258474167af382a206b7dcea58a6ca4.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/055bef0f2d45596855b73b6268dfb5fa.png",
+          "kickoffUnix": 1798569900,
+          "kickoffIso": "2026-12-29T18:45:00.000Z",
+          "marketFamily": "team2_total",
+          "marketLabel": "Total Équipe 2",
+          "groupId": 62,
+          "typeId": 13,
+          "param": 0.5,
+          "selection": "Plus de 0.5 buts (Famalicão)",
+          "odds": 1.3,
+          "impliedProbability": 0.7111,
+          "radarConfidence": 71,
+          "radarReason": "Ligne 0.5 ouverte et vérifiée sur 1xBet (Famalicão, proba. 71 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 33,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 782623553,
+          "fixtureKey": "2026-12-29:swansea city|queens park rangers",
+          "countryId": "en",
+          "country": "Angleterre",
+          "countryCode": "EN",
+          "league": "Angleterre. Championship",
+          "champId": 105759,
+          "homeTeam": "Swansea City",
+          "awayTeam": "Queens Park Rangers",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/2c78e4ea90e83b80382b628265b59d6f.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/1982.png",
+          "kickoffUnix": 1798573500,
+          "kickoffIso": "2026-12-29T19:45:00.000Z",
+          "marketFamily": "total_1h",
+          "marketLabel": "1ère MT Total",
+          "groupId": 17,
+          "typeId": 9,
+          "param": 0.5,
+          "selection": "Plus de 0.5 buts (1ère MT)",
+          "odds": 1.285,
+          "impliedProbability": 0.7148,
+          "radarConfidence": 71,
+          "radarReason": "Ligne 0.5 ouverte et vérifiée sur 1xBet (1ère MT, proba. 71 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 32,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 782624271,
+          "fixtureKey": "2026-12-29:southampton|west ham united",
+          "countryId": "en",
+          "country": "Angleterre",
+          "countryCode": "EN",
+          "league": "Angleterre. Championship",
+          "champId": 105759,
+          "homeTeam": "Southampton",
+          "awayTeam": "West Ham United",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/2006.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/1980.png",
+          "kickoffUnix": 1798575300,
+          "kickoffIso": "2026-12-29T20:15:00.000Z",
+          "marketFamily": "any_team_15",
+          "marketLabel": "1 équipe +1.5",
+          "groupId": 8931,
+          "typeId": 8788,
+          "param": 1.5,
+          "selection": "Au moins une équipe marque +1.5 — Oui",
+          "odds": 1.3,
+          "impliedProbability": 0.7079,
+          "radarConfidence": 71,
+          "radarReason": "Marché 1xBet vérifié : au moins une équipe dépasse 1.5 but (proba. 71 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 32,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 782624268,
+          "fixtureKey": "2026-12-29:millwall|portsmouth",
+          "countryId": "en",
+          "country": "Angleterre",
+          "countryCode": "EN",
+          "league": "Angleterre. Championship",
+          "champId": 105759,
+          "homeTeam": "Millwall",
+          "awayTeam": "Portsmouth",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/71fd6ff41ac20af342b98c88e603bb4f.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/9082e98e0a58543406ad32044c239125.png",
+          "kickoffUnix": 1798573500,
+          "kickoffIso": "2026-12-29T19:45:00.000Z",
+          "marketFamily": "team2_total",
+          "marketLabel": "Total Équipe 2",
+          "groupId": 62,
+          "typeId": 14,
+          "param": 1.5,
+          "selection": "Moins de 1.5 buts (Portsmouth)",
+          "odds": 1.32,
+          "impliedProbability": 0.7,
+          "radarConfidence": 70,
+          "radarReason": "Ligne 1.5 ouverte et vérifiée sur 1xBet (Portsmouth, proba. 70 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 33,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 782624259,
+          "fixtureKey": "2026-12-29:middlesbrough|bolton wanderers",
+          "countryId": "en",
+          "country": "Angleterre",
+          "countryCode": "EN",
+          "league": "Angleterre. Championship",
+          "champId": 105759,
+          "homeTeam": "Middlesbrough",
+          "awayTeam": "Bolton Wanderers",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/042f8824389c00ff56e24f8bc2af5218.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/51150cb69f7477d517947209c0387599.png",
+          "kickoffUnix": 1798573500,
+          "kickoffIso": "2026-12-29T19:45:00.000Z",
+          "marketFamily": "total_2h",
+          "marketLabel": "2ème MT Total",
+          "groupId": 17,
+          "typeId": 10,
+          "param": 2.5,
+          "selection": "Moins de 2.5 buts (2ème MT)",
+          "odds": 1.36,
+          "impliedProbability": 0.6746,
+          "radarConfidence": 69,
+          "radarReason": "Ligne 2.5 ouverte et vérifiée sur 1xBet (2ème MT, proba. 67 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 32,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 782624250,
+          "fixtureKey": "2026-12-29:norwich city|charlton athletic",
+          "countryId": "en",
+          "country": "Angleterre",
+          "countryCode": "EN",
+          "league": "Angleterre. Championship",
+          "champId": 105759,
+          "homeTeam": "Norwich City",
+          "awayTeam": "Charlton Athletic",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/1998.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/2046.png",
+          "kickoffUnix": 1798573500,
+          "kickoffIso": "2026-12-29T19:45:00.000Z",
+          "marketFamily": "1x2",
+          "marketLabel": "1X2",
+          "groupId": 1,
+          "typeId": 1,
+          "param": null,
+          "selection": "Norwich City gagne (1)",
+          "odds": 1.48,
+          "impliedProbability": 0.6319,
+          "radarConfidence": 65,
+          "radarReason": "Victoire domicile vérifiée sur le marché 1X2 1xBet (probabilité implicite 63 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 32,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 780598920,
+          "fixtureKey": "2026-12-29:tottenham hotspur|brighton hove albion",
+          "countryId": "en",
+          "country": "Angleterre",
+          "countryCode": "EN",
+          "league": "Angleterre. Premier League",
+          "champId": 88637,
+          "homeTeam": "Tottenham Hotspur",
+          "awayTeam": "Brighton & Hove Albion",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/f43494e928135fba48f87940577011ef.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/2026.png",
+          "kickoffUnix": 1798572600,
+          "kickoffIso": "2026-12-29T19:30:00.000Z",
+          "marketFamily": "any_team_15",
+          "marketLabel": "1 équipe +1.5",
+          "groupId": 8931,
+          "typeId": 8788,
+          "param": 1.5,
+          "selection": "Au moins une équipe marque +1.5 — Oui",
+          "odds": 1.48,
+          "impliedProbability": 0.6244,
+          "radarConfidence": 64,
+          "radarReason": "Marché 1xBet vérifié : au moins une équipe dépasse 1.5 but (proba. 62 %).",
+          "riskLevel": "faible",
+          "verifiedOptionsCount": 32,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        },
+        {
+          "matchId": 782624274,
+          "fixtureKey": "2026-12-29:watford|wolverhampton wanderers",
+          "countryId": "en",
+          "country": "Angleterre",
+          "countryCode": "EN",
+          "league": "Angleterre. Championship",
+          "champId": 105759,
+          "homeTeam": "Watford",
+          "awayTeam": "Wolverhampton Wanderers",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/2018.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/b991346416c107a8c1ee4f90f6f1fc02.png",
+          "kickoffUnix": 1798573500,
+          "kickoffIso": "2026-12-29T19:45:00.000Z",
+          "marketFamily": "team1_total",
+          "marketLabel": "Total Équipe 1",
+          "groupId": 15,
+          "typeId": 11,
+          "param": 0.5,
+          "selection": "Plus de 0.5 buts (Watford)",
+          "odds": 1.58,
+          "impliedProbability": 0.582,
+          "radarConfidence": 60,
+          "radarReason": "Ligne 0.5 ouverte et vérifiée sur 1xBet (Watford, proba. 58 %).",
+          "riskLevel": "modéré",
+          "verifiedOptionsCount": 32,
+          "verifiedMarketLabels": [
+            "1X2",
+            "Total buts",
+            "1ère MT Total",
+            "2ème MT Total",
+            "Total Équipe 1",
+            "Total Équipe 2",
+            "1 équipe +1.5"
+          ],
+          "mirrorUsed": "https://1xbit.com"
+        }
+      ],
+      "shortfallNote": null
+    }
+  },
+  "liveHourlySignalSlots": {},
   "userReviews": [],
   "vapidKeys": {
     "publicKey": "BKHtgt5_c54oRG8TYOzf8gOOK8I7tU2zctM9Jeh6JLggfZo8tfpJL8qZ57vNpz2r8AvTAzPInLLAjundVuo3ksQ",

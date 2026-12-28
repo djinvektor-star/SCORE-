@@ -83,6 +83,11 @@ import {
 } from './server/radarStore.ts';
 import { getVipEliteLiveSignals } from './server/liveSignalsService.ts';
 import {
+  ensureTodayVipEliteRadarPack,
+  ensureTomorrowVipEliteRadarPack,
+  maskVipEliteRadarPayload,
+} from './server/vipEliteRadarService.ts';
+import {
   buildDailyPackPushCopy,
   buildResultsPushCopy,
   getPublicVapidKey,
@@ -3335,6 +3340,120 @@ export function createApiApp(): express.Express {
     }
   });
 
+  // MelBet Promo Code PHA50 verification (ID + 2 required screenshots: inscription & 3000 CFA deposit profile)
+  app.post('/api/payments/verify-melbet-promo', async (req, res) => {
+    try {
+      const ctx = await resolveRequestContext(req);
+      const rawBodyPhone = typeof req.body?.accountPhone === 'string' ? req.body.accountPhone.trim() : '';
+      const rawHeaderPhone = typeof req.headers['x-phone-account'] === 'string' ? req.headers['x-phone-account'].trim() : '';
+      const suppliedPhone = rawBodyPhone || rawHeaderPhone;
+
+      if (suppliedPhone && !/@/.test(suppliedPhone)) {
+        const suppliedCheck = validatePhoneLabel(suppliedPhone);
+        if (!suppliedCheck.ok) {
+          res.status(400).json({ error: suppliedCheck.error });
+          return;
+        }
+        if (ctx.verifiedPhoneKey && suppliedCheck.phoneKey !== ctx.verifiedPhoneKey) {
+          res.status(403).json({
+            error: 'Le numéro de compte envoyé ne correspond pas à votre session WhatsApp connectée.',
+          });
+          return;
+        }
+      }
+
+      if (!ctx.verifiedPhoneKey && !ctx.firebaseUser && !ctx.verifiedEmail) {
+        res.status(401).json({
+          error: 'Veuillez connecter votre compte (WhatsApp ou e-mail) avant d’envoyer vos captures MelBet.',
+        });
+        return;
+      }
+
+      const rawId = typeof req.body?.melbetId === 'string' ? req.body.melbetId.trim() : '';
+      const cleanId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
+      const promoCode = 'PHA50';
+      const inscriptionImage =
+        typeof req.body?.inscriptionImageBase64 === 'string' ? req.body.inscriptionImageBase64 : '';
+      const depositImage =
+        typeof req.body?.depositImageBase64 === 'string' ? req.body.depositImageBase64 : '';
+
+      if (cleanId.length < 4 || cleanId.length > 32) {
+        res.status(400).json({
+          error: 'Numéro d’identifiant MelBet (ID) invalide (4 à 32 caractères).',
+        });
+        return;
+      }
+
+      if (!inscriptionImage.startsWith('data:image/') || inscriptionImage.length <= 100) {
+        res.status(400).json({
+          error: 'Veuillez joindre la Capture 1 (inscription MelBet avec le code promo PHA50 et votre ID).',
+        });
+        return;
+      }
+
+      if (!depositImage.startsWith('data:image/') || depositImage.length <= 100) {
+        res.status(400).json({
+          error: 'Veuillez joindre la Capture 2 (profil MelBet après premier dépôt de 3 000 CFA ou plus).',
+        });
+        return;
+      }
+
+      if (inscriptionImage.length > 2_500_000 || depositImage.length > 2_500_000) {
+        res.status(400).json({
+          error: 'L’une des captures est trop volumineuse après compression. Essayez une image plus légère.',
+        });
+        return;
+      }
+
+      if (isPaymentRefUsed('melbet', cleanId)) {
+        res.status(409).json({
+          error: 'Cet identifiant MelBet (ID) a déjà été soumis pour vérification.',
+        });
+        return;
+      }
+
+      const refKey = `melbet_${cleanId.toUpperCase()}`;
+      const nowIso = new Date().toISOString();
+      const bodyEmail = typeof req.body?.userEmail === 'string' ? req.body.userEmail.trim().slice(0, 160) : '';
+      const resolvedAccountPhone = ctx.accountPhone || suppliedPhone || ctx.userEmail || bodyEmail || ctx.subjectId;
+      const resolvedEmail = ctx.userEmail || bodyEmail || resolvedAccountPhone;
+      const aiSummary = `Vérification MelBet Code Promo ${promoCode} · ID ${cleanId} · Premier dépôt requis : 3 000 CFA minimum (2 captures reçues). En attente de validation manuelle par l’administrateur.`;
+
+      registerPaymentRef({
+        refKey,
+        provider: 'melbet',
+        promoCode,
+        reference: cleanId,
+        amountFcfa: 3000,
+        subjectId: ctx.subjectId,
+        accountPhone: resolvedAccountPhone,
+        email: resolvedEmail,
+        screenshotDataUrl: inscriptionImage,
+        secondScreenshotDataUrl: depositImage,
+        aiVerdict: 'pending_review',
+        aiConfidence: 100,
+        aiSummary,
+        status: 'en attente',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      res.json({
+        ok: true,
+        refKey,
+        provider: 'melbet',
+        promoCode,
+        reference: cleanId,
+        amountFcfa: 3000,
+        status: 'en attente',
+        aiSummary,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Erreur lors de l’envoi MelBet PHA50';
+      res.status(422).json({ error: message });
+    }
+  });
+
   // Admin endpoints (Firebase Auth ID token + verified admin email, admin phone token, or signed admin session required)
   app.get('/api/admin/overview', async (req, res) => {
     const adminUser = await resolveAdminFromReq(req);
@@ -3642,6 +3761,56 @@ export function createApiApp(): express.Express {
     }
   });
 
+  // VIP Élite Analyse Radar — 1x / 24h, Aujourd'hui & Demain, max 10 matchs réels vérifiés, 16 championnats dont Écosse
+  app.get('/api/vip-elite/radar-daily', async (req, res) => {
+    try {
+      const ctx = await resolveRequestContext(req);
+      const isTomorrow = String(req.query.day || '').toLowerCase() === 'tomorrow';
+      const { pack, cached } = isTomorrow
+        ? await ensureTomorrowVipEliteRadarPack(false)
+        : await ensureTodayVipEliteRadarPack(false);
+      res.json(
+        maskVipEliteRadarPayload({
+          pack,
+          cached,
+          isVip: ctx.isVip,
+          isAdmin: ctx.isAdmin,
+        })
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Impossible de charger l’analyse Radar VIP Élite.';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.post('/api/admin/vip-elite/radar-refresh', async (req, res) => {
+    const adminUser = await resolveAdminFromReq(req);
+    if (!adminUser || !adminUser.isAdmin) {
+      res.status(403).json({ error: 'Accès administrateur requis.' });
+      return;
+    }
+    try {
+      const rawDay = String(req.query.day || req.body?.day || '').toLowerCase();
+      const isTomorrow = rawDay === 'tomorrow';
+      const { pack } = isTomorrow
+        ? await ensureTomorrowVipEliteRadarPack(true)
+        : await ensureTodayVipEliteRadarPack(true);
+      res.json(
+        maskVipEliteRadarPayload({
+          pack,
+          cached: false,
+          isVip: true,
+          isAdmin: true,
+        })
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Échec de l’actualisation Radar VIP Élite.';
+      res.status(500).json({ error: message });
+    }
+  });
+
   // VIP Élite — Matchs de demain supprimés définitivement
   app.get('/api/vip-elite/tomorrow', async (_req, res) => {
     const tomorrowDateKey = new Date(Date.now() + 86400 * 1000).toISOString().slice(0, 10);
@@ -3654,19 +3823,37 @@ export function createApiApp(): express.Express {
     });
   });
 
-  // Live Signaux Radar: checks ALL open 1xBet live options via GetGameZip & returns 1 best market per live match
-  app.get('/api/vip-elite/live-signals', async (req, res) => {
-    try {
-      const ctx = await resolveRequestContext(req).catch(() => null);
-      const isVip = Boolean(ctx?.isVip || ctx?.isAdmin);
-      const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
-      const payload = await getVipEliteLiveSignals({ isVip, forceFresh });
-      res.json(payload);
-    } catch (err) {
-      res.status(502).json({
-        error: err instanceof Error ? err.message : 'Erreur lors du scan des signaux en direct.',
-      });
-    }
+  // Live Signaux supprimés — retourne un état vide immédiat
+  app.get('/api/vip-elite/live-signals', async (_req, res) => {
+    const now = new Date();
+    const slotStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), 0, 0, 0)
+    );
+    const slotEnd = new Date(slotStart.getTime() + 3600 * 1000);
+    const slotKey = slotStart.toISOString().slice(0, 13);
+    res.json({
+      updatedAt: now.toISOString(),
+      slotKey,
+      slotStartIso: slotStart.toISOString(),
+      slotEndsAtIso: slotEnd.toISOString(),
+      nextSlotInSec: Math.max(0, Math.floor((slotEnd.getTime() - now.getTime()) / 1000)),
+      isFrozen: false,
+      isRestricted: false,
+      restrictedUntilIso: null,
+      totalLiveScanned: 0,
+      totalOptionsVerified: 0,
+      cached: true,
+      signals: [],
+      history: [],
+      historySummary: {
+        total: 0,
+        won: 0,
+        lost: 0,
+        cancelled: 0,
+        pending: 0,
+        winRate: null,
+      },
+    });
   });
 
   // Avis & commentaires utilisateurs (VIP Élite & Prédiction Radar, 1 à 5 étoiles)
@@ -4020,7 +4207,8 @@ async function startServer() {
     const runDailyVipPackScheduler = async () => {
       try {
         await ensureTodayFreeDailyPicks(false);
-        await getVipEliteLiveSignals({ isVip: false, forceFresh: false }).catch(() => null);
+        await ensureTodayVipEliteRadarPack(false).catch(() => null);
+        await ensureTomorrowVipEliteRadarPack(false).catch(() => null);
         const schedule = getVipScheduleInfo();
         if (!getVipPackAutoPaused() && schedule.isReleasedTime && !getVipDailyPack(schedule.dateKey)) {
           await ensureTodayVipDailyPack(false);

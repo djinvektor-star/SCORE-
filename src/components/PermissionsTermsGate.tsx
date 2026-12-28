@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Bell, CheckCircle2, FileText, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Bell, CheckCircle2, FileText, PlayCircle, ShieldCheck, AlertCircle } from 'lucide-react';
 import { subscribeToWebPush } from '../lib/webPushClient';
+import { RadarGuideVideo } from './RadarGuideVideo';
 
 interface PermissionsTermsGateProps {
   apiHeaders?: Record<string, string>;
@@ -27,6 +28,7 @@ export function PermissionsTermsGate({
   );
   const [requestingNotif, setRequestingNotif] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [showVideoGuide, setShowVideoGuide] = useState(false);
 
   const handleRequestNotifications = async () => {
     setStatusMessage(null);
@@ -96,6 +98,15 @@ export function PermissionsTermsGate({
             Avant d’ouvrir l’interface Radar Match, veuillez valider les autorisations et conditions ci-dessous.
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowVideoGuide(true)}
+          className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl border border-cyan-500/40 bg-cyan-500/10 hover:bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+        >
+          <PlayCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Regarder la vidéo guide Radar &amp; Conditions (1:48)</span>
+        </button>
 
         <div className="space-y-3">
           {/* Conditions & +18 */}
@@ -185,6 +196,23 @@ export function PermissionsTermsGate({
           Accepter et ouvrir l’application
         </button>
       </div>
+
+      {showVideoGuide && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Guide vidéo Radar Match et Conditions"
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-3xl bg-white dark:bg-[#0B172E] border border-blue-200 dark:border-blue-500/30 rounded-2xl p-4 sm:p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <RadarGuideVideo
+              compact
+              autoStart
+              onClose={() => setShowVideoGuide(false)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

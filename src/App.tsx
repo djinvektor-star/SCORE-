@@ -80,6 +80,7 @@ import { OnboardingCarousel } from './components/OnboardingCarousel';
 import { PermissionsTermsGate } from './components/PermissionsTermsGate';
 import { PhoneAccountGate, type EmailAuthSubmitPayload } from './components/PhoneAccountGate';
 import { PlansView } from './components/PlansView';
+import { RadarGuideVideo } from './components/RadarGuideVideo';
 import { SettingsAdminView } from './components/SettingsAdminView';
 import { TechShowcaseSection } from './components/TechShowcaseSection';
 import { UpcomingFeedTable } from './components/UpcomingFeedTable';
@@ -3992,6 +3993,8 @@ export default function App() {
               />
             )}
 
+            <RadarGuideVideo />
+
             <TechShowcaseSection
               onOpenNews={() => setActiveTab('news')}
               onOpenPlans={() => setActiveTab('plans')}
@@ -4080,7 +4083,7 @@ export default function App() {
             userPayments={mergedUserPayments}
             onVipActivated={handleVipActivated}
             onPaymentSubmitted={async () => {
-              await Promise.all([fetchMyServerPayments(), refreshVipStatus(), fetchVipDailyPack(true)]);
+              await Promise.all([fetchMyServerPayments(), refreshVipStatus()]);
             }}
             onSubmitFirestorePayment={handleSubmitFirestorePayment}
             onOpenSettings={() => setActiveTab('settings')}

@@ -737,7 +737,13 @@ export function SettingsAdminView({
       map.set(
         p.refKey,
         existing
-          ? { ...existing, ...p, screenshotDataUrl: p.screenshotDataUrl || existing.screenshotDataUrl }
+          ? {
+              ...existing,
+              ...p,
+              screenshotDataUrl: p.screenshotDataUrl || existing.screenshotDataUrl,
+              secondScreenshotDataUrl: p.secondScreenshotDataUrl || existing.secondScreenshotDataUrl,
+              promoCode: p.promoCode || existing.promoCode,
+            }
           : p
       );
     }
@@ -2033,13 +2039,41 @@ export function SettingsAdminView({
             </div>
 
             {previewPayment.screenshotDataUrl ? (
-              <div className="rounded-xl overflow-hidden border border-blue-200 dark:border-blue-500/20 bg-slate-950 flex items-center justify-center max-h-[60vh]">
-                <img
-                  src={previewPayment.screenshotDataUrl}
-                  alt={`Capture paiement ${previewPayment.reference}`}
-                  referrerPolicy="no-referrer"
-                  className="max-h-[60vh] w-auto object-contain"
-                />
+              <div
+                className={`grid gap-3 ${
+                  previewPayment.secondScreenshotDataUrl ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
+                <div className="space-y-1">
+                  {previewPayment.secondScreenshotDataUrl && (
+                    <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Capture 1 · Inscription {previewPayment.promoCode ? `(${previewPayment.promoCode})` : ''}
+                    </div>
+                  )}
+                  <div className="rounded-xl overflow-hidden border border-blue-200 dark:border-blue-500/20 bg-slate-950 flex items-center justify-center max-h-[60vh]">
+                    <img
+                      src={previewPayment.screenshotDataUrl}
+                      alt={`Capture 1 ${previewPayment.reference}`}
+                      referrerPolicy="no-referrer"
+                      className="max-h-[60vh] w-auto object-contain"
+                    />
+                  </div>
+                </div>
+                {previewPayment.secondScreenshotDataUrl && (
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Capture 2 · Profil après dépôt
+                    </div>
+                    <div className="rounded-xl overflow-hidden border border-blue-200 dark:border-blue-500/20 bg-slate-950 flex items-center justify-center max-h-[60vh]">
+                      <img
+                        src={previewPayment.secondScreenshotDataUrl}
+                        alt={`Capture 2 ${previewPayment.reference}`}
+                        referrerPolicy="no-referrer"
+                        className="max-h-[60vh] w-auto object-contain"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="p-6 rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/15 text-center space-y-1.5">

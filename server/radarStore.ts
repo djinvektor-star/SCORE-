@@ -50,7 +50,7 @@ export interface VipGrantRecord {
   plan: 'vip_premium_30d';
   active: boolean;
   expiresAtMs: number;
-  source: 'code' | 'wave' | 'moov' | 'admin';
+  source: 'code' | 'wave' | 'moov' | 'melbet' | 'admin';
   label?: string;
   updatedAt: string;
 }
@@ -73,13 +73,15 @@ export interface ExtraVipCodeRecord {
 
 export interface UsedPaymentRefRecord {
   refKey: string;
-  provider: 'wave' | 'moov';
+  provider: 'wave' | 'moov' | 'melbet';
+  promoCode?: string;
   reference: string;
   amountFcfa: number;
   subjectId: string;
   accountPhone?: string;
   email?: string;
   screenshotDataUrl?: string;
+  secondScreenshotDataUrl?: string;
   aiVerdict: 'verified' | 'pending_review' | 'rejected';
   aiConfidence: number;
   aiSummary: string;
@@ -391,6 +393,7 @@ export interface ServerStoreData {
   vipHistoryClearedAt?: string | null;
   vipEliteDailyPicks?: Record<string, VipEliteDailyPackRecord>;
   vipEliteTomorrowSnapshots?: Record<string, unknown>;
+  vipEliteRadarDaily?: Record<string, VipEliteRadarDailyPackRecord>;
   liveHourlySignalSlots?: Record<string, unknown>;
   userReviews?: UserReviewRecord[];
   vapidKeys?: VapidKeysRecord | null;
@@ -618,6 +621,63 @@ export interface VipEliteDailyPackRecord {
   excludedLowOddsCount?: number;
 }
 
+export type VipEliteRadarMarketFamily =
+  | '1x2'
+  | 'total_ft'
+  | 'total_1h'
+  | 'total_2h'
+  | 'team1_total'
+  | 'team2_total'
+  | 'any_team_15';
+
+export interface VipEliteRadarPickRecord {
+  matchId: number;
+  fixtureKey: string;
+  countryId: string;
+  country: string;
+  countryCode: string;
+  league: string;
+  champId: number;
+  homeTeam: string;
+  awayTeam: string;
+  homeLogo: string | null;
+  awayLogo: string | null;
+  kickoffUnix: number;
+  kickoffIso: string;
+  marketFamily: VipEliteRadarMarketFamily;
+  marketLabel: string;
+  groupId: number;
+  typeId: number;
+  param: number | null;
+  selection: string;
+  odds: number;
+  impliedProbability: number;
+  radarConfidence: number;
+  radarReason: string;
+  riskLevel: 'faible' | 'modéré' | 'élevé';
+  verifiedOptionsCount: number;
+  verifiedMarketLabels: string[];
+  mirrorUsed: string;
+}
+
+export interface VipEliteRadarDailyPackRecord {
+  version: number;
+  dateKey: string;
+  status: 'ready' | 'no_matches_today';
+  generatedAt: string;
+  lockedForDay: boolean;
+  maxPicks: number;
+  authorizedCountriesCount: number;
+  authorizedCountries: Array<{ id: string; country: string; shortLabel: string; countryCode: string }>;
+  matchedLeagues: string[];
+  totalFixturesFoundToday: number;
+  totalOptionsVerified: number;
+  excludedUnverifiedMarkets: string[];
+  mirrorUsed: string;
+  picks: VipEliteRadarPickRecord[];
+  shortfallNote: string | null;
+}
+
 const DEFAULT_STORE: ServerStoreData = {
   vipGrants: {},
   extraCodes: [],
@@ -638,6 +698,7 @@ const DEFAULT_STORE: ServerStoreData = {
   vipHistoryClearedAt: null,
   vipEliteDailyPicks: {},
   vipEliteTomorrowSnapshots: {},
+  vipEliteRadarDaily: {},
   liveHourlySignalSlots: {},
   userReviews: [],
   vapidKeys: null,
@@ -683,6 +744,7 @@ function loadStore(): ServerStoreData {
         vipHistoryClearedAt: typeof parsed.vipHistoryClearedAt === 'string' ? parsed.vipHistoryClearedAt : null,
         vipEliteDailyPicks: parsed.vipEliteDailyPicks ?? {},
         vipEliteTomorrowSnapshots: parsed.vipEliteTomorrowSnapshots ?? {},
+        vipEliteRadarDaily: parsed.vipEliteRadarDaily ?? {},
         liveHourlySignalSlots: parsed.liveHourlySignalSlots ?? {},
         userReviews: Array.isArray(parsed.userReviews) ? parsed.userReviews : [],
         vapidKeys: parsed.vapidKeys ?? null,
@@ -698,7 +760,9 @@ function loadStore(): ServerStoreData {
         Object.keys(memoryStore.vipDailyPacks ?? {}).length > 0 ||
         Object.keys(memoryStore.vipEliteDailyPicks ?? {}).length > 0 ||
         Object.keys(memoryStore.vipEliteTomorrowSnapshots ?? {}).length > 0 ||
-        Object.keys(memoryStore.vipHistoryEntries ?? {}).length > 0;
+        Object.keys(memoryStore.vipHistoryEntries ?? {}).length > 0 ||
+        Object.keys(memoryStore.autoSignals ?? {}).length > 0 ||
+        Object.keys(memoryStore.liveHourlySignalSlots ?? {}).length > 0;
       if (hasStalePreMatch) {
         memoryStore.vipDailyPacks = {};
         memoryStore.vipEliteDailyPicks = {};
@@ -706,6 +770,7 @@ function loadStore(): ServerStoreData {
         memoryStore.vipHistoryEntries = {};
         memoryStore.autoSignals = {};
         memoryStore.signalSlots = {};
+        memoryStore.liveHourlySignalSlots = {};
         memoryStore.vipPackAutoPaused = true;
         memoryStore.signalsAutoUpdateEnabled = false;
         memoryStore.vipHistoryClearedAt = new Date().toISOString();
@@ -1772,7 +1837,7 @@ export function activateVipWithCode(
 
 export function grantVipToSubject(
   subjectId: string,
-  source: 'wave' | 'moov' | 'admin',
+  source: 'wave' | 'moov' | 'melbet' | 'admin',
   durationDays = 30,
   label = 'VIP-ADMIN'
 ) {
@@ -1970,7 +2035,7 @@ export function consumeFreeMatchQuota(
   return buildSnapshot(true);
 }
 
-export function isPaymentRefUsed(provider: 'wave' | 'moov', reference: string): boolean {
+export function isPaymentRefUsed(provider: 'wave' | 'moov' | 'melbet', reference: string): boolean {
   const store = loadStore();
   const refKey = `${provider}_${reference.trim().toUpperCase()}`;
   return Boolean(store.paymentRefs[refKey]);
@@ -3614,6 +3679,7 @@ export function clearAllVipEliteData(): {
   store.vipHistoryEntries = {};
   store.autoSignals = {};
   store.signalSlots = {};
+  store.liveHourlySignalSlots = {};
   store.vipPackAutoPaused = true;
   store.signalsAutoUpdateEnabled = false;
   store.vipHistoryClearedAt = new Date().toISOString();
@@ -4026,6 +4092,23 @@ export function hasEmailAccount(email: string): boolean {
   return Boolean(findExistingEmailAccountKey(store, email));
 }
 
+export function getVipEliteRadarDailyPack(dateKey: string): VipEliteRadarDailyPackRecord | null {
+  const store = loadStore();
+  return store.vipEliteRadarDaily?.[dateKey] ?? null;
+}
 
-
-
+export function saveVipEliteRadarDailyPack(
+  pack: VipEliteRadarDailyPackRecord
+): VipEliteRadarDailyPackRecord {
+  const store = loadStore();
+  if (!store.vipEliteRadarDaily) {
+    store.vipEliteRadarDaily = {};
+  }
+  store.vipEliteRadarDaily[pack.dateKey] = pack;
+  const keys = Object.keys(store.vipEliteRadarDaily).sort((a, b) => b.localeCompare(a));
+  for (const oldKey of keys.slice(30)) {
+    delete store.vipEliteRadarDaily[oldKey];
+  }
+  saveStore(store);
+  return pack;
+}

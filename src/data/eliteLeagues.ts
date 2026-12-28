@@ -33,7 +33,7 @@ export const ELITE_CHAMPIONSHIPS: readonly EliteChampionship[] = [
     countryCode: 'ES',
     countryMatch: /\b(espagne|spain)\b/i,
     div1Match: /la\s*liga(?!\s*2)|\bprimera\s*divisi[oó]n\b/i,
-    div2Match: /la\s*liga\s*2|\bsegunda\s*divisi[oó]n\b|hypermotion/i,
+    div2Match: /la\s*liga\s*2|\bsegunda\s*divisi[oó]n\b|\bdivision\s*2\b|hypermotion/i,
     excludeMatch: /rfef|tercera|juvenil|f[eé]m|women|reserve|u\d{2}|coupe|copa|super\s*coupe/i,
   },
   {
@@ -184,15 +184,30 @@ export const ELITE_CHAMPIONSHIPS: readonly EliteChampionship[] = [
     div2Match: /deuxi[eè]me\s*division|ligue\s*2/i,
     excludeMatch: /f[eé]m|women|u\d{2}/i,
   },
+  {
+    id: 'sc',
+    label: 'Scottish Premiership',
+    shortLabel: 'Écosse',
+    country: 'Écosse',
+    countryCode: 'SC',
+    countryMatch: /(?:^|[\s'’.,-])([eéEÉ]cosse|scotland|scottish)(?=$|[\s'’.,-])/i,
+    div1Match: /premi[eè]re\s*ligue|premier\s*league|premiership/i,
+    div2Match: /\bchampionship\b/i,
+    excludeMatch:
+      /league\s*one|league\s*two|ligue\s*1|ligue\s*2|highland|lowland|f[eé]m|women|u\d{2}|reserve|coupe|cup|statistique|alternatif/i,
+  },
 ];
 
 export const ELITE_CHAMPIONSHIP_BY_ID: Record<string, EliteChampionship> = Object.fromEntries(
   ELITE_CHAMPIONSHIPS.map((item) => [item.id, item])
 );
 
+const GLOBAL_ELITE_EXCLUDE = /statistique|alternatif|alternative|specials?|sp[eé]ciaux|matchs?\s*du\s*jour|duels?\s*de\s*joueurs|srl\b|simulated|cyber|e[- ]?sports?|fifa\b|volleyball|basket|hockey|handball|futsal|beach/i;
+
 export function matchEliteChampionshipId(leagueName: string): string | null {
   const raw = (leagueName || '').trim();
   if (!raw) return null;
+  if (GLOBAL_ELITE_EXCLUDE.test(raw)) return null;
   for (const rule of ELITE_CHAMPIONSHIPS) {
     if (!rule.countryMatch.test(raw)) continue;
     if (rule.excludeMatch && rule.excludeMatch.test(raw)) continue;

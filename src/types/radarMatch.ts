@@ -652,11 +652,13 @@ export interface PaymentRecord {
   email?: string;
   accountPhone?: string;
   subjectId?: string;
-  provider: 'wave' | 'moov';
+  provider: 'wave' | 'moov' | 'melbet';
+  promoCode?: string;
   recipientPhone?: string;
   amountFcfa: number;
   reference: string;
   screenshotDataUrl?: string;
+  secondScreenshotDataUrl?: string;
   aiVerdict: 'verified' | 'pending_review' | 'rejected';
   aiConfidence: number;
   aiSummary: string;

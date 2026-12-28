@@ -368,18 +368,22 @@ async function generateWithFallback<T>(
 ): Promise<T> {
   const now = Date.now();
   const deadlineMs = now + totalBudgetMs;
-  const attempts: Array<{ model: string; thinkingLevel: ThinkingLevel; delayMs: number }> =
-    now < hydrogenQuotaCooldownUntilMs
-      ? [
-          { model: 'gemini-helium', thinkingLevel: ThinkingLevel.LOW, delayMs: 0 },
-          { model: 'gemini-helium', thinkingLevel: ThinkingLevel.MINIMAL, delayMs: 120 },
-          { model: 'gemini-3.5-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL, delayMs: 120 },
-        ]
-      : [
-          { model: 'gemini-helium', thinkingLevel: ThinkingLevel.LOW, delayMs: 0 },
-          { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW, delayMs: 120 },
-          { model: 'gemini-3.5-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL, delayMs: 120 },
-        ];
+  const attempts: Array<{ model: string; thinkingLevel: ThinkingLevel; delayMs: number }> = [];
+  if (now >= hydrogenQuotaCooldownUntilMs) {
+    attempts.push({ model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW, delayMs: 0 });
+  }
+  attempts.push({
+    model: 'gemini-3.5-flash-lite',
+    thinkingLevel: ThinkingLevel.MINIMAL,
+    delayMs: attempts.length > 0 ? 100 : 0,
+  });
+  if (now >= heliumQuotaCooldownUntilMs) {
+    attempts.push({
+      model: 'gemini-helium',
+      thinkingLevel: ThinkingLevel.LOW,
+      delayMs: 100,
+    });
+  }
 
   let lastErr: unknown = null;
   let sawQuota429 = false;
@@ -401,14 +405,21 @@ async function generateWithFallback<T>(
     } catch (err) {
       lastErr = err;
       const msg = err instanceof Error ? err.message : String(err);
+      const isDaily = /per\s*day|daily|quotas?\s+gratuit|GenerateRequestsPerDay/i.test(msg);
+      if (/429|RESOURCE_EXHAUSTED/i.test(msg)) {
+        sawQuota429 = true;
+      }
+      if (
+        attempt.model === 'gemini-helium' &&
+        /429|RESOURCE_EXHAUSTED/i.test(msg)
+      ) {
+        heliumQuotaCooldownUntilMs = Date.now() + (isDaily ? 60 * 60 * 1000 : 2 * 60 * 1000);
+      }
       if (
         attempt.model === 'gemini-4-hydrogen' &&
         /429|503|504|RESOURCE_EXHAUSTED|UNAVAILABLE|high demand|timeout|aborted|abort|DEADLINE_EXCEEDED/i.test(msg)
       ) {
-        if (/429|RESOURCE_EXHAUSTED/i.test(msg)) {
-          sawQuota429 = true;
-        }
-        hydrogenQuotaCooldownUntilMs = Date.now() + 10 * 60 * 1000;
+        hydrogenQuotaCooldownUntilMs = Date.now() + (isDaily ? 60 * 60 * 1000 : 10 * 60 * 1000);
       }
       if (!isRetryableGeminiError(err)) {
         throw err;
@@ -422,7 +433,7 @@ async function generateWithFallback<T>(
     /503|504|UNAVAILABLE|DEADLINE_EXCEEDED/i.test(lastErr.message)
   ) {
     throw new Error(
-      '429 RESOURCE_EXHAUSTED: Quota gratuit quotidien atteint sur gemini-4-hydrogen et les modèles rapides sont temporairement surchargés.'
+      '429 RESOURCE_EXHAUSTED: Quota gratuit quotidien atteint sur les modèles Gemini principaux et les modèles rapides sont temporairement surchargés.'
     );
   }
   throw lastErr;
@@ -592,44 +603,40 @@ async function runHedgedMatchAnalysis(params: {
   });
 
   if (hasGemini) {
-    // Primary fast model (gemini-helium) runs first unless recently rate-limited;
-    // gemini-3.5-flash-lite serves as backup immediately on error or 12s stall.
-    if (Date.now() >= heliumQuotaCooldownUntilMs) {
+    // Route across healthy Gemini models:
+    // 1) gemini-4-hydrogen (best quality, primary at 0ms)
+    // 2) gemini-3.5-flash-lite (ultra-fast reliable hedge at 3.5s if primary stalls/errors)
+    // 3) gemini-helium (last resort at 12s, respecting daily quota cooldown)
+    const nowG = Date.now();
+    if (nowG >= hydrogenQuotaCooldownUntilMs) {
+      branches.push(
+        makeGeminiBranch(
+          'gemini-hydrogen-low',
+          'gemini-4-hydrogen',
+          'low',
+          'Intelligence Artificielle Gemini',
+          0,
+          true
+        )
+      );
+    }
+    branches.push(
+      makeGeminiBranch(
+        'gemini-flash-lite',
+        'gemini-3.5-flash-lite',
+        'minimal',
+        'Intelligence Artificielle Gemini (Flash Lite)',
+        branches.length === 0 ? 0 : 3500
+      )
+    );
+    if (nowG >= heliumQuotaCooldownUntilMs) {
       branches.push(
         makeGeminiBranch(
           'gemini-helium-low',
           'gemini-helium',
           'low',
           'Intelligence Artificielle Gemini',
-          0
-        )
-      );
-      branches.push(
-        makeGeminiBranch(
-          'gemini-flash-lite',
-          'gemini-3.5-flash-lite',
-          'minimal',
-          'Intelligence Artificielle Gemini (Flash Lite)',
           12000
-        )
-      );
-    } else {
-      branches.push(
-        makeGeminiBranch(
-          'gemini-flash-lite',
-          'gemini-3.5-flash-lite',
-          'minimal',
-          'Intelligence Artificielle Gemini (Flash Lite)',
-          0
-        )
-      );
-      branches.push(
-        makeGeminiBranch(
-          'gemini-helium-low',
-          'gemini-helium',
-          'low',
-          'Intelligence Artificielle Gemini',
-          15000
         )
       );
     }
@@ -760,6 +767,7 @@ async function runHedgedMatchAnalysis(params: {
             failedCount += 1;
             lastErr = err;
             const msg = err instanceof Error ? err.message : String(err);
+            console.warn(`[geminiService] Branch ${branch.id} failed:`, msg.slice(0, 220));
             if (/429|RESOURCE_EXHAUSTED|rate\s*limit/i.test(msg)) {
               sawQuota429 = true;
               const isDaily = /per\s*day|daily|quotas?\s+gratuit|GenerateRequestsPerDay/i.test(msg);
@@ -767,14 +775,15 @@ async function runHedgedMatchAnalysis(params: {
                 sawDailyQuota = true;
               }
               if (branch.id.startsWith('gemini-helium')) {
-                heliumQuotaCooldownUntilMs = Date.now() + (isDaily ? 30 * 60 * 1000 : 2 * 60 * 1000);
+                heliumQuotaCooldownUntilMs = Date.now() + (isDaily ? 60 * 60 * 1000 : 2 * 60 * 1000);
               }
             }
             if (
               branch.isHydrogen &&
               /429|500|503|504|RESOURCE_EXHAUSTED|UNAVAILABLE|high demand|timeout|aborted|abort|DEADLINE_EXCEEDED/i.test(msg)
             ) {
-              hydrogenQuotaCooldownUntilMs = Date.now() + 10 * 60 * 1000;
+              const isDaily = /per\s*day|daily|quotas?\s+gratuit|GenerateRequestsPerDay/i.test(msg);
+              hydrogenQuotaCooldownUntilMs = Date.now() + (isDaily ? 60 * 60 * 1000 : 10 * 60 * 1000);
             }
             // Launch the next queued hedge immediately when any branch fails fast
             while (nextPendingIndex < branches.length && started.has(nextPendingIndex)) {
@@ -1083,68 +1092,133 @@ ${
     stats: compact.stats,
   };
 
-  const prompt = `Analyze this real sports match strictly using SPORTING PERFORMANCE DATA and produce the complete Prédiction Gold breakdown in ${langLabel}.
-CRITICAL RULE (ALL SPORTS — Football, FIFA Virtuels, Basketball, Tennis, Hockey, etc.):
+  const sportIdNum = Number(compact.sportId ?? 1);
+  const sportNameLower = `${String(compact.sport || '')} ${String(compact.league || '')}`.toLowerCase();
+  const buildSportDetailedAnalysisGuide = (): string => {
+    if (isFifaVirtual || sportIdNum === 85 || sportIdNum === 40 || sportIdNum === 276) {
+      return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (FIFA Virtuel / Jeux Virtuels / SEGA Football):
+- Analyze match tempo, high-scoring variance, short-format momentum swings, and format-specific goal rates (${formatDisplayName(matchFormat)}).
+- Evaluate exact scoring thresholds per team ("Chaque équipe marque X+ buts"), total goals distribution, and comeback probability.
+- Compare recent form streaks and H2H goal averages closely (prioritize last 5–10 head-to-head results).
+- Do NOT mention real-world weather, stadium pitch, player injuries, transfers, corners, cards, or fouls.`;
+    }
+    if (sportIdNum === 3 || sportIdNum === 91 || matchFormat === 'basketball' || /basket/i.test(sportNameLower)) {
+      return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (Basketball / Basketball Virtuel):
+- Analyze offensive/defensive efficiency, pace/possessions, scoring margins per quarter (Q1–Q4 & 1ère MT), and team rebounding/perimeter rhythm if in telemetry.
+- Frame totalGoalsPick as **Total points match (Plus/Moins de X.5 pts)**, handicapPick as **Handicap points (±X.5)**, bttsPick as **Les deux équipes atteignent X pts / Écart serré (Oui/Non)**, and firstHalfTotalGoals as **1ère MT Total points**.
+- Estimate realistic basketball final score (e.g. "108 - 102" or "84 - 79") and half-time score coherent with live score/quarter.
+- Do NOT write football terms like corners, cartons jaunes, coup franc, or tête. Frame keyDuel around scoring/playmaking leaders or key positional matchups.`;
+    }
+    if (sportIdNum === 10 || /tennis\s*de\s*table|table\s*tennis|ping/i.test(sportNameLower)) {
+      return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (Tennis de table):
+- Analyze set-by-set volatility (BO5/BO7), serve-streak control, decisive-set resilience, and exact recent H2H win ratios.
+- Frame oneXTwoPick as **Victoire [Joueur]**, totalGoalsPick as **Total points / Total sets**, handicapPick as **Handicap sets ou points (±X.5)**, and finalExactScore as exact set score (e.g. "3 - 1" or "3 - 2").
+- Leave football-only fields (cornersPick, yellowCardsPick, foulsPick, headerGoalProb, freeKickGoalProb, firstHalfExactScore) empty or neutral and never talk about half-times or cards.`;
+    }
+    if (sportIdNum === 4 || (/\btennis\b/i.test(sportNameLower) && !/table/i.test(sportNameLower))) {
+      return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (Tennis):
+- Analyze playing surface characteristics (if known from tournament name), service hold stability, break-point pressure, return consistency, tie-break tendency, and H2H dynamics.
+- Frame oneXTwoPick as **Victoire [Joueur]**, totalGoalsPick as **Total jeux (Plus/Moins de X.5)**, handicapPick as **Handicap jeux ou sets**, and finalExactScore as exact set score (e.g. "2 - 0" or "2 - 1").
+- Analyze first-set momentum inside firstHalf/momentumTurningPoint and avoid football-only terms (corners, yellow cards, fouls, headers).`;
+    }
+    if (sportIdNum === 2 || /hockey/i.test(sportNameLower)) {
+      return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (Hockey sur glace):
+- Analyze shot volume, defensive structure across the 3 periods (T1/T2/T3), special teams impact (power-play/penalty-kill style when inferred from scoring patterns), and goaltending consistency.
+- Frame totalGoalsPick as **Total buts (Plus/Moins de X.5)**, handicapPick as **Handicap buts (±1.5)**, and doubleChancePick cleanly (1X / 12 / 2X).
+- Avoid football-only terms like corners or free-kick goals; highlight period-by-period momentum shifts.`;
+    }
+    if (sportIdNum === 6 || /volley/i.test(sportNameLower)) {
+      return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (Volleyball):
+- Analyze attacking efficiency, block/defense balance, serving pressure (runs of points), side-out stability, and clutch performance in tight sets (25 pts / tie-break).
+- Frame oneXTwoPick as **Victoire [Équipe]**, totalGoalsPick as **Total sets / Total points**, handicapPick as **Handicap sets (±1.5)**, and finalExactScore as exact set score (e.g. "3 - 1" or "3 - 2").
+- Avoid football-only terms (corners, yellow cards, half-time goals).`;
+    }
+    if (sportIdNum === 8 || /handball/i.test(sportNameLower)) {
+      return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (Handball):
+- Analyze offensive pace (goals per half), goalkeeper impact, defensive compactness (6-0/5-1 transitions), fast-break efficiency, and late-game fatigue/suspensions.
+- Frame totalGoalsPick as **Total buts match (Plus/Moins de X.5)**, firstHalfTotalGoals as **1ère MT Total buts**, and handicapPick as **Handicap buts (±X.5)**.
+- Estimate realistic handball scorelines (e.g. "29 - 26" FT, "14 - 13" HT) coherent with live clock/score.`;
+    }
+    if (sportIdNum === 1 || /football|soccer/i.test(sportNameLower)) {
+      return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (Football):
+- Deliver thorough tactical & statistical analysis: home vs away splits, attacking vs defensive averages, chance quality, transition speed, set-piece threat, first-half vs second-half tempo, and final 15 minutes (75'–90'+) goal dynamics.
+- Clearly evaluate 1X2, Double Chance (1X/12/2X), Total buts (0.5/1.5/2.5/3.5), 1ère MT & 2ème MT Total buts, Total buts par équipe (0.5/1.5), BTTS (Oui/Non), Handicap, plus real Corners/Cartons/Fautes averages when available.
+- Detail the exact strengths, weaknesses, tactical matchup (pressing vs low block / wings vs center), and game-state scenarios (early goal vs 0-0 at half-time).`;
+    }
+    return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (${compact.sport || 'Sport'}):
+- Adapt every term, scoreline, period reference, and recommendation strictly to ${compact.sport || 'this sport'} and its real telemetry structure.
+- Provide deep analysis of recent form, head-to-head patterns, scoring pace, period splits, strengths/weaknesses, and momentum turning points. Never invent football concepts if not applicable.`;
+  };
+  const sportGuideBlock = `\n${buildSportDetailedAnalysisGuide()}\n`;
+
+  const prompt = `Analyze this real sports match strictly using SPORTING PERFORMANCE DATA and produce the complete, DETAILED Prédiction Gold breakdown in ${langLabel}.
+CRITICAL RULE (ALL SPORTS — Football, FIFA Virtuels, Jeux Virtuels, SEGA, Basketball, Tennis, Tennis de table, Hockey sur glace, Volleyball, Handball):
 DO NOT analyze, rely on, or infer winners, probabilities, scores, totals, or BTTS from 1xBet team odds or bookmaker favorites.
 Base EVERY prediction, probability, score, and confidence STRICTLY on:
 - Head-to-Head (H2H) history and score patterns
-- Team stats & performance (goals/points scored and conceded, attack/defense averages, win/draw/loss rates, active streaks)
+- Team/player stats & performance (goals/points/sets scored and conceded, attack/defense averages, win/draw/loss rates, active streaks)
 - Competition standings, rank, total points (PTS), points-per-game, goal/point difference, and home/away splits
 - Recent matches results (last 5 / 10 / 15 matches)
-- Live match score, clock, and in-game stats when Mode is LIVE
+- Live match score, clock, period scores, and in-game stats when Mode is LIVE
 
 Mode: ${params.mode}
 Tier: ${params.isVip ? 'VIP Gold' : 'Standard Gold preview'}
 Match Sporting Telemetry JSON (no bookmaker odds included):
 ${JSON.stringify(sportingTelemetry)}
-${liveStandingsHint}${flashscoreHint}${cornersCardsHint}${oneXBetOptionsHint}
+${sportGuideBlock}${liveStandingsHint}${flashscoreHint}${cornersCardsHint}${oneXBetOptionsHint}
 VERIFIED DATA INVENTORY (STRICTLY GROUNDED — NEVER CLAIM EXTERNAL SOURCES NOT LISTED HERE):
 - Real sources actually provided: ${realSources.join(' | ')}
 - Data actually provided: ${providedFactsList.join(' | ')}
 - Missing data / limits: ${missingLimitsList.join(' | ')}
 
-Provide concise, high-signal JSON fields (keep notes short, max 10 words per item):
-1. Picks & Clear Labels (pure sporting choices — NO bookmaker odds bias):
-   - oneXTwoPick: write "Victoire [Team Name]" or "Match Nul" (do NOT invent odds).
-   - doubleChancePick: explicitly support 1X, 12, or 2X ("12 ([Home] ou [Away])", "1X ([Home] ou Nul)", or "2X (Nul ou [Away])").
-   - ${noFirstHalf ? 'finalExactScore and possibleScores (2 alternative full-match scores). Leave firstHalfExactScore, firstHalfTotalGoals, halfTimeLeader empty because 1xBet has NO 1st half market for this format.' : 'exact scores, halfTimeLeader, possibleScores (2 alternative scores), mtFinPossible.'}
+Provide thorough, deeply reasoned, high-signal JSON fields in ${langLabel} (no filler, concrete tactical & statistical substance):
+1. Picks & Clear Labels (pure sporting choices — NO bookmaker odds bias, adapted to the exact sport):
+   - oneXTwoPick: write "Victoire [Team/Player Name]" or "Match Nul" (do NOT invent odds).
+   - doubleChancePick: explicitly support 1X, 12, or 2X ("12 ([Home] ou [Away])", "1X ([Home] ou Nul)", or "2X (Nul ou [Away])") when draws exist for this sport/format; otherwise empty.
+   - ${noFirstHalf ? 'finalExactScore and possibleScores (2 alternative full-match scores). Leave firstHalfExactScore, firstHalfTotalGoals, halfTimeLeader empty because there is NO 1st half market for this format.' : 'exact scores, halfTimeLeader, possibleScores (2 alternative scores), mtFinPossible.'}
    - marketConfidences: provide calibrated individual confidence percentages (42-96) for EVERY detailed market: oneXTwoConfidence, doubleChanceConfidence, firstHalfConfidence, totalGoalsConfidence, bttsConfidence, handicapConfidence, cornersConfidence, yellowCardsConfidence, foulsConfidence.
-2. estimatedScorers (3 likely scorers with team 'home'|'away', probability 15-65, short role/form note; use known squad stars/positions when match team is recognizable, or key positional attackers e.g. 'Attaquant #9').
-3. estimatedAssisters (2-3 likely assist providers with team 'home'|'away', probability 12-50, short note).
+2. estimatedScorers (3 likely scorers/top point producers adapted to the sport with team 'home'|'away', probability 15-65, detailed role/form note; empty if individual scorers are non-applicable e.g. Tennis/Table Tennis).
+3. estimatedAssisters (2-3 likely assist providers/playmakers with team 'home'|'away', probability 12-50, concise tactical note; empty if non-applicable).
 4. Shots & shotsOnTarget, headerGoalProb (10-45), freeKickGoalProb (5-30), xG vs seasonAvgXg, goalProjection (coherent decreasing probabilities over05 >= over15 >= over25 >= over35, plus bttsYes).
 5. sigmaRadar: exactly 6 axes on 0-10 scale ('Enjeux', 'Force', 'Absences', 'Style', 'H2H', 'Forme') + homeAiRating & awayAiRating (4.5-9.2 out of 10).
-6. momentumTurningPoint, actionZones (leftWing + center + rightWing = 100 for each team), keyDuel (with 2-3 xFactors), absencesImpact, styleAndTempo, weatherAnalysis (realistic stadium climate & pitch impact), standingsFormAnalysis (analyze current league rank, recent form V/N/D over last 5, points over 10 & 15, total points PTS, and goals/points scored/conceded for both teams, explaining how standings & form drive this prediction), h2hSummary (last 10 matches), headToHeadLast5 (5 H2H matches), aiValueAnalysis.
-7. riskAssessment (FACTUAL & NUANCED RISK EVALUATION — keep every bullet max 12 words for speed):
+6. Deep tactical & context modules (write rich, concrete, insightful 2–3 sentences each grounded in the real data):
+   - momentumTurningPoint: identify the decisive window/period/set/quarter and exact trigger that can tilt the match.
+   - actionZones (leftWing + center + rightWing = 100 for each team).
+   - keyDuel (with 2-3 sharp xFactors explaining the tactical battle).
+   - absencesImpact, styleAndTempo (tempo, pressing/pace, transitions, defensive block/structure, period management), weatherAnalysis (only realistic when outdoor real sport; otherwise explicitly state format/indoor context).
+   - standingsFormAnalysis (detailed breakdown of league rank, recent form V/N/D over last 5, trend over 10 & 15, total points PTS, and goals/points scored/conceded home vs away, explaining concretely how they drive this forecast).
+   - h2hSummary (last 10 matches, trends, avg score, dominance), headToHeadLast5 (5 H2H matches), aiValueAnalysis (detailed synthesis comparing primary pick vs alternative lines and risk/reward balance).
+7. riskAssessment (FACTUAL & NUANCED RISK EVALUATION):
    - confidenceTier: strictly one of "faible", "modéré", "élevé". Calibrate honestly from SPORTING data only: "faible" if recent matches/H2H/standings are missing; "modéré" if partial sporting context; "élevé" only when H2H, standings, recent form, and stats strongly align.
-   - confidenceJustification: 1-2 crisp factual sentences explaining WHY confidence is faible/modéré/élevé, referencing H2H, standings, points/goals, recent form, and missing data limits (never bookmaker odds).
-   - numericEstimate: realistic final score or numeric estimate adapted to the sport (e.g. "1-1", "2-0", "104-98") coherent with current live score (never lower than current score!), OR "null" if data is genuinely too insufficient to estimate reliably.
-   - providedData: 2-3 short factual items listing ONLY sporting data actually provided (H2H, classement, points/buts, forme, stats, score/minute).
-   - missingDataLimits: 2-3 short items listing missing information (compositions, blessures, météo, stats de tirs/attaques absentes — never mention xG or possession).
-   - favorableFactors: 2-3 short concrete sporting factors supporting the primary reading.
-   - unfavorableFactors: 2-3 short concrete sporting risk factors / counter-arguments.
-   - plausibleAlternativeScenario: 1 concise sentence describing a plausible alternative outcome.
+   - confidenceJustification: 2–3 crisp factual sentences explaining WHY confidence is faible/modéré/élevé, referencing H2H, standings, points/goals, recent form, and missing data limits (never bookmaker odds).
+   - numericEstimate: realistic final score or numeric estimate adapted to the sport (e.g. "1-1", "2-0", "104-98", "3-1") coherent with current live score (never lower than current score!), OR "null" if data is genuinely too insufficient to estimate reliably.
+   - providedData: 3–4 short factual items listing ONLY sporting data actually provided (H2H, classement, points/buts, forme, stats, score/minute).
+   - missingDataLimits: 2–3 short items listing missing information (compositions, blessures, météo, stats absentes — never mention xG or possession).
+   - favorableFactors: 3 concrete sporting factors supporting the primary reading.
+   - unfavorableFactors: 2–3 concrete sporting risk factors / counter-arguments.
+   - plausibleAlternativeScenario: 1–2 concise sentences describing a plausible alternative outcome and what triggers it.
    - sourcesUsed: list ONLY the real sources from VERIFIED DATA INVENTORY above. Never claim you browsed the web or used external databases not listed.
    - disclaimer: 1 concise responsibility sentence in ${langLabel} stating sports results are uncertain and this analysis is informational, not a guarantee.
 ${params.mode === 'live' ? `8. liveAnalysis (REQUIRED because Mode is LIVE — never mention xG or possession):
-   - matchMinute, currentScore, momentumLeader (team currently pushing), liveVerdict (1-2 sharp sentences on the current live dynamic), nextGoalTiming (e.g. "But avant la 75'" or "Fin de match fermée"), nextGoalConfidence (35-92), liveActionAdvice (concrete live sporting advice coherent with current score/minute), liveStatsHighlights (2-4 factual highlights from live ST stats/clock).` : ''}
-9. summary (COMPLETE REAL-TIME WRITTEN DOSSIER in ${langLabel}, 6–7 paragraphs separated by \\n\\n):
-   - Paragraph 1: Home team's home record & scoring/conceded averages vs Away team's away record & defensive/offensive averages, plus expected goals/points projection.
-   - Paragraph 2: Comparative strength, league ranking/points gap, and AI rating difference.
-   - Paragraph 3: Dated recent 5-match results naming real opponents and scores from Flashscore / FIFA Virtual data above (or explicitly stating if match-by-match logs are unavailable).
-   - Paragraph 4: Direct Head-to-Head (H2H) summary naming exact scores/dates and sample reliability.
-   - Paragraph 5: Pure sporting recommendations (+2.5 / total points, BTTS / threshold for FIFA Virtuals, Double Chance, plus real Corners/Cards/Fouls averages for Football or noting unavailability).
-   - Paragraph 6: Real-time live situation (minute, score, shots/attacks/possession) OR for pre-match explicitly note "Situation temps réel : Non disponible (avant-match)" plus lineup/injury status.
-   - Paragraph 7: Uncertainty assessment and clear final synthesis ending with "Score exact final prédit : X - Y.".
+   - matchMinute, currentScore, momentumLeader (team/player currently pushing), liveVerdict (2 sharp sentences on the current live dynamic and momentum shift), nextGoalTiming (e.g. "But avant la 75'" / "Prochain temps fort Q3" / "Fin de match fermée"), nextGoalConfidence (35-92), liveActionAdvice (concrete live sporting advice coherent with current score/minute/period), liveStatsHighlights (3–5 factual highlights from live ST stats/clock/periods).` : ''}
+9. summary (COMPLETE, DETAILED WRITTEN ANALYSIS DOSSIER in ${langLabel}, 7 well-structured paragraphs separated by \\n\\n):
+   - Paragraph 1: **Profil & dynamique** — Home team/player home record & offensive/defensive averages vs Away team/player away record & averages, plus expected scoring/points projection.
+   - Paragraph 2: **Rapport de force & classement** — Comparative strength, rank/points/differential gap, and AI rating difference.
+   - Paragraph 3: **Forme récente détaillée** — Dated recent 5-match results naming real opponents and scores from the data above (or explicitly stating if match-by-match logs are unavailable).
+   - Paragraph 4: **Confrontations directes (H2H)** — Exact scores/dates, scoring averages, dominance trends, and sample reliability.
+   - Paragraph 5: **Lecture tactique & points clés** — Tempo, phases de jeu décisives, duels clés, gestion des périodes/mi-temps/sets/quarts-temps, et principaux facteurs favorables vs risques.
+   - Paragraph 6: **Marchés sportifs détaillés** — Pure sporting recommendations coherent with this exact sport (résultat, double chance si applicable, totaux buts/points/sets, mi-temps/périodes si applicable, handicap, BTTS/seuils, et disciplines réelles uniquement si disponibles).
+   - Paragraph 7: **Situation temps réel & verdict final** — Live dynamic (clock, score, periods, live stats) OR pre-match context ("Situation temps réel : Non disponible (avant-match)") + incertitude globale, ending cleanly with "Score exact final prédit : X - Y.".
 Ground every number strictly in the real H2H, standings, points/goals, recent matches, current score, clock, and live stats provided. Never contradict the current score and never base predictions on 1xBet team odds.`;
 
   try {
     const systemInstruction =
-      'You are Radar Match factual sports telemetry analyst. Never claim external sources, lineups, injuries, or weather not present in the provided context. Output valid JSON strictly matching the responseSchema in the requested language.';
+      'You are Radar Match senior multi-sport tactical and statistical analyst covering Football, Basketball, Tennis, Table Tennis, Ice Hockey, Volleyball, Handball, FIFA Virtuals, Virtual Games, and SEGA Football. Produce deeply reasoned, structured, sport-authentic analyses grounded strictly in provided data. Never invent external sources, lineups, injuries, or weather not present in the context. Output valid JSON strictly matching the responseSchema in the requested language.';
     const hedged = await runHedgedMatchAnalysis({
       engine,
       systemInstruction,
       prompt,
-      totalBudgetMs: 38000,
+      totalBudgetMs: 42000,
       responseSchema: {
             type: Type.OBJECT,
             properties: {
