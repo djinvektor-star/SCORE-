@@ -41,6 +41,66 @@ export interface FifaTournamentCrossTable {
   cells: Record<string, string | null>;
 }
 
+export interface FifaHalfMatchDetail {
+  shortDate: string;
+  opponent: string;
+  isHome: boolean;
+  score: string;
+  scored: number;
+  conceded: number;
+  total: number;
+}
+
+export interface FifaHalfGoalSummary {
+  gamesCount: number;
+  totalScored: number;
+  totalConceded: number;
+  avgScored: number;
+  avgConceded: number;
+  avgTotal: number;
+  goalsScoredList: number[];
+  matches: FifaHalfMatchDetail[];
+}
+
+export interface FifaWindowGoalStats {
+  gamesCount: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  totalScored: number;
+  totalConceded: number;
+  avgScored: number;
+  avgConceded: number;
+  avgTotal: number;
+  bttsCount: number;
+}
+
+export interface FifaTeamGoalBreakdown {
+  team: string;
+  last10: FifaWindowGoalStats;
+  last5: FifaWindowGoalStats;
+  firstHalf5: FifaHalfGoalSummary;
+  secondHalf5: FifaHalfGoalSummary;
+}
+
+export interface FifaDetailedFormatAnalysis {
+  format: '3x3' | '4x4' | '5x5' | 'penalty' | 'virtual';
+  formatLabel: string;
+  leagueName: string;
+  hasHalves: boolean;
+  expectedTotalGoals: number;
+  expectedHomeGoals: number;
+  expectedAwayGoals: number;
+  expectedFirstHalfGoals: number | null;
+  expectedSecondHalfGoals: number | null;
+  avgTotal10Combined: number;
+  avgTotal5Combined: number;
+  strongestHalf: '1H' | '2H' | 'balanced' | 'single';
+  home: FifaTeamGoalBreakdown;
+  away: FifaTeamGoalBreakdown;
+  analysisPoints: string[];
+}
+
 interface RawResultChamp {
   id: number;
   name: string;
@@ -183,6 +243,310 @@ function parseScorePair(rawScore?: string): { home: number; away: number } | nul
   const away = Number.parseInt(m[2], 10);
   if (!Number.isFinite(home) || !Number.isFinite(away)) return null;
   return { home, away };
+}
+
+interface ParsedHalfScores {
+  h1Home: number;
+  h1Away: number;
+  h2Home: number;
+  h2Away: number;
+}
+
+/**
+ * Parse real 1xBet/MelBet half-time splits from scoreAdd (e.g. "6:4,1:3" or "3:2,8:7").
+ * Strictly validates that h1 + h2 === fullScore so penalty strings are never misread.
+ */
+function parseHalfScores(
+  scoreAdd: string | undefined,
+  fullScore: { home: number; away: number }
+): ParsedHalfScores | null {
+  if (!scoreAdd) return null;
+  const parts = scoreAdd
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length < 2) return null;
+  const p1 = parseScorePair(parts[0]);
+  const p2 = parseScorePair(parts[1]);
+  if (!p1 || !p2) return null;
+  if (p1.home + p2.home !== fullScore.home || p1.away + p2.away !== fullScore.away) {
+    return null;
+  }
+  return {
+    h1Home: p1.home,
+    h1Away: p1.away,
+    h2Home: p2.home,
+    h2Away: p2.away,
+  };
+}
+
+function detectFifaFormat(
+  leagueName: string
+): { format: FifaDetailedFormatAnalysis['format']; formatLabel: string; hasHalves: boolean } {
+  const l = (leagueName || '').toLowerCase();
+  if (/\b4\s*[x×]\s*4\b/.test(l)) {
+    return { format: '4x4', formatLabel: 'FIFA 4x4', hasHalves: true };
+  }
+  if (/\b3\s*[x×]\s*3\b/.test(l)) {
+    return { format: '3x3', formatLabel: 'FIFA 3x3', hasHalves: true };
+  }
+  if (/\b5\s*[x×]\s*5\b|rush/.test(l)) {
+    return { format: '5x5', formatLabel: 'FIFA 5x5 Rush', hasHalves: false };
+  }
+  if (/penalty|tirs\s*au\s*but/.test(l)) {
+    return { format: 'penalty', formatLabel: 'FIFA Penalty', hasHalves: false };
+  }
+  return { format: 'virtual', formatLabel: 'FIFA Virtuel', hasHalves: true };
+}
+
+function avgNum(sum: number, count: number): number {
+  if (count <= 0) return 0;
+  return Number((sum / count).toFixed(2));
+}
+
+function buildTeamGoalBreakdown(
+  teamName: string,
+  games: RawResultGame[],
+  matcher: (name: string) => boolean
+): FifaTeamGoalBreakdown {
+  interface ParsedRow {
+    shortDate: string;
+    opponent: string;
+    isHome: boolean;
+    scored: number;
+    conceded: number;
+    outcome: 'V' | 'N' | 'D';
+    halves: ParsedHalfScores | null;
+  }
+
+  const rows: ParsedRow[] = [];
+  for (const g of games) {
+    const isH = matcher(g.opp1);
+    const isA = matcher(g.opp2);
+    if (!isH && !isA) continue;
+    const full = parseScorePair(g.scoreBase || g.scoreAdd);
+    if (!full) continue;
+    const scored = isH ? full.home : full.away;
+    const conceded = isH ? full.away : full.home;
+    const outcome: 'V' | 'N' | 'D' = scored > conceded ? 'V' : scored < conceded ? 'D' : 'N';
+    const dates = formatUnixDateTime(g.dateStart);
+    rows.push({
+      shortDate: dates.short,
+      opponent: isH ? g.opp2 : g.opp1,
+      isHome: isH,
+      scored,
+      conceded,
+      outcome,
+      halves: parseHalfScores(g.scoreAdd, full),
+    });
+    if (rows.length >= 10) break;
+  }
+
+  const summarizeWindow = (slice: ParsedRow[]): FifaWindowGoalStats => {
+    const n = slice.length;
+    const totalScored = slice.reduce((s, r) => s + r.scored, 0);
+    const totalConceded = slice.reduce((s, r) => s + r.conceded, 0);
+    const wins = slice.filter((r) => r.outcome === 'V').length;
+    const draws = slice.filter((r) => r.outcome === 'N').length;
+    const losses = slice.filter((r) => r.outcome === 'D').length;
+    const bttsCount = slice.filter((r) => r.scored > 0 && r.conceded > 0).length;
+    return {
+      gamesCount: n,
+      wins,
+      draws,
+      losses,
+      totalScored,
+      totalConceded,
+      avgScored: avgNum(totalScored, n),
+      avgConceded: avgNum(totalConceded, n),
+      avgTotal: avgNum(totalScored + totalConceded, n),
+      bttsCount,
+    };
+  };
+
+  const summarizeHalf = (half: '1H' | '2H'): FifaHalfGoalSummary => {
+    const withHalves = rows.filter((r) => r.halves !== null).slice(0, 5);
+    const matches: FifaHalfMatchDetail[] = withHalves.map((r) => {
+      const hs = r.halves!;
+      const scored =
+        half === '1H'
+          ? r.isHome
+            ? hs.h1Home
+            : hs.h1Away
+          : r.isHome
+          ? hs.h2Home
+          : hs.h2Away;
+      const conceded =
+        half === '1H'
+          ? r.isHome
+            ? hs.h1Away
+            : hs.h1Home
+          : r.isHome
+          ? hs.h2Away
+          : hs.h2Home;
+      return {
+        shortDate: r.shortDate,
+        opponent: r.opponent,
+        isHome: r.isHome,
+        score: `${scored}-${conceded}`,
+        scored,
+        conceded,
+        total: scored + conceded,
+      };
+    });
+    const n = matches.length;
+    const totalScored = matches.reduce((s, m) => s + m.scored, 0);
+    const totalConceded = matches.reduce((s, m) => s + m.conceded, 0);
+    return {
+      gamesCount: n,
+      totalScored,
+      totalConceded,
+      avgScored: avgNum(totalScored, n),
+      avgConceded: avgNum(totalConceded, n),
+      avgTotal: avgNum(totalScored + totalConceded, n),
+      goalsScoredList: matches.map((m) => m.scored),
+      matches,
+    };
+  };
+
+  return {
+    team: teamName,
+    last10: summarizeWindow(rows.slice(0, 10)),
+    last5: summarizeWindow(rows.slice(0, 5)),
+    firstHalf5: summarizeHalf('1H'),
+    secondHalf5: summarizeHalf('2H'),
+  };
+}
+
+function buildFifaDetailedAnalysis(params: {
+  leagueName: string;
+  homeTeam: string;
+  awayTeam: string;
+  games: RawResultGame[];
+  isTargetHome: (name: string) => boolean;
+  isTargetAway: (name: string) => boolean;
+}): FifaDetailedFormatAnalysis {
+  const { leagueName, homeTeam, awayTeam, games, isTargetHome, isTargetAway } = params;
+  const fmtInfo = detectFifaFormat(leagueName);
+  const sorted = [...games].sort((a, b) => (b.dateStart || 0) - (a.dateStart || 0));
+
+  const home = buildTeamGoalBreakdown(homeTeam, sorted, isTargetHome);
+  const away = buildTeamGoalBreakdown(awayTeam, sorted, isTargetAway);
+
+  const hasAnyHalfData =
+    fmtInfo.hasHalves &&
+    (home.firstHalf5.gamesCount > 0 || away.firstHalf5.gamesCount > 0);
+
+  const avgTotal10Combined = avgNum(
+    home.last10.avgTotal + away.last10.avgTotal,
+    (home.last10.gamesCount > 0 ? 1 : 0) + (away.last10.gamesCount > 0 ? 1 : 0)
+  );
+  const avgTotal5Combined = avgNum(
+    home.last5.avgTotal + away.last5.avgTotal,
+    (home.last5.gamesCount > 0 ? 1 : 0) + (away.last5.gamesCount > 0 ? 1 : 0)
+  );
+
+  // Weighted attack vs defense projection (55% recent 5 games, 45% last 10 games)
+  const hScoredBlend =
+    home.last5.gamesCount > 0 && home.last10.gamesCount > 0
+      ? home.last5.avgScored * 0.55 + home.last10.avgScored * 0.45
+      : home.last5.avgScored || home.last10.avgScored;
+  const hConcededBlend =
+    home.last5.gamesCount > 0 && home.last10.gamesCount > 0
+      ? home.last5.avgConceded * 0.55 + home.last10.avgConceded * 0.45
+      : home.last5.avgConceded || home.last10.avgConceded;
+  const aScoredBlend =
+    away.last5.gamesCount > 0 && away.last10.gamesCount > 0
+      ? away.last5.avgScored * 0.55 + away.last10.avgScored * 0.45
+      : away.last5.avgScored || away.last10.avgScored;
+  const aConcededBlend =
+    away.last5.gamesCount > 0 && away.last10.gamesCount > 0
+      ? away.last5.avgConceded * 0.55 + away.last10.avgConceded * 0.45
+      : away.last5.avgConceded || away.last10.avgConceded;
+
+  const expectedHomeGoals = Number(((hScoredBlend + aConcededBlend) / 2).toFixed(2));
+  const expectedAwayGoals = Number(((aScoredBlend + hConcededBlend) / 2).toFixed(2));
+  const expectedTotalGoals = Number((expectedHomeGoals + expectedAwayGoals).toFixed(2));
+
+  let expectedFirstHalfGoals: number | null = null;
+  let expectedSecondHalfGoals: number | null = null;
+  let strongestHalf: FifaDetailedFormatAnalysis['strongestHalf'] = 'single';
+
+  if (hasAnyHalfData) {
+    const h1Denom =
+      (home.firstHalf5.gamesCount > 0 ? 1 : 0) + (away.firstHalf5.gamesCount > 0 ? 1 : 0);
+    const h2Denom =
+      (home.secondHalf5.gamesCount > 0 ? 1 : 0) + (away.secondHalf5.gamesCount > 0 ? 1 : 0);
+    if (h1Denom > 0) {
+      expectedFirstHalfGoals = avgNum(
+        home.firstHalf5.avgTotal + away.firstHalf5.avgTotal,
+        h1Denom
+      );
+    }
+    if (h2Denom > 0) {
+      expectedSecondHalfGoals = avgNum(
+        home.secondHalf5.avgTotal + away.secondHalf5.avgTotal,
+        h2Denom
+      );
+    }
+    if (expectedFirstHalfGoals !== null && expectedSecondHalfGoals !== null) {
+      const diff = expectedFirstHalfGoals - expectedSecondHalfGoals;
+      if (diff >= 0.45) strongestHalf = '1H';
+      else if (diff <= -0.45) strongestHalf = '2H';
+      else strongestHalf = 'balanced';
+    }
+  }
+
+  const analysisPoints: string[] = [];
+  analysisPoints.push(
+    `Format détecté : ${fmtInfo.formatLabel} · Total attendu estimé : ${expectedTotalGoals.toFixed(2)} buts (${homeTeam} ${expectedHomeGoals.toFixed(2)} vs ${awayTeam} ${expectedAwayGoals.toFixed(2)}).`
+  );
+  if (home.last10.gamesCount > 0 || away.last10.gamesCount > 0) {
+    analysisPoints.push(
+      `Rythme 10 derniers matchs : ${homeTeam} ${home.last10.avgScored} marqués / ${home.last10.avgConceded} encaissés (moy. ${home.last10.avgTotal}) · ${awayTeam} ${away.last10.avgScored} marqués / ${away.last10.avgConceded} encaissés (moy. ${away.last10.avgTotal}).`
+    );
+  }
+  if (home.last5.gamesCount > 0 || away.last5.gamesCount > 0) {
+    analysisPoints.push(
+      `Forme récente (5 derniers) : ${homeTeam} ${home.last5.avgScored} marqués (BTTS ${home.last5.bttsCount}/${home.last5.gamesCount}) · ${awayTeam} ${away.last5.avgScored} marqués (BTTS ${away.last5.bttsCount}/${away.last5.gamesCount}).`
+    );
+  }
+  if (hasAnyHalfData && expectedFirstHalfGoals !== null && expectedSecondHalfGoals !== null) {
+    const halfLabel =
+      strongestHalf === '1H'
+        ? '1ère mi-temps plus prolifique'
+        : strongestHalf === '2H'
+        ? '2ème mi-temps plus prolifique'
+        : 'rythme équilibré entre les deux mi-temps';
+    analysisPoints.push(
+      `1ère MT (5 derniers) : ${homeTeam} ${home.firstHalf5.avgScored} buts/MT · ${awayTeam} ${away.firstHalf5.avgScored} buts/MT (moy. combinée ${expectedFirstHalfGoals.toFixed(2)}).`
+    );
+    analysisPoints.push(
+      `2ème MT (5 derniers) : ${homeTeam} ${home.secondHalf5.avgScored} buts/MT · ${awayTeam} ${away.secondHalf5.avgScored} buts/MT (moy. combinée ${expectedSecondHalfGoals.toFixed(2)} — ${halfLabel}).`
+    );
+  } else if (!fmtInfo.hasHalves) {
+    analysisPoints.push(
+      `Format ${fmtInfo.formatLabel} : rencontre jouée en une seule période (aucune mi-temps enregistrée sur 1xBet/MelBet).`
+    );
+  }
+
+  return {
+    format: fmtInfo.format,
+    formatLabel: fmtInfo.formatLabel,
+    leagueName,
+    hasHalves: hasAnyHalfData,
+    expectedTotalGoals,
+    expectedHomeGoals,
+    expectedAwayGoals,
+    expectedFirstHalfGoals,
+    expectedSecondHalfGoals,
+    avgTotal10Combined,
+    avgTotal5Combined,
+    strongestHalf,
+    home,
+    away,
+    analysisPoints,
+  };
 }
 
 function formatUnixDateTime(unixSeconds?: number): { full: string; short: string } {
@@ -1024,6 +1388,15 @@ async function computeFifaVirtualMatchData(
   const fifaHomeStats = buildTeamStatSnap(homeSnapshot, homeRecent, homeForm5, homeForm10, params.homeTeam);
   const fifaAwayStats = buildTeamStatSnap(awaySnapshot, awayRecent, awayForm5, awayForm10, params.awayTeam);
 
+  const fifaDetailedAnalysis = buildFifaDetailedAnalysis({
+    leagueName: resolvedLeagueName,
+    homeTeam: homeSnapshot?.team || params.homeTeam,
+    awayTeam: awaySnapshot?.team || params.awayTeam,
+    games: poolGames,
+    isTargetHome,
+    isTargetAway,
+  });
+
   const result: FlashscoreMatchData & {
     providerLabel?: string;
     isFifaVirtual?: boolean;
@@ -1033,6 +1406,7 @@ async function computeFifaVirtualMatchData(
       home?: FifaTeamStatSnapshot;
       away?: FifaTeamStatSnapshot;
     };
+    fifaDetailedAnalysis?: FifaDetailedFormatAnalysis;
     crossTable?: FifaTournamentCrossTable;
   } = {
     provider: 'Flashscore',
@@ -1075,6 +1449,7 @@ async function computeFifaVirtualMatchData(
       home: fifaHomeStats,
       away: fifaAwayStats,
     },
+    fifaDetailedAnalysis,
     crossTable: crossTeams.length >= 3 ? {
       leagueName: resolvedLeagueName,
       teams: crossTeams,

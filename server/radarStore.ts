@@ -395,11 +395,61 @@ export interface ServerStoreData {
   vipEliteTomorrowSnapshots?: Record<string, unknown>;
   vipEliteRadarDaily?: Record<string, VipEliteRadarDailyPackRecord>;
   liveHourlySignalSlots?: Record<string, unknown>;
+  liveTwoHourSignals?: Record<string, LiveTwoHourSignalSlotRecord>;
   userReviews?: UserReviewRecord[];
   vapidKeys?: VapidKeysRecord | null;
   pushSubscriptions?: Record<string, PushSubscriptionRecord>;
   pushLastDailyDateKey?: string | null;
   pushLastResultsKey?: string | null;
+}
+
+export interface LiveTwoHourSignalPick {
+  matchId: number;
+  league: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeLogo: string | null;
+  awayLogo: string | null;
+  homeScore: number;
+  awayScore: number;
+  minute: number;
+  periodText: string;
+  marketLabel: 'Total buts (Plus/Moins)';
+  direction: 'over' | 'under';
+  line: number;
+  selection: string;
+  odds: number;
+  impliedProbability: number;
+  confidence: number;
+  riskLevel: 'très faible' | 'faible' | 'modéré';
+  analysisSummary: string;
+  shotsOnTargetTotal: number | null;
+  dangerousAttacksTotal: number | null;
+  capturedAt: string;
+  liveHomeScore?: number | null;
+  liveAwayScore?: number | null;
+  liveMinute?: number | null;
+  livePeriodText?: string | null;
+  matchStatus?: 'live' | 'finished' | 'pending';
+  liveUpdatedAt?: string | null;
+  finalScore?: string | null;
+  outcome?: 'pending' | 'won' | 'lost' | 'cancelled';
+  settledAt?: string | null;
+}
+
+export interface LiveTwoHourSignalSlotRecord {
+  version: number;
+  slotKey: string;
+  status: 'locked' | 'no_live_qualified';
+  lockedForTwoHours: boolean;
+  lockedAt: string;
+  expiresAt: string;
+  retryAfter: string | null;
+  scannedLiveCount: number;
+  qualifiedCount: number;
+  maxPicks: number;
+  minOdds: number;
+  picks: LiveTwoHourSignalPick[];
 }
 
 export interface EmailAccountRecord {
@@ -700,6 +750,7 @@ const DEFAULT_STORE: ServerStoreData = {
   vipEliteTomorrowSnapshots: {},
   vipEliteRadarDaily: {},
   liveHourlySignalSlots: {},
+  liveTwoHourSignals: {},
   userReviews: [],
   vapidKeys: null,
   pushSubscriptions: {},
@@ -746,6 +797,7 @@ function loadStore(): ServerStoreData {
         vipEliteTomorrowSnapshots: parsed.vipEliteTomorrowSnapshots ?? {},
         vipEliteRadarDaily: parsed.vipEliteRadarDaily ?? {},
         liveHourlySignalSlots: parsed.liveHourlySignalSlots ?? {},
+        liveTwoHourSignals: parsed.liveTwoHourSignals ?? {},
         userReviews: Array.isArray(parsed.userReviews) ? parsed.userReviews : [],
         vapidKeys: parsed.vapidKeys ?? null,
         pushSubscriptions: parsed.pushSubscriptions ?? {},
@@ -3596,6 +3648,22 @@ export function getFreeDailyPicks(dateKey = getTodayDateKey()): FreeDailyPicksRe
   return record;
 }
 
+export function getLatestFreeDailyPicks(): FreeDailyPicksRecord | null {
+  const store = loadStore();
+  const keys = Object.keys(store.freeDailyPicks).sort((a, b) => b.localeCompare(a));
+  for (const key of keys) {
+    const record = store.freeDailyPicks[key];
+    if (
+      record &&
+      record.version === FREE_DAILY_PICKS_VERSION &&
+      (record.footballPicks.length > 0 || record.basketballPick !== null)
+    ) {
+      return record;
+    }
+  }
+  return null;
+}
+
 export function saveFreeDailyPicks(record: FreeDailyPicksRecord): FreeDailyPicksRecord {
   const store = loadStore();
   store.freeDailyPicks[record.dateKey] = record;
@@ -3983,6 +4051,49 @@ export function saveLiveHourlySignalSlot<T extends { slotKey: string }>(slot: T)
   if (keys.length > 500) {
     for (const oldKey of keys.slice(500)) {
       delete store.liveHourlySignalSlots[oldKey];
+    }
+  }
+  saveStore(store);
+  return slot;
+}
+
+export function getLiveTwoHourSignalSlot(slotKey: string): LiveTwoHourSignalSlotRecord | null {
+  const store = loadStore();
+  return store.liveTwoHourSignals?.[slotKey] ?? null;
+}
+
+export function listLiveTwoHourSignalSlots(): LiveTwoHourSignalSlotRecord[] {
+  const store = loadStore();
+  const map = store.liveTwoHourSignals;
+  if (!map) return [];
+  return Object.values(map)
+    .filter((entry): entry is LiveTwoHourSignalSlotRecord =>
+      Boolean(entry && typeof entry.slotKey === 'string' && typeof entry.lockedAt === 'string')
+    )
+    .sort((a, b) => Date.parse(b.lockedAt) - Date.parse(a.lockedAt));
+}
+
+export function getLatestLiveTwoHourSignalSlot(): LiveTwoHourSignalSlotRecord | null {
+  const slots = listLiveTwoHourSignalSlots();
+  return slots[0] ?? null;
+}
+
+export function saveLiveTwoHourSignalSlot(
+  slot: LiveTwoHourSignalSlotRecord
+): LiveTwoHourSignalSlotRecord {
+  const store = loadStore();
+  if (!store.liveTwoHourSignals) {
+    store.liveTwoHourSignals = {};
+  }
+  store.liveTwoHourSignals[slot.slotKey] = slot;
+  const keys = Object.keys(store.liveTwoHourSignals).sort((a, b) => {
+    const tA = Date.parse(store.liveTwoHourSignals?.[a]?.lockedAt || '') || 0;
+    const tB = Date.parse(store.liveTwoHourSignals?.[b]?.lockedAt || '') || 0;
+    return tB - tA;
+  });
+  if (keys.length > 96) {
+    for (const oldKey of keys.slice(96)) {
+      delete store.liveTwoHourSignals[oldKey];
     }
   }
   saveStore(store);

@@ -1,6 +1,7 @@
 import {
   fetchFifaVirtualMatchData,
   isFifaVirtualMatch,
+  type FifaDetailedFormatAnalysis,
   type FifaTeamStatSnapshot,
   type FifaTournamentCrossTable,
 } from './fifaVirtualService.ts';
@@ -167,6 +168,7 @@ export interface FlashscoreMatchData {
     home?: FifaTeamStatSnapshot;
     away?: FifaTeamStatSnapshot;
   };
+  fifaDetailedAnalysis?: FifaDetailedFormatAnalysis;
   crossTable?: FifaTournamentCrossTable;
 }
 

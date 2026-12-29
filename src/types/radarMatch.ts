@@ -311,6 +311,66 @@ export interface FifaTournamentCrossTable {
   cells: Record<string, string | null>;
 }
 
+export interface FifaHalfMatchDetail {
+  shortDate: string;
+  opponent: string;
+  isHome: boolean;
+  score: string;
+  scored: number;
+  conceded: number;
+  total: number;
+}
+
+export interface FifaHalfGoalSummary {
+  gamesCount: number;
+  totalScored: number;
+  totalConceded: number;
+  avgScored: number;
+  avgConceded: number;
+  avgTotal: number;
+  goalsScoredList: number[];
+  matches: FifaHalfMatchDetail[];
+}
+
+export interface FifaWindowGoalStats {
+  gamesCount: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  totalScored: number;
+  totalConceded: number;
+  avgScored: number;
+  avgConceded: number;
+  avgTotal: number;
+  bttsCount: number;
+}
+
+export interface FifaTeamGoalBreakdown {
+  team: string;
+  last10: FifaWindowGoalStats;
+  last5: FifaWindowGoalStats;
+  firstHalf5: FifaHalfGoalSummary;
+  secondHalf5: FifaHalfGoalSummary;
+}
+
+export interface FifaDetailedFormatAnalysis {
+  format: '3x3' | '4x4' | '5x5' | 'penalty' | 'virtual';
+  formatLabel: string;
+  leagueName: string;
+  hasHalves: boolean;
+  expectedTotalGoals: number;
+  expectedHomeGoals: number;
+  expectedAwayGoals: number;
+  expectedFirstHalfGoals: number | null;
+  expectedSecondHalfGoals: number | null;
+  avgTotal10Combined: number;
+  avgTotal5Combined: number;
+  strongestHalf: '1H' | '2H' | 'balanced' | 'single';
+  home: FifaTeamGoalBreakdown;
+  away: FifaTeamGoalBreakdown;
+  analysisPoints: string[];
+}
+
 export interface FlashscoreMatchIntel {
   provider: 'Flashscore';
   providerLabel?: string;
@@ -357,6 +417,7 @@ export interface FlashscoreMatchIntel {
     home?: FifaTeamStatSnapshot;
     away?: FifaTeamStatSnapshot;
   };
+  fifaDetailedAnalysis?: FifaDetailedFormatAnalysis;
   crossTable?: FifaTournamentCrossTable;
   lineups?: {
     provider: 'Flashscore';

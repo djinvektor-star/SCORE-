@@ -26,6 +26,7 @@ import {
   hasEmailAccount,
   getFreeCouponQuota,
   getFreeDailyPicks,
+  getLatestFreeDailyPicks,
   deleteGeneratedCoupon,
   deleteLastGeneratedCoupon,
   getFreeQuotaInfo,
@@ -83,10 +84,11 @@ import {
 } from './server/radarStore.ts';
 import { getVipEliteLiveSignals } from './server/liveSignalsService.ts';
 import {
-  ensureTodayVipEliteRadarPack,
-  ensureTomorrowVipEliteRadarPack,
-  maskVipEliteRadarPayload,
-} from './server/vipEliteRadarService.ts';
+  ensureLiveTwoHourSignalSlot,
+  getLiveTwoHourHistoryPayload,
+  maskLiveTwoHourPayload,
+  syncLiveTwoHourRealTimeState,
+} from './server/liveTwoHourSignalsService.ts';
 import {
   buildDailyPackPushCopy,
   buildResultsPushCopy,
@@ -1565,8 +1567,19 @@ async function ensureTodayVipDailyPack(force = false): Promise<VipDailyPackRecor
 let freeDailyPicksInFlight: Promise<FreeDailyPicksRecord | null> | null = null;
 let freeDailyPicksCooldownUntilMs = 0;
 
+const FREE_PICKS_LOCK_MS = 24 * 60 * 60 * 1000;
+
 async function ensureTodayFreeDailyPicks(force = false): Promise<FreeDailyPicksRecord | null> {
   const dateKey = new Date().toISOString().slice(0, 10);
+  const latest = getLatestFreeDailyPicks();
+  if (!force && latest) {
+    const generatedAtMs = Date.parse(latest.generatedAt || '');
+    if (Number.isFinite(generatedAtMs) && Date.now() - generatedAtMs < FREE_PICKS_LOCK_MS) {
+      // Strict 24-hour freeze: NEVER generate new matches before 24h have elapsed
+      return latest;
+    }
+  }
+
   const existing = getFreeDailyPicks(dateKey);
   const hasAnyToday = Boolean(
     existing && (existing.footballPicks.length > 0 || existing.basketballPick !== null)
@@ -3761,17 +3774,14 @@ export function createApiApp(): express.Express {
     }
   });
 
-  // VIP Élite Analyse Radar — 1x / 24h, Aujourd'hui & Demain, max 10 matchs réels vérifiés, 16 championnats dont Écosse
-  app.get('/api/vip-elite/radar-daily', async (req, res) => {
+  // Signaux Live · 2h / 2 matchs (Total buts Plus/Moins, cote min. 2.00, verrouillé 2h sans changement)
+  app.get('/api/vip-elite/live-two-hour', async (req, res) => {
     try {
       const ctx = await resolveRequestContext(req);
-      const isTomorrow = String(req.query.day || '').toLowerCase() === 'tomorrow';
-      const { pack, cached } = isTomorrow
-        ? await ensureTomorrowVipEliteRadarPack(false)
-        : await ensureTodayVipEliteRadarPack(false);
+      const { slot, cached } = await ensureLiveTwoHourSignalSlot(fetch1xBetFeed);
       res.json(
-        maskVipEliteRadarPayload({
-          pack,
+        maskLiveTwoHourPayload({
+          slot,
           cached,
           isVip: ctx.isVip,
           isAdmin: ctx.isAdmin,
@@ -3779,9 +3789,51 @@ export function createApiApp(): express.Express {
       );
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : 'Impossible de charger l’analyse Radar VIP Élite.';
+        err instanceof Error ? err.message : 'Impossible de charger les Signaux Live 2h.';
       res.status(500).json({ error: message });
     }
+  });
+
+  // Historique temps réel des Signaux Live · 2h / 2 matchs (réel, auto-réglé via résultats 1xBet)
+  app.get('/api/vip-elite/live-two-hour/history', async (req, res) => {
+    try {
+      const ctx = await resolveRequestContext(req);
+      await syncLiveTwoHourRealTimeState(fetch1xBetFeed);
+      res.json(
+        getLiveTwoHourHistoryPayload({
+          isVip: ctx.isVip,
+          isAdmin: ctx.isAdmin,
+        })
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Impossible de charger l’historique des Signaux Live.';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // VIP Match supprimé — retourne toujours une liste vide (remplacé par Signaux Live 2h / 2 matchs)
+  app.get('/api/vip-elite/radar-daily', async (req, res) => {
+    const ctx = await resolveRequestContext(req);
+    const isTomorrow = String(req.query.day || '').toLowerCase() === 'tomorrow';
+    const dateKey = new Date(Date.now() + (isTomorrow ? 86400 * 1000 : 0))
+      .toISOString()
+      .slice(0, 10);
+    res.json({
+      version: 1,
+      dateKey,
+      status: 'no_matches_today',
+      generatedAt: new Date().toISOString(),
+      lockedForDay: false,
+      cached: true,
+      maxPicks: 0,
+      authorizedCountriesCount: 0,
+      isVip: ctx.isVip,
+      isAdmin: ctx.isAdmin,
+      picks: [],
+    });
   });
 
   app.post('/api/admin/vip-elite/radar-refresh', async (req, res) => {
@@ -3790,25 +3842,19 @@ export function createApiApp(): express.Express {
       res.status(403).json({ error: 'Accès administrateur requis.' });
       return;
     }
-    try {
-      const rawDay = String(req.query.day || req.body?.day || '').toLowerCase();
-      const isTomorrow = rawDay === 'tomorrow';
-      const { pack } = isTomorrow
-        ? await ensureTomorrowVipEliteRadarPack(true)
-        : await ensureTodayVipEliteRadarPack(true);
-      res.json(
-        maskVipEliteRadarPayload({
-          pack,
-          cached: false,
-          isVip: true,
-          isAdmin: true,
-        })
-      );
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Échec de l’actualisation Radar VIP Élite.';
-      res.status(500).json({ error: message });
-    }
+    res.json({
+      version: 1,
+      dateKey: new Date().toISOString().slice(0, 10),
+      status: 'no_matches_today',
+      generatedAt: new Date().toISOString(),
+      lockedForDay: false,
+      cached: true,
+      maxPicks: 0,
+      authorizedCountriesCount: 0,
+      isVip: true,
+      isAdmin: true,
+      picks: [],
+    });
   });
 
   // VIP Élite — Matchs de demain supprimés définitivement
@@ -4207,12 +4253,8 @@ async function startServer() {
     const runDailyVipPackScheduler = async () => {
       try {
         await ensureTodayFreeDailyPicks(false);
-        await ensureTodayVipEliteRadarPack(false).catch(() => null);
-        await ensureTomorrowVipEliteRadarPack(false).catch(() => null);
-        const schedule = getVipScheduleInfo();
-        if (!getVipPackAutoPaused() && schedule.isReleasedTime && !getVipDailyPack(schedule.dateKey)) {
-          await ensureTodayVipDailyPack(false);
-        }
+        await ensureLiveTwoHourSignalSlot(fetch1xBetFeed).catch(() => null);
+        await syncLiveTwoHourRealTimeState(fetch1xBetFeed).catch(() => null);
       } catch {
         // Silent retry on next interval
       }

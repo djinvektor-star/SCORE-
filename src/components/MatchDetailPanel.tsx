@@ -46,6 +46,7 @@ import { MatchLineupsView } from './MatchLineupsView';
 import { AiMethodologySection } from './AiMethodologySection';
 import { PredictionGoldSection } from './PredictionGoldSection';
 import { RiskAssessmentSection } from './RiskAssessmentSection';
+import { FifaDetailedAnalysisCard } from './FifaDetailedAnalysisCard';
 import { TeamLogo } from './TeamLogo';
 import { saveAnalysisSnapshot } from '../lib/analysisVerification';
 
@@ -1232,6 +1233,11 @@ export function MatchDetailPanel({
                           </div>
                         );
                       })()}
+
+                    {/* Analyse détaillée Format FIFA (3x3 / 4x4 / 5x5) : 10M, 5M, 1ère MT & 2ème MT */}
+                    {liveFlashscore.fifaDetailedAnalysis && (
+                      <FifaDetailedAnalysisCard analysis={liveFlashscore.fifaDetailedAnalysis} />
+                    )}
 
                     {/* Forme en temps réel & 5 / 10 derniers matchs par équipe */}
                     {(liveFlashscore.homeRecentMatches.length > 0 ||

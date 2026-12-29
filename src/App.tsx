@@ -1629,6 +1629,9 @@ export default function App() {
 
   useEffect(() => {
     const hasAccount = Boolean(phoneUser || emailUser || user);
+    if (activeTab === 'vip') {
+      void fetchFreeDailyPicks(false);
+    }
     if ((activeTab === 'plans' || activeTab === 'vip') && hasAccount) {
       void refreshVipStatus();
       void fetchMyServerPayments();
@@ -1637,7 +1640,7 @@ export default function App() {
       void fetchVipDailyPack(false);
     }
     return undefined;
-  }, [activeTab, phoneUser, emailUser, user, refreshVipStatus, fetchMyServerPayments, fetchVipDailyPack]);
+  }, [activeTab, phoneUser, emailUser, user, refreshVipStatus, fetchMyServerPayments, fetchVipDailyPack, fetchFreeDailyPicks]);
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;

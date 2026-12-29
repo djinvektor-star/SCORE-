@@ -1,4 +1,4 @@
-import { RefreshCw } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { formatKickoffTime } from '../types/liveFeed';
 import type { FreeDailyPickItem, FreeDailyPicksApiResponse } from '../types/radarMatch';
 import { TeamLogo } from './TeamLogo';
@@ -6,157 +6,157 @@ import { TeamLogo } from './TeamLogo';
 interface FreeDailyPicksSectionProps {
   data: FreeDailyPicksApiResponse | null;
   loading: boolean;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   onOpenPick: (pick: FreeDailyPickItem, autoAnalyze: boolean) => void;
 }
 
-function formatTimeOrLive(pick: FreeDailyPickItem): string {
+function formatCenterTime(pick: FreeDailyPickItem): string {
   if (pick.isLive) {
-    const scorePart = pick.currentScore ? ` (${pick.currentScore})` : '';
-    const minPart = pick.minuteText || 'En direct';
-    return `${minPart}${scorePart}`;
+    return pick.currentScore || pick.minuteText || 'LIVE';
   }
-  const { timeLabel, relativeLabel } = formatKickoffTime(pick.kickoffUnix ?? undefined);
-  if (relativeLabel && timeLabel !== '—') {
-    return `${relativeLabel} · ${timeLabel}`;
-  }
-  return timeLabel !== '—' ? timeLabel : 'Aujourd’hui';
+  const { timeLabel } = formatKickoffTime(pick.kickoffUnix ?? undefined);
+  return timeLabel !== '—' ? timeLabel : '--:--';
+}
+
+function formatNextRotationLabel(generatedAt?: string): string | null {
+  if (!generatedAt) return null;
+  const parsed = Date.parse(generatedAt);
+  if (!Number.isFinite(parsed)) return null;
+  const unlockMs = parsed + 24 * 60 * 60 * 1000;
+  const remainMs = unlockMs - Date.now();
+  if (remainMs <= 0) return null;
+  const hours = Math.floor(remainMs / (60 * 60 * 1000));
+  const mins = Math.floor((remainMs % (60 * 60 * 1000)) / (60 * 1000));
+  return `${hours}h ${String(mins).padStart(2, '0')}m`;
 }
 
 export function FreeDailyPicksSection({
   data,
   loading,
-  onRefresh,
   onOpenPick,
 }: FreeDailyPicksSectionProps) {
   const picks: FreeDailyPickItem[] = [
     ...(data?.footballPicks ?? []),
     ...(data?.basketballPick ? [data.basketballPick] : []),
-  ];
+  ].slice(0, 3);
+
+  const lockCountdown = formatNextRotationLabel(data?.generatedAt);
 
   return (
     <section
       aria-labelledby="free-daily-heading"
-      className="rounded-2xl border border-blue-200 dark:border-blue-500/30 bg-white dark:bg-[#0B172E] p-4 sm:p-5 shadow-xs space-y-4"
+      className="rounded-2xl border border-blue-200 dark:border-white/10 bg-white dark:bg-[#0B172E] p-4 sm:p-6 shadow-xs space-y-4"
     >
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex items-baseline gap-2.5 flex-wrap">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="space-y-0.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <h2
               id="free-daily-heading"
               className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white"
             >
-              Gratuit
+              Gratuit Match
             </h2>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              2 Football · 1 Basket · 3 matchs gratuits/jour
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Figés 24h</span>
             </span>
           </div>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            3 matchs gratuits par jour (2 Football · 1 Basketball) · Aucun nouveau match pendant 24 heures.
+          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={loading}
-          aria-label="Actualiser la sélection gratuite"
-          className="min-h-[40px] px-3 py-2 text-xs font-semibold rounded-xl bg-[#EFF5FF] dark:bg-[#0F203D] border border-blue-200 dark:border-blue-500/25 text-blue-700 dark:text-sky-300 hover:bg-blue-100 dark:hover:bg-blue-500/20 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-        >
-          <RefreshCw
-            className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}
-            aria-hidden="true"
-          />
-          <span>Actualiser</span>
-        </button>
+        {lockCountdown && (
+          <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+            Prochains matchs dans {lockCountdown}
+          </span>
+        )}
       </div>
 
       {loading && picks.length === 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {Array.from({ length: 3 }).map((_, idx) => (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+          {[0, 1, 2].map((idx) => (
             <div
               key={idx}
-              className="rounded-xl border border-blue-100 dark:border-blue-500/20 bg-[#F8FBFF] dark:bg-[#071124] p-3.5 space-y-3 animate-pulse"
-            >
-              <div className="h-3 w-32 rounded bg-blue-200/70 dark:bg-blue-500/20" />
-              <div className="space-y-2">
-                <div className="h-4 w-44 rounded bg-blue-200/70 dark:bg-blue-500/20" />
-                <div className="h-4 w-40 rounded bg-blue-100/80 dark:bg-blue-500/15" />
-              </div>
-              <div className="h-12 w-full rounded-lg bg-blue-100/80 dark:bg-blue-500/15" />
-            </div>
+              className="h-40 rounded-[22px] border border-slate-200 dark:border-white/10 bg-[#F4F8FF] dark:bg-[#0D1E2E] animate-pulse p-5"
+            />
           ))}
         </div>
       ) : picks.length === 0 ? (
-        <div className="rounded-xl border border-blue-100 dark:border-blue-500/20 bg-[#F8FBFF] dark:bg-[#071124] px-4 py-5 text-center text-xs text-slate-600 dark:text-slate-300">
-          Sélection gratuite en cours de préparation pour aujourd’hui.
+        <div className="rounded-2xl border border-dashed border-blue-200 dark:border-white/15 bg-[#F4F8FF] dark:bg-[#0D1E2E] px-4 py-8 text-center text-xs text-slate-600 dark:text-slate-300">
+          Sélection gratuite de 3 matchs en cours de préparation.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
           {picks.map((pick) => (
-            <button
+            <article
               key={`${pick.sportId}:${pick.matchId}`}
-              type="button"
-              onClick={() => onOpenPick(pick, false)}
-              className="rounded-xl border border-blue-100 dark:border-blue-500/25 bg-[#F8FBFF] dark:bg-[#071124] p-3.5 flex flex-col justify-between gap-2.5 text-left transition-colors hover:border-blue-400 dark:hover:border-sky-400/50 focus-visible:outline-2 focus-visible:outline-blue-600 cursor-pointer"
+              className="rounded-[22px] border border-slate-200/90 dark:border-white/10 bg-[#F4F8FF] dark:bg-[#0D1E2E] hover:border-blue-300 dark:hover:border-cyan-400/35 transition-colors p-4 sm:p-5 flex flex-col gap-4"
             >
-              <div className="w-full space-y-2.5">
-                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                  <div className="truncate">
-                    <span className="font-semibold text-blue-700 dark:text-sky-300">
-                      {pick.sportLabel}
-                    </span>
-                    <span aria-hidden="true"> · </span>
-                    <span>{pick.league}</span>
-                  </div>
-                  <span className="font-mono tabular-nums whitespace-nowrap shrink-0 text-slate-600 dark:text-slate-300">
-                    {formatTimeOrLive(pick)}
+              {/* Centered Matchup Row: Logo + Name | VS + Time | Logo + Name */}
+              <button
+                type="button"
+                onClick={() => onOpenPick(pick, false)}
+                className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 w-full text-center cursor-pointer rounded-xl py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
+              >
+                <div className="flex flex-col items-center gap-2 min-w-0">
+                  <TeamLogo
+                    name={pick.homeTeam}
+                    images={pick.homeImages}
+                    directUrl={pick.homeLogo}
+                    size="md"
+                  />
+                  <span className="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate max-w-full">
+                    {pick.homeTeam}
                   </span>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <TeamLogo
-                      name={pick.homeTeam}
-                      images={pick.homeImages}
-                      directUrl={pick.homeLogo}
-                      size="sm"
-                    />
-                    <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                      {pick.homeTeam}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <TeamLogo
-                      name={pick.awayTeam}
-                      images={pick.awayImages}
-                      directUrl={pick.awayLogo}
-                      size="sm"
-                    />
-                    <span className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                      {pick.awayTeam}
-                    </span>
-                  </div>
+                <div className="flex flex-col items-center justify-center px-1 shrink-0">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">
+                    VS
+                  </span>
+                  <span className="mt-1 font-mono tabular-nums text-base sm:text-lg font-extrabold text-emerald-600 dark:text-emerald-400 leading-none">
+                    {formatCenterTime(pick)}
+                  </span>
                 </div>
 
-                <div className="rounded-lg border border-blue-200/80 dark:border-blue-500/25 bg-white dark:bg-[#0B172E] px-3 py-2 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      {pick.marketCategory}
-                    </div>
-                    <div className="text-xs sm:text-sm font-bold text-blue-700 dark:text-sky-300 truncate">
-                      {pick.selection}
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400">
-                      Cote · <span className="font-mono tabular-nums">{pick.confidence}%</span>
-                    </div>
-                    <div className="font-mono text-sm font-bold tabular-nums text-slate-900 dark:text-white">
-                      {pick.odds.toFixed(2)}
-                    </div>
-                  </div>
+                <div className="flex flex-col items-center gap-2 min-w-0">
+                  <TeamLogo
+                    name={pick.awayTeam}
+                    images={pick.awayImages}
+                    directUrl={pick.awayLogo}
+                    size="md"
+                  />
+                  <span className="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate max-w-full">
+                    {pick.awayTeam}
+                  </span>
                 </div>
-              </div>
-            </button>
+              </button>
+
+              {/* Bottom Recessed Pick Bar */}
+              <button
+                type="button"
+                onClick={() => onOpenPick(pick, false)}
+                className="w-full min-h-[48px] rounded-xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#081523]/90 hover:border-cyan-400/45 transition-colors px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                    {pick.sportLabel} · {pick.marketCategory}
+                  </p>
+                  <p className="text-sm font-bold text-slate-900 dark:text-white leading-snug truncate">
+                    {pick.selection}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="text-xs font-mono tabular-nums font-semibold text-slate-500 dark:text-slate-400">
+                    {pick.confidence}%
+                  </span>
+                  <span className="font-mono tabular-nums text-base font-extrabold text-emerald-600 dark:text-emerald-400 leading-none">
+                    {pick.odds.toFixed(2)}
+                  </span>
+                </div>
+              </button>
+            </article>
           ))}
         </div>
       )}

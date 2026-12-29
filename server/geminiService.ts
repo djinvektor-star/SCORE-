@@ -944,7 +944,32 @@ Use these EXACT live rank, MJ, goals, PTS, and form values in standingsFormAnaly
           .map((h) => `${h.date} ${h.homeTeam} ${h.score} ${h.awayTeam} (${h.competition})`)
           .join(' | ') || 'None'
       }
-${fsData.isFifaVirtual ? `FIFA VIRTUAL MODE: This is a live/upcoming 1xBet & MelBet FIFA Virtual match (${fsData.leagueName}). Base every metric on the real FIFA Virtual stats, 10-match FIFA form, tournament table, and 5 H2H matches above. For weatherAnalysis, set condition="Arène FIFA Virtuelle", temperatureC=20, windKmh=0, pitchImpact="Simulation FIFA temps réel sans impact météo".` : ''}
+${
+  fsData.isFifaVirtual
+    ? (() => {
+        const d = fsData.fifaDetailedAnalysis;
+        const formatBlock = d
+          ? `\nDETAILED FIFA FORMAT & HALF-TIME GOALS ANALYSIS (${d.formatLabel} · ${d.leagueName}):
+- Expected Goals Projection: Total=${d.expectedTotalGoals.toFixed(2)} (${d.home.team} ${d.expectedHomeGoals.toFixed(2)} vs ${d.away.team} ${d.expectedAwayGoals.toFixed(2)}) | Combined Avg 10M=${d.avgTotal10Combined} | Combined Avg 5M=${d.avgTotal5Combined}
+- Last 10 Matches (${d.home.team}): MJ=${d.home.last10.gamesCount}, AvgFor=${d.home.last10.avgScored}, AvgAgainst=${d.home.last10.avgConceded}, AvgTotal=${d.home.last10.avgTotal}, W/D/L=${d.home.last10.wins}/${d.home.last10.draws}/${d.home.last10.losses}, BTTS=${d.home.last10.bttsCount}/${d.home.last10.gamesCount}
+- Last 10 Matches (${d.away.team}): MJ=${d.away.last10.gamesCount}, AvgFor=${d.away.last10.avgScored}, AvgAgainst=${d.away.last10.avgConceded}, AvgTotal=${d.away.last10.avgTotal}, W/D/L=${d.away.last10.wins}/${d.away.last10.draws}/${d.away.last10.losses}, BTTS=${d.away.last10.bttsCount}/${d.away.last10.gamesCount}
+- Last 5 Matches (${d.home.team}): MJ=${d.home.last5.gamesCount}, AvgFor=${d.home.last5.avgScored}, AvgAgainst=${d.home.last5.avgConceded}, AvgTotal=${d.home.last5.avgTotal}, BTTS=${d.home.last5.bttsCount}/${d.home.last5.gamesCount}
+- Last 5 Matches (${d.away.team}): MJ=${d.away.last5.gamesCount}, AvgFor=${d.away.last5.avgScored}, AvgAgainst=${d.away.last5.avgConceded}, AvgTotal=${d.away.last5.avgTotal}, BTTS=${d.away.last5.bttsCount}/${d.away.last5.gamesCount}
+${
+  d.hasHalves
+    ? `- 1ère MT (5 derniers) ${d.home.team}: AvgFor=${d.home.firstHalf5.avgScored}, AvgAgainst=${d.home.firstHalf5.avgConceded}, AvgTotal=${d.home.firstHalf5.avgTotal}, Buts=[${d.home.firstHalf5.goalsScoredList.join(', ')}] (${d.home.firstHalf5.matches.map((m) => `${m.score} vs ${m.opponent}`).join(' | ')})
+- 1ère MT (5 derniers) ${d.away.team}: AvgFor=${d.away.firstHalf5.avgScored}, AvgAgainst=${d.away.firstHalf5.avgConceded}, AvgTotal=${d.away.firstHalf5.avgTotal}, Buts=[${d.away.firstHalf5.goalsScoredList.join(', ')}] (${d.away.firstHalf5.matches.map((m) => `${m.score} vs ${m.opponent}`).join(' | ')})
+- 2ème MT (5 derniers) ${d.home.team}: AvgFor=${d.home.secondHalf5.avgScored}, AvgAgainst=${d.home.secondHalf5.avgConceded}, AvgTotal=${d.home.secondHalf5.avgTotal}, Buts=[${d.home.secondHalf5.goalsScoredList.join(', ')}] (${d.home.secondHalf5.matches.map((m) => `${m.score} vs ${m.opponent}`).join(' | ')})
+- 2ème MT (5 derniers) ${d.away.team}: AvgFor=${d.away.secondHalf5.avgScored}, AvgAgainst=${d.away.secondHalf5.avgConceded}, AvgTotal=${d.away.secondHalf5.avgTotal}, Buts=[${d.away.secondHalf5.goalsScoredList.join(', ')}] (${d.away.secondHalf5.matches.map((m) => `${m.score} vs ${m.opponent}`).join(' | ')})
+- Expected Half Split: 1H=${d.expectedFirstHalfGoals?.toFixed(2) ?? 'N/A'}, 2H=${d.expectedSecondHalfGoals?.toFixed(2) ?? 'N/A'} (Strongest: ${d.strongestHalf})`
+    : `- Format ${d.formatLabel}: single-period format (no half-time splits on 1xBet/MelBet). DO NOT invent 1st/2nd half goals.`
+}
+MANDATORY: Dedicate explicit, detailed French analysis paragraphs covering (1) the exact format (${d.formatLabel}) and pace, (2) average goals over the last 10 & last 5 matches for BOTH teams, (3) 1st-half goals scored/conceded over the last 5 matches for Team 1 & Team 2 (when hasHalves=true), (4) 2nd-half goals scored/conceded over the last 5 matches for Team 1 & Team 2 (when hasHalves=true), and (5) tactical/value conclusion on Total buts, 1ère MT, and BTTS.`
+          : '';
+        return `FIFA VIRTUAL MODE: This is a live/upcoming 1xBet & MelBet FIFA Virtual match (${fsData.leagueName}). Base every metric on the real FIFA Virtual stats, 10-match FIFA form, tournament table, and 5 H2H matches above. For weatherAnalysis, set condition="Arène FIFA Virtuelle", temperatureC=20, windKmh=0, pitchImpact="Simulation FIFA temps réel sans impact météo".${formatBlock}`;
+      })()
+    : ''
+}
 CRITICAL: NEVER invent old 2023/2024 H2H dates when real-time H2H data is provided above; ground h2hSummary and headToHeadLast5 strictly in these real results.\n`
     : '';
 
