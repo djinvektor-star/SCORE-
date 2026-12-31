@@ -231,7 +231,7 @@ export async function testConnection(): Promise<boolean> {
 }
 
 let cachedAuthorizedDomains: string[] | null = null;
-let pendingGoogleSignIn: Promise<User> | null = null;
+let pendingGoogleSignIn: Promise<User | null> | null = null;
 
 function isHostAuthorized(hostname: string, domains: string[]): boolean {
   const host = hostname.toLowerCase();
@@ -285,9 +285,10 @@ export function isStandaloneHost(): boolean {
 }
 
 export function shouldUseGoogleRedirect(): boolean {
-  if (!isStandaloneHost()) return false;
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
-  return /android|iphone|ipad|ipod|mobile/i.test(ua);
+  // Always prefer signInWithPopup first (even on Android/iOS Vercel) because Chrome/Safari
+  // third-party storage partitioning drops cross-domain signInWithRedirect state between
+  // *.vercel.app and *.firebaseapp.com, looping back to the login screen.
+  return false;
 }
 
 export async function signInWithGoogleRedirect(): Promise<void> {
@@ -310,7 +311,8 @@ export async function consumeGoogleRedirectResult(): Promise<User | null> {
   try {
     const result = await getRedirectResult(auth, browserPopupRedirectResolver);
     return result?.user ?? null;
-  } catch {
+  } catch (err) {
+    console.warn('Google redirect result warning:', err);
     return null;
   }
 }
@@ -332,16 +334,17 @@ export async function signInWithGoogle(): Promise<User | null> {
     );
   }
 
-  if (shouldUseGoogleRedirect()) {
-    await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
-    return null;
-  }
-
   pendingGoogleSignIn = (async () => {
     try {
       const result = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
       return result.user;
     } catch (err) {
+      const code = String((err as { code?: unknown })?.code ?? '');
+      // On standalone hosts (e.g. Vercel), only fall back to redirect if popup is blocked.
+      if (code === 'auth/popup-blocked' && isStandaloneHost()) {
+        await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
+        return null;
+      }
       // Wait briefly in case the popup completed auth state sync just before closing.
       const msg = err instanceof Error ? err.message : String(err ?? '');
       if (

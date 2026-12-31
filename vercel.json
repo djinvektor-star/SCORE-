@@ -8,8 +8,12 @@
     }
   },
   "rewrites": [
+    {
+      "source": "/__/auth/(.*)",
+      "destination": "https://gen-lang-client-0181744941.firebaseapp.com/__/auth/$1"
+    },
     { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|__/auth/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
