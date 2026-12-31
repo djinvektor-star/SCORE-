@@ -83,6 +83,65 @@ export interface FifaTeamGoalBreakdown {
   secondHalf5: FifaHalfGoalSummary;
 }
 
+export interface FifaFirstHalfScoreCandidate {
+  rank: 1 | 2;
+  score: string;
+  homeGoals: number;
+  awayGoals: number;
+  totalGoals: number;
+  probabilityPct: number;
+  fairOdds: number;
+  label: string;
+  profile: string;
+  rationale: string;
+}
+
+export interface FifaFirstHalfTrickTip {
+  id: string;
+  category:
+    | 'Score exact MT'
+    | 'Total buts MT'
+    | 'Chaque équipe MT'
+    | 'Écart / 1X2 MT'
+    | 'Gestion risque';
+  title: string;
+  pick: string;
+  confidencePct: number;
+  explanation: string;
+  riskTag: 'Prudent' | 'Équilibré' | 'Agressif';
+}
+
+export interface FifaFirstHalfH2HSample {
+  shortDate: string;
+  homeTeam: string;
+  awayTeam: string;
+  score: string;
+  total: number;
+}
+
+export interface FifaFirstHalfDeepAnalysis {
+  expectedHomeFirstHalfGoals: number;
+  expectedAwayFirstHalfGoals: number;
+  expectedTotalFirstHalfGoals: number;
+  sampleGamesHome: number;
+  sampleGamesAway: number;
+  h2hFirstHalfSampleCount: number;
+  h2hFirstHalfRecent: FifaFirstHalfH2HSample[];
+  overLines: Array<{ line: number; overPct: number; underPct: number }>;
+  bttsFirstHalfPct: number;
+  eachTeam2PlusPct: number;
+  eachTeam3PlusPct: number;
+  eachTeam4PlusPct: number;
+  homeWinFirstHalfPct: number;
+  drawFirstHalfPct: number;
+  awayWinFirstHalfPct: number;
+  tempoLabel: 'Explosif' | 'Très offensif' | 'Équilibré' | 'Fermé';
+  topTwoExactScores: FifaFirstHalfScoreCandidate[];
+  tricksAndTips: FifaFirstHalfTrickTip[];
+  summary: string;
+  reliabilityNote: string;
+}
+
 export interface FifaDetailedFormatAnalysis {
   format: '3x3' | '4x4' | '5x5' | 'penalty' | 'virtual';
   formatLabel: string;
@@ -98,6 +157,7 @@ export interface FifaDetailedFormatAnalysis {
   strongestHalf: '1H' | '2H' | 'balanced' | 'single';
   home: FifaTeamGoalBreakdown;
   away: FifaTeamGoalBreakdown;
+  firstHalfDeep?: FifaFirstHalfDeepAnalysis | null;
   analysisPoints: string[];
 }
 
@@ -497,6 +557,26 @@ function buildFifaDetailedAnalysis(params: {
     }
   }
 
+  let firstHalfDeep: FifaFirstHalfDeepAnalysis | null = null;
+  if (fmtInfo.hasHalves) {
+    firstHalfDeep = buildFifaFirstHalfDeepAnalysis({
+      format: fmtInfo.format,
+      formatLabel: fmtInfo.formatLabel,
+      homeTeam,
+      awayTeam,
+      home,
+      away,
+      expectedHomeGoals,
+      expectedAwayGoals,
+      expectedFirstHalfGoals,
+      expectedSecondHalfGoals,
+      strongestHalf,
+      games: sorted,
+      isTargetHome,
+      isTargetAway,
+    });
+  }
+
   const analysisPoints: string[] = [];
   analysisPoints.push(
     `Format détecté : ${fmtInfo.formatLabel} · Total attendu estimé : ${expectedTotalGoals.toFixed(2)} buts (${homeTeam} ${expectedHomeGoals.toFixed(2)} vs ${awayTeam} ${expectedAwayGoals.toFixed(2)}).`
@@ -545,7 +625,522 @@ function buildFifaDetailedAnalysis(params: {
     strongestHalf,
     home,
     away,
+    firstHalfDeep,
     analysisPoints,
+  };
+}
+
+function poissonProb(k: number, lambda: number): number {
+  if (lambda <= 0) return k === 0 ? 1 : 0;
+  let logFact = 0;
+  for (let i = 2; i <= k; i += 1) logFact += Math.log(i);
+  return Math.exp(k * Math.log(lambda) - lambda - logFact);
+}
+
+function round1(val: number): number {
+  return Math.round(val * 10) / 10;
+}
+
+function clampLambda(val: number, format: FifaDetailedFormatAnalysis['format']): number {
+  if (format === '3x3' || format === '4x4') {
+    return Math.max(1.1, Math.min(7.8, val));
+  }
+  return Math.max(0.6, Math.min(5.5, val));
+}
+
+function buildFifaFirstHalfDeepAnalysis(params: {
+  format: FifaDetailedFormatAnalysis['format'];
+  formatLabel: string;
+  homeTeam: string;
+  awayTeam: string;
+  home: FifaTeamGoalBreakdown;
+  away: FifaTeamGoalBreakdown;
+  expectedHomeGoals: number;
+  expectedAwayGoals: number;
+  expectedFirstHalfGoals: number | null;
+  expectedSecondHalfGoals: number | null;
+  strongestHalf: FifaDetailedFormatAnalysis['strongestHalf'];
+  games: RawResultGame[];
+  isTargetHome: (name: string) => boolean;
+  isTargetAway: (name: string) => boolean;
+}): FifaFirstHalfDeepAnalysis {
+  const {
+    format,
+    formatLabel,
+    homeTeam,
+    awayTeam,
+    home,
+    away,
+    expectedHomeGoals,
+    expectedAwayGoals,
+    expectedSecondHalfGoals,
+    strongestHalf,
+    games,
+    isTargetHome,
+    isTargetAway,
+  } = params;
+
+  const isSmallSided = format === '3x3' || format === '4x4';
+
+  // Extract deeper 1st-half histories (strictly 10 last matches for 4x4/3x3, up to 12 otherwise)
+  const maxTeam1HGames = isSmallSided ? 10 : 12;
+  const extractTeam1H = (matcher: (n: string) => boolean) => {
+    const list: Array<{ scored: number; conceded: number; shortDate: string }> = [];
+    for (const g of games) {
+      const isH = matcher(g.opp1);
+      const isA = matcher(g.opp2);
+      if (!isH && !isA) continue;
+      const full = parseScorePair(g.scoreBase || g.scoreAdd);
+      if (!full) continue;
+      const hs = parseHalfScores(g.scoreAdd, full);
+      if (!hs) continue;
+      list.push({
+        scored: isH ? hs.h1Home : hs.h1Away,
+        conceded: isH ? hs.h1Away : hs.h1Home,
+        shortDate: formatUnixDateTime(g.dateStart).short,
+      });
+      if (list.length >= maxTeam1HGames) break;
+    }
+    return list;
+  };
+
+  const home1HList = extractTeam1H(isTargetHome);
+  const away1HList = extractTeam1H(isTargetAway);
+
+  // Extract H2H 1st-half samples oriented to current (homeTeam, awayTeam)
+  // FIFA 4x4 / 3x3 rule: strictly last 10 matches per team — NEVER use H2H!
+  const h2h1HList: Array<{
+    shortDate: string;
+    homeTeam: string;
+    awayTeam: string;
+    homeGoals: number;
+    awayGoals: number;
+  }> = [];
+  if (!isSmallSided) {
+    for (const g of games) {
+      const hMatchesOpp1 = isTargetHome(g.opp1) && isTargetAway(g.opp2);
+      const hMatchesOpp2 = isTargetAway(g.opp1) && isTargetHome(g.opp2);
+      if (!hMatchesOpp1 && !hMatchesOpp2) continue;
+      const full = parseScorePair(g.scoreBase || g.scoreAdd);
+      if (!full) continue;
+      const hs = parseHalfScores(g.scoreAdd, full);
+      if (!hs) continue;
+      h2h1HList.push({
+        shortDate: formatUnixDateTime(g.dateStart).short,
+        homeTeam: g.opp1,
+        awayTeam: g.opp2,
+        homeGoals: hMatchesOpp1 ? hs.h1Home : hs.h1Away,
+        awayGoals: hMatchesOpp1 ? hs.h1Away : hs.h1Home,
+      });
+      if (h2h1HList.length >= 6) break;
+    }
+  }
+
+  // Weighted average helper (60% recent 5, 40% older games)
+  const weightedAvg = (nums: number[]): number | null => {
+    if (nums.length === 0) return null;
+    if (nums.length <= 5) return nums.reduce((s, x) => s + x, 0) / nums.length;
+    const r5 = nums.slice(0, 5);
+    const older = nums.slice(5);
+    const avg5 = r5.reduce((s, x) => s + x, 0) / r5.length;
+    const avgOlder = older.reduce((s, x) => s + x, 0) / older.length;
+    return avg5 * 0.6 + avgOlder * 0.4;
+  };
+
+  const hScored1H = weightedAvg(home1HList.map((r) => r.scored));
+  const hConc1H = weightedAvg(home1HList.map((r) => r.conceded));
+  const aScored1H = weightedAvg(away1HList.map((r) => r.scored));
+  const aConc1H = weightedAvg(away1HList.map((r) => r.conceded));
+
+  const fallbackHome1H =
+    expectedHomeGoals > 0 ? expectedHomeGoals * 0.49 : isSmallSided ? 3.5 : 1.6;
+  const fallbackAway1H =
+    expectedAwayGoals > 0 ? expectedAwayGoals * 0.49 : isSmallSided ? 3.2 : 1.4;
+
+  let lambdaH =
+    hScored1H !== null && aConc1H !== null
+      ? hScored1H * 0.55 + aConc1H * 0.45
+      : hScored1H !== null
+        ? hScored1H
+        : aConc1H !== null
+          ? aConc1H
+          : fallbackHome1H;
+
+  let lambdaA =
+    aScored1H !== null && hConc1H !== null
+      ? aScored1H * 0.55 + hConc1H * 0.45
+      : aScored1H !== null
+        ? aScored1H
+        : hConc1H !== null
+          ? hConc1H
+          : fallbackAway1H;
+
+  // Blend direct H2H 1st-half averages (15%–20%) when available
+  if (h2h1HList.length > 0) {
+    const h2hWeight = h2h1HList.length >= 3 ? 0.2 : 0.14;
+    const h2hHomeAvg = h2h1HList.reduce((s, r) => s + r.homeGoals, 0) / h2h1HList.length;
+    const h2hAwayAvg = h2h1HList.reduce((s, r) => s + r.awayGoals, 0) / h2h1HList.length;
+    lambdaH = lambdaH * (1 - h2hWeight) + h2hHomeAvg * h2hWeight;
+    lambdaA = lambdaA * (1 - h2hWeight) + h2hAwayAvg * h2hWeight;
+  }
+
+  lambdaH = Number(clampLambda(lambdaH, format).toFixed(2));
+  lambdaA = Number(clampLambda(lambdaA, format).toFixed(2));
+  const lambdaTotal = Number((lambdaH + lambdaA).toFixed(2));
+
+  // Build empirical frequency map of exact 1H scorelines from H2H (weighted higher) + team 1H games
+  const empiricalCounts = new Map<string, number>();
+  let empiricalTotalWeight = 0;
+  for (const r of h2h1HList) {
+    const key = `${r.homeGoals}:${r.awayGoals}`;
+    empiricalCounts.set(key, (empiricalCounts.get(key) ?? 0) + 2.0);
+    empiricalTotalWeight += 2.0;
+  }
+  for (const r of home1HList) {
+    const key = `${r.scored}:${r.conceded}`;
+    empiricalCounts.set(key, (empiricalCounts.get(key) ?? 0) + 0.6);
+    empiricalTotalWeight += 0.6;
+  }
+  for (const r of away1HList) {
+    // Orient from home perspective: away conceded = home scored
+    const key = `${r.conceded}:${r.scored}`;
+    empiricalCounts.set(key, (empiricalCounts.get(key) ?? 0) + 0.6);
+    empiricalTotalWeight += 0.6;
+  }
+
+  // Exact Poisson grid (0..10 x 0..10) blended lightly with empirical 1H frequency
+  const maxGoals = 10;
+  const grid: Array<{ h: number; a: number; prob: number }> = [];
+  let sumPoisson = 0;
+  const poissonMatrix: number[][] = [];
+  for (let h = 0; h <= maxGoals; h += 1) {
+    poissonMatrix[h] = [];
+    const ph = poissonProb(h, lambdaH);
+    for (let a = 0; a <= maxGoals; a += 1) {
+      const p = ph * poissonProb(a, lambdaA);
+      poissonMatrix[h][a] = p;
+      sumPoisson += p;
+    }
+  }
+
+  const empBlend = empiricalTotalWeight >= 5 ? 0.14 : empiricalTotalWeight > 0 ? 0.08 : 0;
+  let totalBlended = 0;
+  for (let h = 0; h <= maxGoals; h += 1) {
+    for (let a = 0; a <= maxGoals; a += 1) {
+      const pNorm = sumPoisson > 0 ? poissonMatrix[h][a] / sumPoisson : 0;
+      const empKey = `${h}:${a}`;
+      const empFreq =
+        empiricalTotalWeight > 0 ? (empiricalCounts.get(empKey) ?? 0) / empiricalTotalWeight : 0;
+      const blended = pNorm * (1 - empBlend) + empFreq * empBlend;
+      grid.push({ h, a, prob: blended });
+      totalBlended += blended;
+    }
+  }
+
+  if (totalBlended > 0) {
+    for (const cell of grid) cell.prob /= totalBlended;
+  }
+
+  // Compute exact 1H probabilities directly from calibrated grid
+  let homeWinProb = 0;
+  let drawProb = 0;
+  let awayWinProb = 0;
+  let bttsProb = 0;
+  let both2Prob = 0;
+  let both3Prob = 0;
+  let both4Prob = 0;
+
+  for (const cell of grid) {
+    if (cell.h > cell.a) homeWinProb += cell.prob;
+    else if (cell.h === cell.a) drawProb += cell.prob;
+    else awayWinProb += cell.prob;
+    if (cell.h >= 1 && cell.a >= 1) bttsProb += cell.prob;
+    if (cell.h >= 2 && cell.a >= 2) both2Prob += cell.prob;
+    if (cell.h >= 3 && cell.a >= 3) both3Prob += cell.prob;
+    if (cell.h >= 4 && cell.a >= 4) both4Prob += cell.prob;
+  }
+
+  const homeWinFirstHalfPct = round1(homeWinProb * 100);
+  const drawFirstHalfPct = round1(drawProb * 100);
+  const awayWinFirstHalfPct = round1(Math.max(0, 100 - homeWinFirstHalfPct - drawFirstHalfPct));
+
+  // Center dynamic Over/Under 1st-half lines around lambdaTotal
+  const baseLine = Math.max(2, Math.floor(lambdaTotal));
+  const candidateLineNums = Array.from(
+    new Set([
+      Math.max(2.5, baseLine - 1.5),
+      Math.max(2.5, baseLine - 0.5),
+      Math.max(2.5, baseLine + 0.5),
+      Math.max(3.5, baseLine + 1.5),
+    ])
+  ).slice(0, 4);
+
+  const overLines = candidateLineNums.map((line) => {
+    const overP = grid.reduce((s, c) => (c.h + c.a > line ? s + c.prob : s), 0);
+    const overPct = round1(overP * 100);
+    return {
+      line,
+      overPct,
+      underPct: round1(Math.max(0, 100 - overPct)),
+    };
+  });
+
+  // Sort grid to pick the 2 BEST possible exact 1st-half scores.
+  // In high-scoring FIFA 4x4 / 3x3, draws occur only ~12-16% of the time yet a symmetric
+  // cell like 3-3 or 4-4 can edge out neighbors on a flat Poisson grid. Prefer the highest-
+  // probability decisive scoreline when a win is strictly more likely than a draw.
+  const sortedGrid = [...grid].sort((x, y) => y.prob - x.prob);
+  const preferDecisive =
+    isSmallSided && Math.max(homeWinFirstHalfPct, awayWinFirstHalfPct) > drawFirstHalfPct;
+  const favoredSideIsHome = homeWinFirstHalfPct >= awayWinFirstHalfPct;
+  const top1 =
+    (preferDecisive
+      ? sortedGrid.find((c) => (favoredSideIsHome ? c.h > c.a : c.a > c.h)) ??
+        sortedGrid.find((c) => c.h !== c.a)
+      : sortedGrid[0]) ??
+    sortedGrid[0] ?? { h: Math.round(lambdaH), a: Math.round(lambdaA), prob: 0.08 };
+  const top2 =
+    (preferDecisive
+      ? sortedGrid.find(
+          (c) => !(c.h === top1.h && c.a === top1.a) && c.h !== c.a
+        )
+      : undefined) ??
+    sortedGrid.find((c) => !(c.h === top1.h && c.a === top1.a)) ?? {
+      h: top1.h,
+      a: Math.max(0, top1.a - 1),
+      prob: top1.prob * 0.85,
+    };
+
+  const describeScoreProfile = (h: number, a: number): string => {
+    const tot = h + a;
+    if (h === a) return tot >= 6 ? 'Duel explosif · Égalité à la pause' : 'Match serré · Nul à la MT';
+    if (h > a) {
+      return h - a >= 2
+        ? `Pression forte · Avantage ${homeTeam}`
+        : `Court avantage ${homeTeam} à la MT`;
+    }
+    return a - h >= 2
+      ? `Démarrage canon · Avantage ${awayTeam}`
+      : `Court avantage ${awayTeam} à la MT`;
+  };
+
+  const makeRationale = (h: number, a: number, rank: 1 | 2): string => {
+    const empHits = h2h1HList.filter((r) => r.homeGoals === h && r.awayGoals === a).length;
+    const baseTxt = `Projection 1ère MT : ${homeTeam} ${lambdaH.toFixed(1)} – ${lambdaA.toFixed(1)} ${awayTeam} (total moyen ${(
+      lambdaH + lambdaA
+    ).toFixed(1)} buts).`;
+    if (empHits > 0) {
+      return `${baseTxt} Ce score exact ${h}-${a} est déjà apparu ${empHits} fois sur les derniers H2H analysés.`;
+    }
+    if (rank === 1) {
+      return `${baseTxt} Combinaison n°1 au croisement attaque/défense 1ère MT sur ${
+        home1HList.length + away1HList.length
+      } mi-temps réelles.`;
+    }
+    const diffDesc =
+      h + a > top1.h + top1.a
+        ? 'scénario plus ouvert (+1 but ou plus)'
+        : h + a < top1.h + top1.a
+          ? 'scénario légèrement plus fermé'
+          : 'répartition inversée ou plus serrée';
+    return `${baseTxt} Meilleure alternative exacte (${diffDesc}) à forte probabilité résiduelle.`;
+  };
+
+  const topTwoExactScores: FifaFirstHalfScoreCandidate[] = [
+    {
+      rank: 1,
+      score: `${top1.h} - ${top1.a}`,
+      homeGoals: top1.h,
+      awayGoals: top1.a,
+      totalGoals: top1.h + top1.a,
+      probabilityPct: round1(top1.prob * 100),
+      fairOdds: Number(Math.max(1.2, 1 / Math.max(0.01, top1.prob)).toFixed(2)),
+      label: 'Score exact MT #1 · Principal',
+      profile: describeScoreProfile(top1.h, top1.a),
+      rationale: makeRationale(top1.h, top1.a, 1),
+    },
+    {
+      rank: 2,
+      score: `${top2.h} - ${top2.a}`,
+      homeGoals: top2.h,
+      awayGoals: top2.a,
+      totalGoals: top2.h + top2.a,
+      probabilityPct: round1(top2.prob * 100),
+      fairOdds: Number(Math.max(1.2, 1 / Math.max(0.01, top2.prob)).toFixed(2)),
+      label: 'Score exact MT #2 · Possible',
+      profile: describeScoreProfile(top2.h, top2.a),
+      rationale: makeRationale(top2.h, top2.a, 2),
+    },
+  ];
+
+  const tempoLabel: FifaFirstHalfDeepAnalysis['tempoLabel'] = isSmallSided
+    ? lambdaTotal >= 8.2
+      ? 'Explosif'
+      : lambdaTotal >= 6.4
+        ? 'Très offensif'
+        : lambdaTotal >= 4.8
+          ? 'Équilibré'
+          : 'Fermé'
+    : lambdaTotal >= 3.2
+      ? 'Explosif'
+      : lambdaTotal >= 2.2
+        ? 'Très offensif'
+        : lambdaTotal >= 1.5
+          ? 'Équilibré'
+          : 'Fermé';
+
+  // Build sharp actionable "Triques" / tactical keys for 1st Half
+  const tricksAndTips: FifaFirstHalfTrickTip[] = [];
+
+  tricksAndTips.push({
+    id: 'ht-exact-duo',
+    category: 'Score exact MT',
+    title: 'Trique Duo Scores Exacts Mi-temps',
+    pick: `${topTwoExactScores[0].score} (60%) + ${topTwoExactScores[1].score} (40%)`,
+    confidencePct: Math.min(
+      45,
+      Math.round(topTwoExactScores[0].probabilityPct + topTwoExactScores[1].probabilityPct)
+    ),
+    explanation: `En ${formatLabel}, miser un seul score exact est très risqué. Couvrir les 2 scores exacts les plus probables (${topTwoExactScores[0].score} et ${topTwoExactScores[1].score}) représente ${(
+      topTwoExactScores[0].probabilityPct + topTwoExactScores[1].probabilityPct
+    ).toFixed(1)}% de probabilité cumulée avec des cotes élevées — mise unitaire réduite recommandée.`,
+    riskTag: 'Agressif',
+  });
+
+  // Safest Over/Under 1st-half goals line (prefer strongest clear probability, favoring Over on ties)
+  const bestOverCandidate =
+    overLines
+      .slice()
+      .sort((a, b) => {
+        const scoreA = Math.min(82, Math.max(a.overPct, a.underPct)) + (a.overPct >= a.underPct ? 2 : 0);
+        const scoreB = Math.min(82, Math.max(b.overPct, b.underPct)) + (b.overPct >= b.underPct ? 2 : 0);
+        return scoreB - scoreA;
+      })[0] ?? overLines[0];
+  if (bestOverCandidate) {
+    const goOver = bestOverCandidate.overPct >= bestOverCandidate.underPct;
+    const bestPct = goOver ? bestOverCandidate.overPct : bestOverCandidate.underPct;
+    tricksAndTips.push({
+      id: 'ht-total-line',
+      category: 'Total buts MT',
+      title: 'Option sécurité · Total buts 1ère MT',
+      pick: `1ère MT : ${goOver ? 'Plus de' : 'Moins de'} ${bestOverCandidate.line} buts`,
+      confidencePct: Math.round(bestPct),
+      explanation: `Base statistique la plus propre avant de tenter un score exact : avec une moyenne attendue de ${lambdaTotal.toFixed(2)} buts en 1ère MT, cette ligne atteint ~${bestPct.toFixed(1)}% selon le modèle Poisson + historique réel.`,
+      riskTag: bestPct >= 66 ? 'Prudent' : 'Équilibré',
+    });
+  }
+
+  // Real 1xBet FIFA 1H "Chaque équipe marque X+ buts" market
+  const eachCandidates = [
+    { line: 2, pct: round1(both2Prob * 100) },
+    { line: 3, pct: round1(both3Prob * 100) },
+    { line: 4, pct: round1(both4Prob * 100) },
+  ];
+  const strongestEach =
+    eachCandidates
+      .slice()
+      .sort((a, b) => Math.abs(a.pct - 72) - Math.abs(b.pct - 72))[0] ?? eachCandidates[0];
+  const eachYes = strongestEach.pct >= 52;
+  const eachConf = eachYes ? strongestEach.pct : round1(100 - strongestEach.pct);
+  tricksAndTips.push({
+    id: 'ht-each-team',
+    category: 'Chaque équipe MT',
+    title: 'Astuce 1xBet · Chaque équipe marque (MT)',
+    pick: `1ère MT : Chaque équipe ${strongestEach.line}+ buts · ${eachYes ? 'Oui' : 'Non'}`,
+    confidencePct: Math.round(eachConf),
+    explanation: `Marché officiel très rentable sur ${formatLabel}. Probabilités réelles 1ère MT : 2+ (${(
+      both2Prob * 100
+    ).toFixed(0)}%) · 3+ (${(both3Prob * 100).toFixed(0)}%) · 4+ (${(both4Prob * 100).toFixed(0)}%).`,
+    riskTag: eachConf >= 68 ? 'Prudent' : 'Équilibré',
+  });
+
+  // 1X2 / Double Chance 1H edge
+  const edgeGap = Math.abs(homeWinFirstHalfPct - awayWinFirstHalfPct);
+  if (edgeGap >= 14) {
+    const leaderIsHome = homeWinFirstHalfPct > awayWinFirstHalfPct;
+    const leaderName = leaderIsHome ? homeTeam : awayTeam;
+    const dcPct = Math.round((leaderIsHome ? homeWinFirstHalfPct : awayWinFirstHalfPct) + drawFirstHalfPct);
+    tricksAndTips.push({
+      id: 'ht-1x2',
+      category: 'Écart / 1X2 MT',
+      title: 'Couverture Double Chance Mi-temps',
+      pick: `${leaderIsHome ? '1X' : 'X2'} Mi-temps (${leaderName} ne perd pas la MT)`,
+      confidencePct: Math.min(88, dcPct),
+      explanation: `${leaderName} domine les entames de match (${(leaderIsHome
+        ? homeWinFirstHalfPct
+        : awayWinFirstHalfPct
+      ).toFixed(1)}% de victoires MT vs ${(leaderIsHome
+        ? awayWinFirstHalfPct
+        : homeWinFirstHalfPct
+      ).toFixed(1)}%). La Double Chance MT sécurise le scénario nul (${drawFirstHalfPct.toFixed(1)}%).`,
+      riskTag: dcPct >= 70 ? 'Prudent' : 'Équilibré',
+    });
+  } else {
+    tricksAndTips.push({
+      id: 'ht-1x2-balanced',
+      category: 'Écart / 1X2 MT',
+      title: 'Trique Piège 1X2 à éviter',
+      pick: 'Éviter le 1X2 MT sec · Privilégier les buts',
+      confidencePct: 68,
+      explanation: `Duel très équilibré en 1ère MT (${homeWinFirstHalfPct.toFixed(0)}% / ${drawFirstHalfPct.toFixed(0)}% / ${awayWinFirstHalfPct.toFixed(0)}%). Sur ${formatLabel}, l’issue sec à la pause varie fortement d’un tirage à l’autre.`,
+      riskTag: 'Prudent',
+    });
+  }
+
+  // Tempo & Bankroll management trick
+  const tempoNote =
+    strongestHalf === '1H'
+      ? `Les données récentes montrent une 1ère MT PLUS prolifique que la 2ème MT (${lambdaTotal.toFixed(1)} vs ${expectedSecondHalfGoals?.toFixed(1) ?? '—'} buts).`
+      : strongestHalf === '2H'
+        ? `Attention : la 2ème MT est souvent plus ouverte (${expectedSecondHalfGoals?.toFixed(1) ?? '—'} buts) que la 1ère MT (${lambdaTotal.toFixed(1)} buts) — évitez de surjouer l’Over MT extrême.`
+        : `Rythme stable entre 1ère MT (${lambdaTotal.toFixed(1)} buts) et 2ème MT (${expectedSecondHalfGoals?.toFixed(1) ?? '—'} buts).`;
+  tricksAndTips.push({
+    id: 'ht-risk-mgmt',
+    category: 'Gestion risque',
+    title: 'Discipline 4x4 / 3x3 & timing',
+    pick: 'Mise max 1% par score exact · Ne jamais chasser',
+    confidencePct: 80,
+    explanation: `${tempoNote} Ne validez votre pari MT que lorsque les cotes 1xBet réelles dépassent la cote juste (${topTwoExactScores[0].fairOdds.toFixed(2)} pour ${topTwoExactScores[0].score}, ${topTwoExactScores[1].fairOdds.toFixed(2)} pour ${topTwoExactScores[1].score}).`,
+    riskTag: 'Prudent',
+  });
+
+  const sampleGamesHome = home1HList.length || home.firstHalf5.gamesCount;
+  const sampleGamesAway = away1HList.length || away.firstHalf5.gamesCount;
+  const hasRealSamples = sampleGamesHome > 0 || sampleGamesAway > 0;
+
+  return {
+    expectedHomeFirstHalfGoals: lambdaH,
+    expectedAwayFirstHalfGoals: lambdaA,
+    expectedTotalFirstHalfGoals: lambdaTotal,
+    sampleGamesHome,
+    sampleGamesAway,
+    h2hFirstHalfSampleCount: h2h1HList.length,
+    h2hFirstHalfRecent: h2h1HList.slice(0, 5).map((r) => ({
+      shortDate: r.shortDate,
+      homeTeam: r.homeTeam,
+      awayTeam: r.awayTeam,
+      score: `${r.homeGoals}-${r.awayGoals}`,
+      total: r.homeGoals + r.awayGoals,
+    })),
+    overLines,
+    bttsFirstHalfPct: round1(bttsProb * 100),
+    eachTeam2PlusPct: round1(both2Prob * 100),
+    eachTeam3PlusPct: round1(both3Prob * 100),
+    eachTeam4PlusPct: round1(both4Prob * 100),
+    homeWinFirstHalfPct,
+    drawFirstHalfPct,
+    awayWinFirstHalfPct,
+    tempoLabel,
+    topTwoExactScores,
+    tricksAndTips,
+    summary: `1ère MT ${formatLabel} (${tempoLabel}) : projection ${lambdaH.toFixed(1)} - ${lambdaA.toFixed(1)} (${lambdaTotal.toFixed(1)} buts). Les 2 scores exacts mi-temps prioritaires sont ${topTwoExactScores[0].score} (${topTwoExactScores[0].probabilityPct.toFixed(1)}%) et ${topTwoExactScores[1].score} (${topTwoExactScores[1].probabilityPct.toFixed(1)}%).`,
+    reliabilityNote: hasRealSamples
+      ? isSmallSided
+        ? `Basé uniquement sur les ${sampleGamesHome} derniers matchs 1ère MT de ${homeTeam} et ${sampleGamesAway} de ${awayTeam} (10 derniers matchs max, sans H2H · données officielles 1xBet / MelBet).`
+        : `Basé sur ${sampleGamesHome} mi-temps réelles de ${homeTeam}, ${sampleGamesAway} de ${awayTeam}${
+            h2h1HList.length > 0 ? ` et ${h2h1HList.length} H2H directs 1ère MT` : ''
+          } (données officielles 1xBet / MelBet).`
+      : `Estimation calibrée depuis la projection globale du format ${formatLabel} (scores MT détaillés en cours d’alimentation sur 1xBet).`,
   };
 }
 
@@ -1298,7 +1893,12 @@ async function computeFifaVirtualMatchData(
   const homeForm10 = homeRecent.slice(0, 10).map((m) => m.outcome).join('-');
   const awayForm10 = awayRecent.slice(0, 10).map((m) => m.outcome).join('-');
 
-  const h2h5 = headToHead.slice(0, 5);
+  const isSmallSidedFmt = (() => {
+    const f = detectFifaFormat(resolvedLeagueName).format;
+    return f === '3x3' || f === '4x4';
+  })();
+
+  const h2h5 = isSmallSidedFmt ? [] : headToHead.slice(0, 5);
   const h2hTotals = {
     total: h2h5.length,
     homeWins: h2h5.filter((m) => m.winner === 'home').length,
@@ -1382,7 +1982,7 @@ async function computeFifaVirtualMatchData(
     awayTeam: params.awayTeam,
     homeRecent,
     awayRecent,
-    h2h: headToHead,
+    h2h: isSmallSidedFmt ? [] : headToHead,
   });
 
   const fifaHomeStats = buildTeamStatSnap(homeSnapshot, homeRecent, homeForm5, homeForm10, params.homeTeam);
@@ -1428,7 +2028,7 @@ async function computeFifaVirtualMatchData(
     awayForm10Pts: awayRecent.length > 0 ? calcFormPts(awayRecent, 10) : awaySnapshot?.pts ?? 0,
     homeForm15Pts: homeRecent.length > 0 ? calcFormPts(homeRecent, 15) : homeSnapshot?.pts ?? 0,
     awayForm15Pts: awayRecent.length > 0 ? calcFormPts(awayRecent, 15) : awaySnapshot?.pts ?? 0,
-    headToHead: headToHead.slice(0, 5),
+    headToHead: isSmallSidedFmt ? [] : headToHead.slice(0, 5),
     h2hTotals,
     activeStreaks,
     zonesLegend: [

@@ -47,6 +47,7 @@ import { AiMethodologySection } from './AiMethodologySection';
 import { PredictionGoldSection } from './PredictionGoldSection';
 import { RiskAssessmentSection } from './RiskAssessmentSection';
 import { FifaDetailedAnalysisCard } from './FifaDetailedAnalysisCard';
+import { PokerDetailedAnalysisCard } from './PokerDetailedAnalysisCard';
 import { TeamLogo } from './TeamLogo';
 import { saveAnalysisSnapshot } from '../lib/analysisVerification';
 
@@ -122,16 +123,24 @@ function computeMatchProbabilities(
     const aForm = parseForm(fs.awayForm10 || fs.awayForm5);
     const hPpg = fs.homeSnapshot && fs.homeSnapshot.mj > 0 ? fs.homeSnapshot.pts / (fs.homeSnapshot.mj * 3) : null;
     const aPpg = fs.awaySnapshot && fs.awaySnapshot.mj > 0 ? fs.awaySnapshot.pts / (fs.awaySnapshot.mj * 3) : null;
-    const h2hTotal = fs.h2hTotals?.total ?? 0;
+    const isSmallSidedFs =
+      Boolean(fs.isFifaVirtual) &&
+      (fs.fifaDetailedAnalysis?.format === '4x4' ||
+        fs.fifaDetailedAnalysis?.format === '3x3' ||
+        /\b(4\s*[x×]\s*4|3\s*[x×]\s*3)\b/i.test(String(fs.leagueName || '')));
+    const h2hTotal = isSmallSidedFs ? 0 : fs.h2hTotals?.total ?? 0;
     const h2hEdge = h2hTotal > 0 ? (fs.h2hTotals.homeWins - fs.h2hTotals.awayWins) / Math.max(3, h2hTotal) : 0;
 
     if (hForm !== null || aForm !== null || hPpg !== null || aPpg !== null || h2hTotal > 0) {
-      const edge =
-        0.04 +
-        ((hForm ?? 0.45) - (aForm ?? 0.45)) * 0.4 +
-        ((hPpg ?? 0.45) - (aPpg ?? 0.45)) * 0.35 +
-        h2hEdge * 0.25;
-      const drawRate = h2hTotal >= 3 ? fs.h2hTotals.draws / h2hTotal : 0.25;
+      const edge = isSmallSidedFs
+        ? 0.02 +
+          ((hForm ?? 0.45) - (aForm ?? 0.45)) * 0.65 +
+          ((hPpg ?? 0.45) - (aPpg ?? 0.45)) * 0.35
+        : 0.04 +
+          ((hForm ?? 0.45) - (aForm ?? 0.45)) * 0.4 +
+          ((hPpg ?? 0.45) - (aPpg ?? 0.45)) * 0.35 +
+          h2hEdge * 0.25;
+      const drawRate = isSmallSidedFs ? 0.14 : h2hTotal >= 3 ? fs.h2hTotals.draws / h2hTotal : 0.25;
       const px = Math.round(Math.min(36, Math.max(8, drawRate * 100 * (1 - Math.min(0.5, Math.abs(edge))))));
       const nonDraw = 100 - px;
       const homeShare = Math.min(0.86, Math.max(0.14, 0.5 + edge * 0.72));
@@ -175,7 +184,7 @@ export function MatchDetailPanel({
   const [analysis, setAnalysis] = useState<MatchAiAnalysis | null>(null);
   const [savedOk, setSavedOk] = useState(false);
   const [sharedOk, setSharedOk] = useState(false);
-  const [showDetailsInfo, setShowDetailsInfo] = useState(false);
+  const [showDetailsInfo, setShowDetailsInfo] = useState(true);
 
   const [detailTab, setDetailTab] = useState<'summary' | 'compos' | 'standings'>('summary');
   const [intel, setIntel] = useState<MatchIntelPayload | null>(null);
@@ -184,9 +193,15 @@ export function MatchDetailPanel({
   const [flashscore, setFlashscore] = useState<FlashscoreMatchIntel | null>(null);
   const [flashscoreLoading, setFlashscoreLoading] = useState(false);
   const [flashscoreTried, setFlashscoreTried] = useState(false);
-  const [formCount, setFormCount] = useState<5 | 10>(5);
+  const [formCount, setFormCount] = useState<5 | 10>(10);
   const [fifaStatsSide, setFifaStatsSide] = useState<'home' | 'away'>('home');
   const [narrativeExpanded, setNarrativeExpanded] = useState(true);
+  const [backHintVisible, setBackHintVisible] = useState(false);
+  const backHintTimerRef = useRef<number | null>(null);
+  const detailTabRef = useRef(detailTab);
+  detailTabRef.current = detailTab;
+  const pushedHistoryRef = useRef(false);
+  const explicitCloseRef = useRef(false);
 
   const matchRef = useRef<LiveMatchRaw | null>(match);
   matchRef.current = match;
@@ -310,6 +325,8 @@ export function MatchDetailPanel({
       }
       if (matchRef.current?.I === currentMatch.I) {
         setAnalysis(json.analysis);
+        setNarrativeExpanded(true);
+        setShowDetailsInfo(true);
         saveAnalysisSnapshot(currentMatch, mode, json.analysis);
         if (json.analysis.flashscore) {
           setFlashscore((prev) => prev ?? json.analysis!.flashscore ?? null);
@@ -321,7 +338,9 @@ export function MatchDetailPanel({
         setAiError(err instanceof Error ? err.message : 'Erreur lors de l’analyse IA.');
       }
     } finally {
-      setAiLoading(false);
+      if (matchRef.current?.I === currentMatch.I) {
+        setAiLoading(false);
+      }
     }
   }, [mode, lang, buildAuthHeaders]);
 
@@ -537,14 +556,17 @@ export function MatchDetailPanel({
     setSavedOk(false);
     setSharedOk(false);
     setDetailTab('summary');
+    setShowDetailsInfo(true);
+    setNarrativeExpanded(true);
     setIntel(null);
     setIntelError(null);
     setFlashscore(null);
     setFlashscoreLoading(false);
     setFlashscoreTried(false);
-    setFormCount(5);
+    setFormCount(10);
     setFifaStatsSide('home');
     setLockReason(null);
+    setBackHintVisible(false);
 
     if (activeMatchId === null) {
       setAccessState('checking');
@@ -652,14 +674,112 @@ export function MatchDetailPanel({
     return () => window.clearInterval(timer);
   }, [activeMatchId, accessState, detailTab, mode]);
 
+  const showBackHint = useCallback(() => {
+    setBackHintVisible(true);
+    if (backHintTimerRef.current !== null) {
+      window.clearTimeout(backHintTimerRef.current);
+    }
+    backHintTimerRef.current = window.setTimeout(() => {
+      setBackHintVisible(false);
+      backHintTimerRef.current = null;
+    }, 2800);
+  }, []);
+
+  const handleExplicitClose = useCallback(() => {
+    explicitCloseRef.current = true;
+    pushedHistoryRef.current = false;
+    setBackHintVisible(false);
+    if (backHintTimerRef.current !== null) {
+      window.clearTimeout(backHintTimerRef.current);
+      backHintTimerRef.current = null;
+    }
+    try {
+      const currentState =
+        window.history.state && typeof window.history.state === 'object'
+          ? { ...window.history.state }
+          : {};
+      if ('radarMatchDetailGuard' in currentState) {
+        delete currentState.radarMatchDetailGuard;
+        window.history.replaceState(currentState, '');
+      }
+    } catch {
+      // Ignore history API restrictions
+    }
+    onClose();
+  }, [onClose]);
+
+  useEffect(() => {
+    return () => {
+      if (backHintTimerRef.current !== null) {
+        window.clearTimeout(backHintTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeMatchId === null) {
+      pushedHistoryRef.current = false;
+      explicitCloseRef.current = false;
+      return;
+    }
+
+    explicitCloseRef.current = false;
+    if (!pushedHistoryRef.current) {
+      try {
+        const nextState = {
+          ...(window.history.state && typeof window.history.state === 'object'
+            ? window.history.state
+            : {}),
+          radarMatchDetailGuard: activeMatchId,
+        };
+        window.history.pushState(nextState, '');
+        pushedHistoryRef.current = true;
+      } catch {
+        // Ignore history API restrictions
+      }
+    }
+
+    const handlePopState = () => {
+      if (explicitCloseRef.current || matchRef.current === null) return;
+      if (detailTabRef.current !== 'summary') {
+        setDetailTab('summary');
+      } else {
+        showBackHint();
+      }
+      try {
+        const reGuardState = {
+          ...(window.history.state && typeof window.history.state === 'object'
+            ? window.history.state
+            : {}),
+          radarMatchDetailGuard: matchRef.current.I,
+        };
+        window.history.pushState(reGuardState, '');
+        pushedHistoryRef.current = true;
+      } catch {
+        // Ignore history API restrictions
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [activeMatchId, showBackHint]);
+
   useEffect(() => {
     if (activeMatchId === null) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (detailTabRef.current !== 'summary') {
+          setDetailTab('summary');
+        } else {
+          showBackHint();
+        }
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [activeMatchId, onClose]);
+  }, [activeMatchId, showBackHint]);
 
   if (!match) return null;
 
@@ -682,8 +802,15 @@ export function MatchDetailPanel({
     : '';
   const liveFlashscore = flashscore ?? intel?.flashscore ?? analysis?.flashscore ?? null;
   const probs = computeMatchProbabilities(match, analysis, liveFlashscore);
-  const resolvedH2HLast5 =
-    liveFlashscore && liveFlashscore.headToHead.length > 0
+  const isSmallSidedMatch =
+    analysis?.matchFormat === 'fifa4x4' ||
+    analysis?.matchFormat === 'fifa3x3' ||
+    liveFlashscore?.fifaDetailedAnalysis?.format === '4x4' ||
+    liveFlashscore?.fifaDetailedAnalysis?.format === '3x3' ||
+    /\b(4\s*[x×]\s*4|3\s*[x×]\s*3)\b/i.test(String(match.L || ''));
+  const resolvedH2HLast5 = isSmallSidedMatch
+    ? []
+    : liveFlashscore && liveFlashscore.headToHead.length > 0
       ? liveFlashscore.headToHead.slice(0, 5).map((h) => ({
           date: h.date,
           homeTeam: h.homeTeam,
@@ -836,7 +963,6 @@ export function MatchDetailPanel({
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end bg-slate-950/70 backdrop-blur-[2px]"
-      onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={`Détails du match ${match.O1} contre ${match.O2}`}
@@ -885,14 +1011,28 @@ export function MatchDetailPanel({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleExplicitClose}
               aria-label="Fermer le panneau"
+              title="Fermer l'analyse"
               className="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-700 dark:hover:text-sky-400 hover:bg-blue-50 dark:hover:bg-blue-500/15 rounded-lg transition-colors shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
+
+        {backHintVisible && (
+          <div className="px-4 py-2 bg-amber-50 dark:bg-amber-500/15 border-b border-amber-300/60 dark:border-amber-500/30 text-[11px] font-semibold text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+            <span>Analyse maintenue ouverte. Utilisez le bouton × pour fermer ce match.</span>
+            <button
+              type="button"
+              onClick={handleExplicitClose}
+              className="px-2 py-0.5 rounded-md bg-amber-200/70 dark:bg-amber-400/20 text-amber-950 dark:text-amber-100 hover:bg-amber-300/80 dark:hover:bg-amber-400/30 shrink-0"
+            >
+              Fermer
+            </button>
+          </div>
+        )}
 
         {/* Flashscore-style Match Tabs: Résumé · IA | Compos | Classements */}
         <div className="px-4 sm:px-5 border-b border-blue-100 dark:border-blue-500/20 bg-white dark:bg-[#091326] flex items-center gap-1 overflow-x-auto">
@@ -1103,8 +1243,16 @@ export function MatchDetailPanel({
 
           </section>
 
+          {/* Dedicated Live 1xBet Cyber Poker Cards, Options & Analysis */}
+          {(match.SI === 167 ||
+            /cyber\s*poker|indian\s*poker|texas\s*hold/i.test(`${match.SN || ''} ${match.L || ''}`)) && (
+            <PokerDetailedAnalysisCard matchId={match.I} lang={lang} />
+          )}
+
           {/* Real-time Flashscore Form, Active Streaks & Head-to-Head */}
-          {(flashscoreLoading || liveFlashscore || (flashscoreTried && accessState === 'allowed')) && (
+          {match.SI !== 167 &&
+            !/cyber\s*poker|indian\s*poker|texas\s*hold/i.test(`${match.SN || ''} ${match.L || ''}`) &&
+            (flashscoreLoading || liveFlashscore || (flashscoreTried && accessState === 'allowed')) && (
             <section className="space-y-4">
               {flashscoreLoading && !liveFlashscore ? (
                 <div className="border border-blue-100 dark:border-blue-500/20 rounded-2xl p-4 bg-white dark:bg-[#0B172E] space-y-3 animate-pulse">
@@ -1552,8 +1700,8 @@ export function MatchDetailPanel({
                       </div>
                     )}
 
-                    {/* TÊTES-À-TÊTES */}
-                    {liveFlashscore.headToHead.length > 0 && (
+                    {/* TÊTES-À-TÊTES (désactivé pour FIFA 4x4 et 3x3 : 10 derniers matchs uniquement) */}
+                    {!isSmallSidedMatch && liveFlashscore.headToHead.length > 0 && (
                       <div className="border border-blue-100 dark:border-blue-500/20 rounded-2xl p-4 bg-white dark:bg-[#0B172E] space-y-3 shadow-xs">
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="text-xs font-extrabold italic uppercase tracking-wider text-slate-900 dark:text-white">
@@ -1796,59 +1944,95 @@ export function MatchDetailPanel({
                     );
                   };
 
-                  // 1. Corners (Plus ou Moins)
-                  if (!isNoDiscipline && avail?.hasCorners !== false && analysis.cornersPick) {
-                    candidates.push({
-                      category: 'Corners',
-                      pick: analysis.cornersPick,
-                      conf: clampPct(mc?.cornersConfidence ?? baseConf - 5, 40, 94),
-                      odd: extractOdd(analysis.cornersPick),
-                    });
-                  }
+                  const isSmallSidedFifa =
+                    fmt === 'fifa4x4' ||
+                    fmt === 'fifa3x3' ||
+                    /\b(4\s*[x×]\s*4|3\s*[x×]\s*3)\b/i.test(String(match.L || ''));
 
-                  // 2. Total Buts — Plus de buts uniquement (Over)
-                  if (analysis.totalGoalsPick && isOverPick(analysis.totalGoalsPick)) {
-                    candidates.push({
-                      category: 'Plus de buts',
-                      pick: analysis.totalGoalsPick,
-                      conf: clampPct(mc?.totalGoalsConfidence ?? baseConf, 40, 95),
-                      odd: extractOdd(analysis.totalGoalsPick),
-                    });
-                  }
+                  const fifaFirstHalfDeep = liveFlashscore?.fifaDetailedAnalysis?.firstHalfDeep;
 
-                  // 3. 1ère Mi-temps — Buts (Plus ou Moins)
-                  if (!hideHt && analysis.firstHalfTotalGoals) {
-                    candidates.push({
-                      category: '1ère Mi-temps',
-                      pick: analysis.firstHalfTotalGoals,
-                      conf: clampPct(mc?.firstHalfConfidence ?? baseConf - 3, 40, 94),
-                      odd: extractOdd(analysis.firstHalfTotalGoals),
-                    });
-                  }
+                  if (isSmallSidedFifa) {
+                    // FIFA Virtuels 4x4 / 3x3: Top 1 Prédiction = 1ère Mi-temps Total Buts UNIQUEMENT
+                    const geminiHtConf = clampPct(
+                      mc?.firstHalfConfidence ?? baseConf - 2,
+                      40,
+                      94
+                    );
+                    const avgHtGoals = fifaFirstHalfDeep?.expectedTotalFirstHalfGoals;
+                    if (typeof avgHtGoals === 'number' && Number.isFinite(avgHtGoals) && avgHtGoals > 0) {
+                      const isOver = avgHtGoals >= 2.5;
+                      const selectedLine = isOver
+                        ? Math.max(2.5, Math.floor(avgHtGoals) - 0.5)
+                        : 2.5;
+                      candidates.push({
+                        category: '1ère Mi-temps · Total buts',
+                        pick: `1ère MT : ${isOver ? 'Plus de' : 'Moins de'} ${selectedLine} buts`,
+                        conf: geminiHtConf,
+                        odd: extractOdd(analysis.firstHalfTotalGoals),
+                      });
+                    } else if (analysis.firstHalfTotalGoals) {
+                      candidates.push({
+                        category: '1ère Mi-temps · Total buts',
+                        pick: analysis.firstHalfTotalGoals,
+                        conf: geminiHtConf,
+                        odd: extractOdd(analysis.firstHalfTotalGoals),
+                      });
+                    }
+                  } else {
+                    // 1. Corners (Plus ou Moins)
+                    if (!isNoDiscipline && avail?.hasCorners !== false && analysis.cornersPick) {
+                      candidates.push({
+                        category: 'Corners',
+                        pick: analysis.cornersPick,
+                        conf: clampPct(mc?.cornersConfidence ?? baseConf - 5, 40, 94),
+                        odd: extractOdd(analysis.cornersPick),
+                      });
+                    }
 
-                  // 4. Cartons — Moins de cartons uniquement (Under)
-                  if (
-                    !isNoDiscipline &&
-                    avail?.hasYellowCards !== false &&
-                    analysis.yellowCardsPick &&
-                    isUnderPick(analysis.yellowCardsPick)
-                  ) {
-                    candidates.push({
-                      category: 'Moins de cartons',
-                      pick: analysis.yellowCardsPick,
-                      conf: clampPct(mc?.yellowCardsConfidence ?? baseConf - 6, 40, 94),
-                      odd: extractOdd(analysis.yellowCardsPick),
-                    });
-                  }
+                    // 2. Total Buts — Plus de buts uniquement (Over)
+                    if (analysis.totalGoalsPick && isOverPick(analysis.totalGoalsPick)) {
+                      candidates.push({
+                        category: 'Plus de buts',
+                        pick: analysis.totalGoalsPick,
+                        conf: clampPct(mc?.totalGoalsConfidence ?? baseConf, 40, 95),
+                        odd: extractOdd(analysis.totalGoalsPick),
+                      });
+                    }
 
-                  // 5. Fautes (Plus ou Moins)
-                  if (!isNoDiscipline && avail?.hasFouls !== false && analysis.foulsPick) {
-                    candidates.push({
-                      category: 'Fautes',
-                      pick: analysis.foulsPick,
-                      conf: clampPct(mc?.foulsConfidence ?? baseConf - 7, 40, 94),
-                      odd: extractOdd(analysis.foulsPick),
-                    });
+                    // 3. 1ère Mi-temps — Buts (Plus ou Moins)
+                    if (!hideHt && analysis.firstHalfTotalGoals) {
+                      candidates.push({
+                        category: '1ère Mi-temps',
+                        pick: analysis.firstHalfTotalGoals,
+                        conf: clampPct(mc?.firstHalfConfidence ?? baseConf - 3, 40, 94),
+                        odd: extractOdd(analysis.firstHalfTotalGoals),
+                      });
+                    }
+
+                    // 4. Cartons — Moins de cartons uniquement (Under)
+                    if (
+                      !isNoDiscipline &&
+                      avail?.hasYellowCards !== false &&
+                      analysis.yellowCardsPick &&
+                      isUnderPick(analysis.yellowCardsPick)
+                    ) {
+                      candidates.push({
+                        category: 'Moins de cartons',
+                        pick: analysis.yellowCardsPick,
+                        conf: clampPct(mc?.yellowCardsConfidence ?? baseConf - 6, 40, 94),
+                        odd: extractOdd(analysis.yellowCardsPick),
+                      });
+                    }
+
+                    // 5. Fautes (Plus ou Moins)
+                    if (!isNoDiscipline && avail?.hasFouls !== false && analysis.foulsPick) {
+                      candidates.push({
+                        category: 'Fautes',
+                        pick: analysis.foulsPick,
+                        conf: clampPct(mc?.foulsConfidence ?? baseConf - 7, 40, 94),
+                        odd: extractOdd(analysis.foulsPick),
+                      });
+                    }
                   }
 
                   const hasConcreteLine = (txt: string): number =>
@@ -2723,7 +2907,13 @@ export function MatchDetailPanel({
                   <div className="space-y-2.5 pt-2 border-t border-blue-100 dark:border-blue-500/15">
                     <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                       <History className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" aria-hidden="true" />
-                      <span>10 derniers matchs · Analyse IA H2H &amp; Forme</span>
+                      <span>
+                        {analysis.matchFormat === 'fifa4x4' ||
+                        analysis.matchFormat === 'fifa3x3' ||
+                        /\b(4\s*[x×]\s*4|3\s*[x×]\s*3)\b/i.test(String(match.L || ''))
+                          ? '10 derniers matchs · Analyse IA (sans H2H)'
+                          : '10 derniers matchs · Analyse IA H2H & Forme'}
+                      </span>
                     </h4>
                     <div className="p-3.5 rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/15">
                       <p className="text-xs sm:text-[13px] leading-relaxed text-slate-800 dark:text-slate-200">
@@ -2890,6 +3080,8 @@ export function MatchDetailPanel({
                   awayTeam={match.O2 || 'Équipe 2'}
                   analysis={analysis}
                   probs={probs}
+                  fifaFirstHalfDeep={liveFlashscore?.fifaDetailedAnalysis?.firstHalfDeep ?? null}
+                  fifaFormatLabel={liveFlashscore?.fifaDetailedAnalysis?.formatLabel}
                 />
               </div>
             )}

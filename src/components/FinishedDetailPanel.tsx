@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
@@ -42,20 +42,115 @@ export function FinishedDetailPanel({
   onToggleFavorite,
   onClose,
 }: FinishedDetailPanelProps) {
-  const [narrativeExpanded, setNarrativeExpanded] = useState(false);
+  const [narrativeExpanded, setNarrativeExpanded] = useState(true);
+  const [backHintVisible, setBackHintVisible] = useState(false);
+  const backHintTimerRef = useRef<number | null>(null);
+  const gameRef = useRef<FinishedGameRaw | null>(game);
+  gameRef.current = game;
+  const pushedHistoryRef = useRef(false);
+  const explicitCloseRef = useRef(false);
+
+  const showBackHint = useCallback(() => {
+    setBackHintVisible(true);
+    if (backHintTimerRef.current !== null) {
+      window.clearTimeout(backHintTimerRef.current);
+    }
+    backHintTimerRef.current = window.setTimeout(() => {
+      setBackHintVisible(false);
+      backHintTimerRef.current = null;
+    }, 2800);
+  }, []);
+
+  const handleExplicitClose = useCallback(() => {
+    explicitCloseRef.current = true;
+    pushedHistoryRef.current = false;
+    setBackHintVisible(false);
+    if (backHintTimerRef.current !== null) {
+      window.clearTimeout(backHintTimerRef.current);
+      backHintTimerRef.current = null;
+    }
+    try {
+      const currentState =
+        window.history.state && typeof window.history.state === 'object'
+          ? { ...window.history.state }
+          : {};
+      if ('radarFinishedGuard' in currentState) {
+        delete currentState.radarFinishedGuard;
+        window.history.replaceState(currentState, '');
+      }
+    } catch {
+      // Ignore history API restrictions
+    }
+    onClose();
+  }, [onClose]);
 
   useEffect(() => {
-    setNarrativeExpanded(false);
+    return () => {
+      if (backHintTimerRef.current !== null) {
+        window.clearTimeout(backHintTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    setNarrativeExpanded(true);
+    setBackHintVisible(false);
   }, [game?.id]);
+
+  useEffect(() => {
+    if (!game) {
+      pushedHistoryRef.current = false;
+      explicitCloseRef.current = false;
+      return;
+    }
+
+    explicitCloseRef.current = false;
+    if (!pushedHistoryRef.current) {
+      try {
+        const nextState = {
+          ...(window.history.state && typeof window.history.state === 'object'
+            ? window.history.state
+            : {}),
+          radarFinishedGuard: game.id,
+        };
+        window.history.pushState(nextState, '');
+        pushedHistoryRef.current = true;
+      } catch {
+        // Ignore history API restrictions
+      }
+    }
+
+    const handlePopState = () => {
+      if (explicitCloseRef.current || !gameRef.current) return;
+      showBackHint();
+      try {
+        const reGuardState = {
+          ...(window.history.state && typeof window.history.state === 'object'
+            ? window.history.state
+            : {}),
+          radarFinishedGuard: gameRef.current.id,
+        };
+        window.history.pushState(reGuardState, '');
+        pushedHistoryRef.current = true;
+      } catch {
+        // Ignore history API restrictions
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [game, showBackHint]);
 
   useEffect(() => {
     if (!game) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') showBackHint();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [game, onClose]);
+  }, [game, showBackHint]);
 
   const verification = useMemo(() => {
     if (!game) return null;
@@ -82,7 +177,6 @@ export function FinishedDetailPanel({
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end bg-slate-950/70 backdrop-blur-[2px]"
-      onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={`Résultat du match ${game.opp1} contre ${game.opp2}`}
@@ -135,14 +229,28 @@ export function FinishedDetailPanel({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleExplicitClose}
               aria-label="Fermer le panneau"
+              title="Fermer l'analyse"
               className="p-2 text-slate-500 dark:text-slate-400 hover:text-blue-700 dark:hover:text-sky-300 hover:bg-blue-50 dark:hover:bg-blue-500/15 rounded-lg transition-colors shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
+
+        {backHintVisible && (
+          <div className="px-4 py-2 bg-amber-50 dark:bg-amber-500/15 border-b border-amber-300/60 dark:border-amber-500/30 text-[11px] font-semibold text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
+            <span>Analyse maintenue ouverte. Utilisez le bouton × pour fermer ce match.</span>
+            <button
+              type="button"
+              onClick={handleExplicitClose}
+              className="px-2 py-0.5 rounded-md bg-amber-200/70 dark:bg-amber-400/20 text-amber-950 dark:text-amber-100 hover:bg-amber-300/80 dark:hover:bg-amber-400/30 shrink-0"
+            >
+              Fermer
+            </button>
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {/* Scoreboard */}

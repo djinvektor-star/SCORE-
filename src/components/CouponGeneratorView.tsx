@@ -7,13 +7,9 @@ import {
   Copy,
   Crown,
   Download,
-  Flame,
   Lock,
   Radio,
   RefreshCw,
-  Scale,
-  Shield,
-  SlidersHorizontal,
   Sparkles,
   Ticket,
   Trash2,
@@ -31,7 +27,6 @@ import type {
   CouponLeg,
   CouponMarketKey,
   CouponMatchTiming,
-  CouponOddsLevel,
   FreeCouponQuota,
   GeneratedCoupon,
 } from '../types/radarMatch';
@@ -73,36 +68,6 @@ const MARKET_OPTIONS: Array<{
 ];
 
 const LEG_COUNTS = [1, 2, 3, 4, 5, 6, 7] as const;
-
-const ODDS_LEVELS: Array<{
-  id: CouponOddsLevel;
-  label: string;
-  range: string;
-  icon: typeof Shield;
-  accentClass: string;
-}> = [
-  {
-    id: 'low',
-    label: 'Faible',
-    range: '×1.3 – 2.0',
-    icon: Shield,
-    accentClass: 'border-sky-500/60 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-  },
-  {
-    id: 'medium',
-    label: 'Moyenne',
-    range: '×1.5 – 2.8',
-    icon: Scale,
-    accentClass: 'border-blue-600/60 bg-blue-600/10 text-blue-700 dark:text-sky-400',
-  },
-  {
-    id: 'high',
-    label: 'Élevée',
-    range: '×1.7 – 3.5+',
-    icon: Flame,
-    accentClass: 'border-indigo-500/60 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
-  },
-];
 
 const MATCH_TIMING_OPTIONS: Array<{
   id: CouponMatchTiming;
@@ -186,7 +151,6 @@ export function CouponGeneratorView({
   const [matchTiming, setMatchTiming] = useState<CouponMatchTiming>('upcoming');
   const [selectedDays, setSelectedDays] = useState<string[]>(() => [dayOptions[0].iso]);
   const [legCount, setLegCount] = useState<number>(5);
-  const [oddsLevel, setOddsLevel] = useState<CouponOddsLevel>('low');
   const [selectedMarkets, setSelectedMarkets] = useState<CouponMarketKey[]>([
     '1X2',
     'DOUBLE_CHANCE',
@@ -315,7 +279,6 @@ export function CouponGeneratorView({
           sportId: sports,
           legCount,
           matchTiming,
-          oddsLevel,
           selectedDays,
           markets: selectedMarkets,
           lang,
@@ -498,7 +461,6 @@ export function CouponGeneratorView({
   };
 
   const freeLimitReached = !isVip && tier === 'free' && quota.remaining <= 0;
-  const activeOddsLabel = ODDS_LEVELS.find((o) => o.id === oddsLevel)?.label ?? 'Moyenne';
 
   return (
     <div className="space-y-5">
@@ -557,7 +519,7 @@ export function CouponGeneratorView({
                 ? 'Génération en cours…'
                 : freeLimitReached
                   ? 'Limite 2/jour atteinte · Passer VIP'
-                  : `${t.generateCouponBtn} · ${activeOddsLabel} · ${legCount} match${legCount > 1 ? 's' : ''}`}
+                  : `${t.generateCouponBtn} · ${legCount} match${legCount > 1 ? 's' : ''}`}
             </span>
           </button>
         </div>
@@ -751,40 +713,7 @@ export function CouponGeneratorView({
         </div>
       </section>
 
-      {/* Block 3: Niveau de cotes */}
-      <section className="bg-white dark:bg-[#0B172E] border border-blue-100 dark:border-blue-500/20 rounded-2xl p-5 space-y-3.5">
-        <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-          <SlidersHorizontal className="w-4 h-4 text-blue-600 dark:text-sky-400" aria-hidden="true" />
-          <span>Niveau de cotes</span>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2.5">
-          {ODDS_LEVELS.map((lvl) => {
-            const Icon = lvl.icon;
-            const active = oddsLevel === lvl.id;
-            return (
-              <button
-                key={lvl.id}
-                type="button"
-                onClick={() => setOddsLevel(lvl.id)}
-                className={`rounded-xl p-3.5 text-center border transition-colors ${
-                  active
-                    ? lvl.accentClass
-                    : 'bg-[#F4F8FF] dark:bg-[#071124] border-blue-100 dark:border-blue-500/15 text-slate-700 dark:text-slate-300 hover:border-blue-500/40'
-                }`}
-              >
-                <Icon className="w-5 h-5 mx-auto mb-1.5" aria-hidden="true" />
-                <div className="text-xs sm:text-sm font-bold">{lvl.label}</div>
-                <div className="font-mono text-[11px] tabular-nums opacity-85 mt-0.5">
-                  {lvl.range}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Block 4: Sport & Sélection des Championnats / Ligues */}
+      {/* Block 3: Sport & Sélection des Championnats / Ligues */}
       <section className="bg-white dark:bg-[#0B172E] border border-blue-100 dark:border-blue-500/20 rounded-2xl p-5 space-y-4 shadow-sm">
         <div className="space-y-2">
           <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -873,7 +802,7 @@ export function CouponGeneratorView({
               <span>
                 {generating
                   ? 'Composition du ticket IA en cours…'
-                  : `${t.generateCouponBtn} · ${activeOddsLabel} · ${legCount} match${legCount > 1 ? 's' : ''}`}
+                  : `${t.generateCouponBtn} · ${legCount} match${legCount > 1 ? 's' : ''}`}
               </span>
             </button>
           )}
@@ -983,14 +912,6 @@ export function CouponGeneratorView({
                     <span>{getTimingLabel(activeCoupon.matchTiming)}</span>
                     <span aria-hidden="true">·</span>
                     <span>{activeCoupon.legs.length} sélection{activeCoupon.legs.length > 1 ? 's' : ''}</span>
-                    {activeCoupon.oddsLevel && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          Cotes {activeCoupon.oddsLevel === 'low' ? 'Faibles' : activeCoupon.oddsLevel === 'high' ? 'Élevées' : 'Moyennes'}
-                        </span>
-                      </>
-                    )}
                     <span aria-hidden="true">·</span>
                     <span>{new Date(activeCoupon.createdAt).toLocaleString('fr-FR')}</span>
                   </div>

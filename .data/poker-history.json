@@ -1,0 +1,202 @@
+[
+  {
+    "matchId": 783558877,
+    "variant": "indian_poker",
+    "variantLabel": "IndianPoker (3 cartes)",
+    "player1Name": "Joueur 1",
+    "player2Name": "Joueur 2",
+    "firstSeenAt": "2026-12-30T08:10:24.128Z",
+    "updatedAt": "2026-12-30T08:10:24.128Z",
+    "finishedAt": "2026-12-30T08:10:24.128Z",
+    "phase": "Jeu terminé",
+    "isFinished": true,
+    "predictedWinnerSide": null,
+    "predictedWinnerLabel": null,
+    "predictedWinnerOdds": null,
+    "predictedWinnerPct": null,
+    "predictedCombo": null,
+    "predictedComboOdds": null,
+    "predictedPhase": null,
+    "lockedAt": null,
+    "winnerSide": "p1",
+    "winnerLabel": "Joueur 1",
+    "winningCombination": "Paire",
+    "player1Cards": [
+      {
+        "rank": 8,
+        "suit": 3,
+        "rankLabel": "8",
+        "suitSymbol": "♠",
+        "suitName": "Pique",
+        "isRed": false,
+        "display": "8♠"
+      },
+      {
+        "rank": 8,
+        "suit": 1,
+        "rankLabel": "8",
+        "suitSymbol": "♦",
+        "suitName": "Carreau",
+        "isRed": true,
+        "display": "8♦"
+      },
+      {
+        "rank": 12,
+        "suit": 2,
+        "rankLabel": "Q",
+        "suitSymbol": "♥",
+        "suitName": "Cœur",
+        "isRed": true,
+        "display": "Q♥"
+      }
+    ],
+    "player2Cards": [
+      {
+        "rank": 12,
+        "suit": 1,
+        "rankLabel": "Q",
+        "suitSymbol": "♦",
+        "suitName": "Carreau",
+        "isRed": true,
+        "display": "Q♦"
+      },
+      {
+        "rank": 9,
+        "suit": 2,
+        "rankLabel": "9",
+        "suitSymbol": "♥",
+        "suitName": "Cœur",
+        "isRed": true,
+        "display": "9♥"
+      },
+      {
+        "rank": 11,
+        "suit": 2,
+        "rankLabel": "J",
+        "suitSymbol": "♥",
+        "suitName": "Cœur",
+        "isRed": true,
+        "display": "J♥"
+      }
+    ],
+    "boardCards": [],
+    "player1Combination": "Paire",
+    "player2Combination": "Carte haute",
+    "outcome": "untracked",
+    "comboOutcome": "untracked"
+  },
+  {
+    "matchId": 783558817,
+    "variant": "texas_holdem",
+    "variantLabel": "Texas Hold'em",
+    "player1Name": "Joueur 1",
+    "player2Name": "Joueur 2",
+    "firstSeenAt": "2026-12-30T08:10:24.015Z",
+    "updatedAt": "2026-12-30T08:10:24.015Z",
+    "finishedAt": "2026-12-30T08:10:24.015Z",
+    "phase": "Joueur 2 gagne avec un Paire !",
+    "isFinished": true,
+    "predictedWinnerSide": null,
+    "predictedWinnerLabel": null,
+    "predictedWinnerOdds": null,
+    "predictedWinnerPct": null,
+    "predictedCombo": null,
+    "predictedComboOdds": null,
+    "predictedPhase": null,
+    "lockedAt": null,
+    "winnerSide": "p2",
+    "winnerLabel": "Joueur 2",
+    "winningCombination": "Paire",
+    "player1Cards": [
+      {
+        "rank": 3,
+        "suit": 2,
+        "rankLabel": "3",
+        "suitSymbol": "♥",
+        "suitName": "Cœur",
+        "isRed": true,
+        "display": "3♥"
+      },
+      {
+        "rank": 4,
+        "suit": 2,
+        "rankLabel": "4",
+        "suitSymbol": "♥",
+        "suitName": "Cœur",
+        "isRed": true,
+        "display": "4♥"
+      }
+    ],
+    "player2Cards": [
+      {
+        "rank": 11,
+        "suit": 0,
+        "rankLabel": "J",
+        "suitSymbol": "♣",
+        "suitName": "Trèfle",
+        "isRed": false,
+        "display": "J♣"
+      },
+      {
+        "rank": 12,
+        "suit": 3,
+        "rankLabel": "Q",
+        "suitSymbol": "♠",
+        "suitName": "Pique",
+        "isRed": false,
+        "display": "Q♠"
+      }
+    ],
+    "boardCards": [
+      {
+        "rank": 14,
+        "suit": 3,
+        "rankLabel": "A",
+        "suitSymbol": "♠",
+        "suitName": "Pique",
+        "isRed": false,
+        "display": "A♠"
+      },
+      {
+        "rank": 10,
+        "suit": 2,
+        "rankLabel": "10",
+        "suitSymbol": "♥",
+        "suitName": "Cœur",
+        "isRed": true,
+        "display": "10♥"
+      },
+      {
+        "rank": 2,
+        "suit": 3,
+        "rankLabel": "2",
+        "suitSymbol": "♠",
+        "suitName": "Pique",
+        "isRed": false,
+        "display": "2♠"
+      },
+      {
+        "rank": 11,
+        "suit": 1,
+        "rankLabel": "J",
+        "suitSymbol": "♦",
+        "suitName": "Carreau",
+        "isRed": true,
+        "display": "J♦"
+      },
+      {
+        "rank": 4,
+        "suit": 1,
+        "rankLabel": "4",
+        "suitSymbol": "♦",
+        "suitName": "Carreau",
+        "isRed": true,
+        "display": "4♦"
+      }
+    ],
+    "player1Combination": "Paire",
+    "player2Combination": "Paire",
+    "outcome": "untracked",
+    "comboOutcome": "untracked"
+  }
+]

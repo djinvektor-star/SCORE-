@@ -7108,10 +7108,1169 @@
           ]
         }
       }
+    },
+    "2026-12-30": {
+      "version": 3,
+      "dateKey": "2026-12-30",
+      "generatedAt": "2026-12-30T08:46:43.497Z",
+      "footballPicks": [
+        {
+          "matchId": 783090167,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Matchs amicaux U20. Équipes nationales",
+          "homeTeam": "Jordanie U20",
+          "awayTeam": "Liban U20",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/124257.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/5f19ec2f18f92f68116e0d86d24c0cbd.png",
+          "homeImages": [
+            "124257.png"
+          ],
+          "awayImages": [
+            "5f19ec2f18f92f68116e0d86d24c0cbd.png"
+          ],
+          "kickoffUnix": 1798621200,
+          "isLive": false,
+          "marketCategory": "1X2",
+          "selection": "Victoire Jordanie U20",
+          "odds": 1.7,
+          "confidence": 82,
+          "rationale": "Avantage domicile et dynamique favorable confirmée par les cotes 1xBet du jour.",
+          "rawMatch": {
+            "I": 783090167,
+            "SI": 1,
+            "SN": "Football",
+            "L": "Matchs amicaux U20. Équipes nationales",
+            "LE": "Friendlies U20. National Teams",
+            "O1": "Jordanie U20",
+            "O2": "Liban U20",
+            "O1E": "Jordan U20",
+            "O2E": "Lebanon U20",
+            "O1IMG": [
+              "124257.png"
+            ],
+            "O2IMG": [
+              "5f19ec2f18f92f68116e0d86d24c0cbd.png"
+            ],
+            "S": 1798621200,
+            "WP": {
+              "P1": 0.53,
+              "P2": 0.2,
+              "PX": 0.27
+            },
+            "E": [
+              {
+                "T": 4,
+                "C": 1.122,
+                "CV": "1.122",
+                "G": 8
+              },
+              {
+                "T": 5,
+                "C": 1.22,
+                "CV": "1.22",
+                "G": 8
+              },
+              {
+                "T": 8,
+                "P": 1.5,
+                "C": 1.3,
+                "CV": "1.3",
+                "G": 2,
+                "CE": 1
+              },
+              {
+                "T": 13,
+                "P": 0.5,
+                "C": 1.61,
+                "CV": "1.61",
+                "G": 62,
+                "CE": 1
+              },
+              {
+                "T": 1,
+                "C": 1.7,
+                "CV": "1.7",
+                "G": 1
+              },
+              {
+                "T": 3827,
+                "P": 2.25,
+                "C": 1.71,
+                "CV": "1.71",
+                "G": 99,
+                "CE": 1
+              },
+              {
+                "T": 10,
+                "P": 2.5,
+                "C": 1.727,
+                "CV": "1.727",
+                "G": 17,
+                "CE": 1
+              },
+              {
+                "T": 3830,
+                "P": 0.75,
+                "C": 1.74,
+                "CV": "1.74",
+                "G": 2854,
+                "CE": 1
+              },
+              {
+                "T": 181,
+                "C": 1.809,
+                "CV": "1.809",
+                "G": 19
+              },
+              {
+                "T": 12,
+                "P": 1.5,
+                "C": 1.83,
+                "CV": "1.83",
+                "G": 15,
+                "CE": 1
+              },
+              {
+                "T": 11,
+                "P": 1.5,
+                "C": 1.84,
+                "CV": "1.84",
+                "G": 15,
+                "CE": 1
+              },
+              {
+                "T": 180,
+                "C": 1.86,
+                "CV": "1.86",
+                "G": 19
+              },
+              {
+                "T": 3829,
+                "P": -0.75,
+                "C": 1.89,
+                "CV": "1.89",
+                "G": 2854,
+                "CE": 1
+              },
+              {
+                "T": 6,
+                "C": 1.909,
+                "CV": "1.909",
+                "G": 8
+              },
+              {
+                "T": 3828,
+                "P": 2.25,
+                "C": 1.92,
+                "CV": "1.92",
+                "G": 99,
+                "CE": 1
+              },
+              {
+                "T": 9,
+                "P": 2.5,
+                "C": 1.952,
+                "CV": "1.952",
+                "G": 17,
+                "CE": 1
+              },
+              {
+                "T": 14,
+                "P": 0.5,
+                "C": 2.18,
+                "CV": "2.18",
+                "G": 62,
+                "CE": 1
+              },
+              {
+                "T": 7,
+                "P": -1.5,
+                "C": 2.97,
+                "CV": "2.97",
+                "G": 2,
+                "CE": 1
+              },
+              {
+                "T": 2,
+                "C": 3.36,
+                "CV": "3.36",
+                "G": 1
+              },
+              {
+                "T": 3,
+                "C": 4.475,
+                "CV": "4.475",
+                "G": 1
+              }
+            ]
+          }
+        },
+        {
+          "matchId": 783268706,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Hong Kong. Premier League U22",
+          "homeTeam": "Southern District U22",
+          "awayTeam": "Hong Kong Football Club U22",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/eb733d513032808aba12100b57fb9553.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/961790e5be6ca94c2c61c11ea6fc6bc2.png",
+          "homeImages": [
+            "eb733d513032808aba12100b57fb9553.png"
+          ],
+          "awayImages": [
+            "961790e5be6ca94c2c61c11ea6fc6bc2.png"
+          ],
+          "kickoffUnix": 1798626600,
+          "isLive": false,
+          "marketCategory": "Double Chance",
+          "selection": "Southern District U22 ou Nul (1X)",
+          "odds": 1.58,
+          "confidence": 87,
+          "rationale": "Option sécurisée en Double Chance sur un duel équilibré à domicile.",
+          "rawMatch": {
+            "I": 783268706,
+            "SI": 1,
+            "SN": "Football",
+            "L": "Hong Kong. Premier League U22",
+            "LE": "Hong Kong. Premier League U22",
+            "O1": "Southern District U22",
+            "O2": "Hong Kong Football Club U22",
+            "O1E": "Southern District U22",
+            "O2E": "Hong Kong Football Club U22",
+            "O1IMG": [
+              "eb733d513032808aba12100b57fb9553.png"
+            ],
+            "O2IMG": [
+              "961790e5be6ca94c2c61c11ea6fc6bc2.png"
+            ],
+            "S": 1798626600,
+            "WP": {
+              "P1": 0.31,
+              "P2": 0.44,
+              "PX": 0.25
+            },
+            "E": [
+              {
+                "T": 5,
+                "C": 1.195,
+                "CV": "1.195",
+                "G": 8
+              },
+              {
+                "T": 6,
+                "C": 1.3,
+                "CV": "1.3",
+                "G": 8
+              },
+              {
+                "T": 180,
+                "C": 1.41,
+                "CV": "1.41",
+                "G": 19
+              },
+              {
+                "T": 8,
+                "C": 1.571,
+                "CV": "1.571",
+                "G": 2,
+                "CE": 1
+              },
+              {
+                "T": 4,
+                "C": 1.58,
+                "CV": "1.58",
+                "G": 8
+              },
+              {
+                "T": 10,
+                "P": 3.5,
+                "C": 1.59,
+                "CV": "1.59",
+                "G": 17,
+                "CE": 1
+              },
+              {
+                "T": 12,
+                "P": 1.5,
+                "C": 1.69,
+                "CV": "1.69",
+                "G": 15,
+                "CE": 1
+              },
+              {
+                "T": 13,
+                "P": 1.5,
+                "C": 1.69,
+                "CV": "1.69",
+                "G": 62,
+                "CE": 1
+              },
+              {
+                "T": 3828,
+                "P": 3.25,
+                "C": 1.72,
+                "CV": "1.72",
+                "G": 99,
+                "CE": 1
+              },
+              {
+                "T": 3830,
+                "P": -0.25,
+                "C": 1.8,
+                "CV": "1.8",
+                "G": 2854,
+                "CE": 1
+              },
+              {
+                "T": 3829,
+                "P": 0.25,
+                "C": 1.82,
+                "CV": "1.82",
+                "G": 2854,
+                "CE": 1
+              },
+              {
+                "T": 3827,
+                "P": 3.25,
+                "C": 1.909,
+                "CV": "1.909",
+                "G": 99,
+                "CE": 1
+              },
+              {
+                "T": 11,
+                "P": 1.5,
+                "C": 2.01,
+                "CV": "2.01",
+                "G": 15,
+                "CE": 1
+              },
+              {
+                "T": 14,
+                "P": 1.5,
+                "C": 2.01,
+                "CV": "2.01",
+                "G": 62,
+                "CE": 1
+              },
+              {
+                "T": 3,
+                "C": 2.07,
+                "CV": "2.07",
+                "G": 1
+              },
+              {
+                "T": 9,
+                "P": 3.5,
+                "C": 2.17,
+                "CV": "2.17",
+                "G": 17,
+                "CE": 1
+              },
+              {
+                "T": 7,
+                "C": 2.18,
+                "CV": "2.18",
+                "G": 2,
+                "CE": 1
+              },
+              {
+                "T": 181,
+                "C": 2.621,
+                "CV": "2.621",
+                "G": 19
+              },
+              {
+                "T": 1,
+                "C": 2.922,
+                "CV": "2.922",
+                "G": 1
+              },
+              {
+                "T": 2,
+                "C": 3.52,
+                "CV": "3.52",
+                "G": 1
+              }
+            ]
+          }
+        }
+      ],
+      "basketballPick": {
+        "matchId": 783335706,
+        "sportId": 3,
+        "sportLabel": "Basketball",
+        "league": "Championnat de Corée du Sud",
+        "homeTeam": "Ulsan Mobis",
+        "awayTeam": "Daegu KOGAS",
+        "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/c73b87118902d3e1e13ddda5d15f4d5b.png",
+        "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/87fd67741870557d4acd071cf120323a.png",
+        "homeImages": [
+          "c73b87118902d3e1e13ddda5d15f4d5b.png"
+        ],
+        "awayImages": [
+          "87fd67741870557d4acd071cf120323a.png"
+        ],
+        "kickoffUnix": 1798624800,
+        "isLive": false,
+        "marketCategory": "Total Points",
+        "selection": "Plus de 164.5 points",
+        "odds": 1.716,
+        "confidence": 82,
+        "rationale": "Cadence offensive élevée attendue autour de la ligne de points 1xBet.",
+        "rawMatch": {
+          "I": 783335706,
+          "SI": 3,
+          "SN": "Basketball",
+          "L": "Championnat de Corée du Sud",
+          "LE": "South Korea. KBL",
+          "O1": "Ulsan Mobis",
+          "O2": "Daegu KOGAS",
+          "O1E": "Ulsan Mobis",
+          "O2E": "Daegu KOGAS",
+          "O1IMG": [
+            "c73b87118902d3e1e13ddda5d15f4d5b.png"
+          ],
+          "O2IMG": [
+            "87fd67741870557d4acd071cf120323a.png"
+          ],
+          "S": 1798624800,
+          "WP": {
+            "P1": 0.45,
+            "P2": 0.55
+          },
+          "E": [
+            {
+              "T": 402,
+              "C": 1.686,
+              "CV": "1.686",
+              "G": 101
+            },
+            {
+              "T": 14,
+              "P": 83.5,
+              "C": 1.697,
+              "CV": "1.697",
+              "G": 62,
+              "CE": 1
+            },
+            {
+              "T": 11,
+              "P": 81.5,
+              "C": 1.715,
+              "CV": "1.715",
+              "G": 15,
+              "CE": 1
+            },
+            {
+              "T": 7,
+              "P": 2.5,
+              "C": 1.716,
+              "CV": "1.716",
+              "G": 2,
+              "CE": 1
+            },
+            {
+              "T": 9,
+              "P": 164.5,
+              "C": 1.716,
+              "CV": "1.716",
+              "G": 17,
+              "CE": 1
+            },
+            {
+              "T": 3655,
+              "C": 1.72,
+              "CV": "1.72",
+              "G": 2766
+            },
+            {
+              "T": 12,
+              "P": 81.5,
+              "C": 1.726,
+              "CV": "1.726",
+              "G": 15,
+              "CE": 1
+            },
+            {
+              "T": 13,
+              "P": 83.5,
+              "C": 1.746,
+              "CV": "1.746",
+              "G": 62,
+              "CE": 1
+            },
+            {
+              "T": 3828,
+              "P": 165.75,
+              "C": 1.746,
+              "CV": "1.746",
+              "G": 99,
+              "CE": 1
+            },
+            {
+              "T": 10,
+              "P": 164.5,
+              "C": 1.778,
+              "CV": "1.778",
+              "G": 17,
+              "CE": 1
+            },
+            {
+              "T": 8,
+              "P": -2.5,
+              "C": 1.816,
+              "CV": "1.816",
+              "G": 2,
+              "CE": 1
+            },
+            {
+              "T": 3827,
+              "P": 165.75,
+              "C": 1.879,
+              "CV": "1.879",
+              "G": 99,
+              "CE": 1
+            },
+            {
+              "T": 401,
+              "C": 2.101,
+              "CV": "2.101",
+              "G": 101
+            },
+            {
+              "T": 3653,
+              "C": 2.22,
+              "CV": "2.22",
+              "G": 2766
+            },
+            {
+              "T": 3654,
+              "C": 13.7,
+              "CV": "13.7",
+              "G": 2766
+            }
+          ]
+        }
+      }
+    },
+    "2026-12-31": {
+      "version": 3,
+      "dateKey": "2026-12-31",
+      "generatedAt": "2026-12-31T20:13:15.169Z",
+      "footballPicks": [
+        {
+          "matchId": 783911247,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Jamaique. Première Ligue",
+          "homeTeam": "Racing United",
+          "awayTeam": "Molynes United",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/edf24087ccb7609b24013e01d9e6f2e8.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/e371548e4d4d914727327378eaf6c5dc.png",
+          "homeImages": [
+            "edf24087ccb7609b24013e01d9e6f2e8.png"
+          ],
+          "awayImages": [
+            "e371548e4d4d914727327378eaf6c5dc.png"
+          ],
+          "kickoffUnix": 1798747200,
+          "isLive": true,
+          "minuteText": "11'",
+          "currentScore": "0 - 0",
+          "marketCategory": "1X2",
+          "selection": "1",
+          "odds": 1.44,
+          "confidence": 70,
+          "rationale": "Racing United dispose d'un net avantage sur sa pelouse face à une équipe de Molynes United en difficulté cette saison.",
+          "rawMatch": {
+            "I": 783911247,
+            "SI": 1,
+            "SN": "Football",
+            "L": "Jamaique. Première Ligue",
+            "LE": "Jamaica. National Premier League",
+            "O1": "Racing United",
+            "O2": "Molynes United",
+            "O1E": "Racing United",
+            "O2E": "Molynes United",
+            "O1IMG": [
+              "edf24087ccb7609b24013e01d9e6f2e8.png"
+            ],
+            "O2IMG": [
+              "e371548e4d4d914727327378eaf6c5dc.png"
+            ],
+            "S": 1798747200,
+            "SC": {
+              "FS": {},
+              "PS": [
+                {
+                  "Key": 1,
+                  "Value": {
+                    "NF": "1ère mi-temps"
+                  }
+                }
+              ],
+              "CP": 1,
+              "CPS": "1ère mi-temps",
+              "HC": 1,
+              "TS": 706,
+              "I": "",
+              "ST": [
+                {
+                  "Key": 0,
+                  "Value": [
+                    {
+                      "ID": 45,
+                      "S1": "16",
+                      "S2": "17",
+                      "N": "Attaques"
+                    },
+                    {
+                      "ID": 58,
+                      "S1": "14",
+                      "S2": "16",
+                      "N": "Attaques dangereuses"
+                    },
+                    {
+                      "ID": 29,
+                      "S1": "45",
+                      "S2": "55",
+                      "N": "Possession %"
+                    },
+                    {
+                      "ID": 59,
+                      "S1": "0",
+                      "S2": "1",
+                      "N": "Tirs cadrés"
+                    },
+                    {
+                      "ID": 60,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Tirs non cadrés"
+                    },
+                    {
+                      "ID": 26,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Cartons jaunes"
+                    },
+                    {
+                      "ID": 70,
+                      "S1": "1",
+                      "S2": "1",
+                      "N": "Corner"
+                    },
+                    {
+                      "ID": 71,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Red card"
+                    },
+                    {
+                      "ID": 72,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Penalty"
+                    },
+                    {
+                      "ID": 92,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Substitutions"
+                    }
+                  ]
+                }
+              ],
+              "SLS": "11 minutes"
+            },
+            "E": [
+              {
+                "T": 4,
+                "C": 1.135,
+                "CV": "1.135",
+                "G": 8
+              },
+              {
+                "T": 5,
+                "C": 1.144,
+                "CV": "1.144",
+                "G": 8
+              },
+              {
+                "T": 1,
+                "C": 1.44,
+                "CV": "1.44",
+                "G": 1
+              },
+              {
+                "T": 180,
+                "C": 1.54,
+                "CV": "1.54",
+                "G": 19
+              },
+              {
+                "T": 14,
+                "P": 1,
+                "C": 1.72,
+                "CV": "1.72",
+                "G": 62
+              },
+              {
+                "T": 9,
+                "P": 3.5,
+                "C": 1.81,
+                "CV": "1.81",
+                "G": 17
+              },
+              {
+                "T": 11,
+                "P": 2.5,
+                "C": 1.88,
+                "CV": "1.88",
+                "G": 15
+              },
+              {
+                "T": 12,
+                "P": 2.5,
+                "C": 1.88,
+                "CV": "1.88",
+                "G": 15
+              },
+              {
+                "T": 7,
+                "P": -1.5,
+                "C": 1.9,
+                "CV": "1.9",
+                "G": 2
+              },
+              {
+                "T": 8,
+                "P": 1.5,
+                "C": 1.9,
+                "CV": "1.9",
+                "G": 2
+              },
+              {
+                "T": 10,
+                "P": 3.5,
+                "C": 2,
+                "CV": "2",
+                "G": 17
+              },
+              {
+                "T": 13,
+                "P": 1,
+                "C": 2.12,
+                "CV": "2.12",
+                "G": 62
+              },
+              {
+                "T": 181,
+                "C": 2.384,
+                "CV": "2.384",
+                "G": 19
+              },
+              {
+                "T": 6,
+                "C": 2.68,
+                "CV": "2.68",
+                "G": 8
+              },
+              {
+                "T": 2,
+                "C": 5.2,
+                "CV": "5.2",
+                "G": 1
+              },
+              {
+                "T": 3,
+                "C": 5.47,
+                "CV": "5.47",
+                "G": 1
+              }
+            ]
+          }
+        },
+        {
+          "matchId": 783911248,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Jamaique. Première Ligue",
+          "homeTeam": "Portmore United",
+          "awayTeam": "Arnett Gardens",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/45383.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/431028844c0e25aa0b48b2f85a774ba5.png",
+          "homeImages": [
+            "45383.png"
+          ],
+          "awayImages": [
+            "431028844c0e25aa0b48b2f85a774ba5.png"
+          ],
+          "kickoffUnix": 1798747200,
+          "isLive": true,
+          "minuteText": "12'",
+          "currentScore": "0 - 0",
+          "marketCategory": "Double Chance",
+          "selection": "1X",
+          "odds": 1.21,
+          "confidence": 70,
+          "rationale": "Portmore United a démontré une solide régularité à domicile et devrait au moins prendre un point face à Arnett Gardens.",
+          "rawMatch": {
+            "I": 783911248,
+            "SI": 1,
+            "SN": "Football",
+            "L": "Jamaique. Première Ligue",
+            "LE": "Jamaica. National Premier League",
+            "O1": "Portmore United",
+            "O2": "Arnett Gardens",
+            "O1E": "Portmore United",
+            "O2E": "Arnett Gardens",
+            "O1IMG": [
+              "45383.png"
+            ],
+            "O2IMG": [
+              "431028844c0e25aa0b48b2f85a774ba5.png"
+            ],
+            "S": 1798747200,
+            "SC": {
+              "FS": {},
+              "PS": [
+                {
+                  "Key": 1,
+                  "Value": {
+                    "NF": "1ère mi-temps"
+                  }
+                }
+              ],
+              "CP": 1,
+              "CPS": "1ère mi-temps",
+              "TS": 722,
+              "I": "",
+              "ST": [
+                {
+                  "Key": 0,
+                  "Value": [
+                    {
+                      "ID": 45,
+                      "S1": "4",
+                      "S2": "9",
+                      "N": "Attaques"
+                    },
+                    {
+                      "ID": 58,
+                      "S1": "9",
+                      "S2": "4",
+                      "N": "Attaques dangereuses"
+                    },
+                    {
+                      "ID": 29,
+                      "S1": "61",
+                      "S2": "39",
+                      "N": "Possession %"
+                    },
+                    {
+                      "ID": 59,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Tirs cadrés"
+                    },
+                    {
+                      "ID": 60,
+                      "S1": "1",
+                      "S2": "0",
+                      "N": "Tirs non cadrés"
+                    },
+                    {
+                      "ID": 26,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Cartons jaunes"
+                    },
+                    {
+                      "ID": 70,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Corner"
+                    },
+                    {
+                      "ID": 71,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Red card"
+                    },
+                    {
+                      "ID": 72,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Penalty"
+                    },
+                    {
+                      "ID": 92,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Substitutions"
+                    }
+                  ]
+                }
+              ],
+              "SLS": "12 minutes"
+            },
+            "E": [
+              {
+                "T": 4,
+                "C": 1.21,
+                "CV": "1.21",
+                "G": 8
+              },
+              {
+                "T": 5,
+                "C": 1.27,
+                "CV": "1.27",
+                "G": 8
+              },
+              {
+                "T": 8,
+                "P": 1,
+                "C": 1.568,
+                "CV": "1.568",
+                "G": 2
+              },
+              {
+                "T": 13,
+                "P": 0.5,
+                "C": 1.61,
+                "CV": "1.61",
+                "G": 62
+              },
+              {
+                "T": 181,
+                "C": 1.685,
+                "CV": "1.685",
+                "G": 19
+              },
+              {
+                "T": 10,
+                "P": 2.5,
+                "C": 1.744,
+                "CV": "1.744",
+                "G": 17
+              },
+              {
+                "T": 12,
+                "P": 1.5,
+                "C": 1.8,
+                "CV": "1.8",
+                "G": 15
+              },
+              {
+                "T": 1,
+                "C": 1.816,
+                "CV": "1.816",
+                "G": 1
+              },
+              {
+                "T": 6,
+                "C": 1.94,
+                "CV": "1.94",
+                "G": 8
+              },
+              {
+                "T": 11,
+                "P": 1.5,
+                "C": 1.97,
+                "CV": "1.97",
+                "G": 15
+              },
+              {
+                "T": 9,
+                "P": 2.5,
+                "C": 2.085,
+                "CV": "2.085",
+                "G": 17
+              },
+              {
+                "T": 180,
+                "C": 2.104,
+                "CV": "2.104",
+                "G": 19
+              },
+              {
+                "T": 14,
+                "P": 0.5,
+                "C": 2.26,
+                "CV": "2.26",
+                "G": 62
+              },
+              {
+                "T": 7,
+                "P": -1,
+                "C": 2.416,
+                "CV": "2.416",
+                "G": 2
+              },
+              {
+                "T": 2,
+                "C": 3.57,
+                "CV": "3.57",
+                "G": 1
+              },
+              {
+                "T": 3,
+                "C": 4.2,
+                "CV": "4.2",
+                "G": 1
+              }
+            ]
+          }
+        }
+      ],
+      "basketballPick": {
+        "matchId": 783745642,
+        "sportId": 3,
+        "sportLabel": "Basketball",
+        "league": "NBA",
+        "homeTeam": "Timberwolves du Minnesota",
+        "awayTeam": "Denver Nuggets",
+        "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
+        "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
+        "homeImages": [
+          "teamdefault.png"
+        ],
+        "awayImages": [
+          "teamdefault.png"
+        ],
+        "kickoffUnix": 1798750800,
+        "isLive": false,
+        "marketCategory": "Total",
+        "selection": "Plus de 229.5 points",
+        "odds": 1.91,
+        "confidence": 70,
+        "rationale": "Le choc de NBA entre les Timberwolves et les Nuggets propose traditionnellement un rythme offensif élevé propice à un score élevé.",
+        "rawMatch": {
+          "I": 783745642,
+          "SI": 3,
+          "SN": "Basketball",
+          "L": "NBA",
+          "LE": "NBA",
+          "O1": "Timberwolves du Minnesota",
+          "O2": "Denver Nuggets",
+          "O1E": "Minnesota Timberwolves",
+          "O2E": "Denver Nuggets",
+          "O1IMG": [
+            "teamdefault.png"
+          ],
+          "O2IMG": [
+            "teamdefault.png"
+          ],
+          "S": 1798750800,
+          "WP": {
+            "P1": 0.47,
+            "P2": 0.53
+          },
+          "E": [
+            {
+              "T": 402,
+              "C": 1.812,
+              "CV": "1.812",
+              "G": 101
+            },
+            {
+              "T": 3655,
+              "C": 1.848,
+              "CV": "1.848",
+              "G": 2766
+            },
+            {
+              "T": 8,
+              "P": -1.5,
+              "C": 1.885,
+              "CV": "1.885",
+              "G": 2,
+              "CE": 1
+            },
+            {
+              "T": 11,
+              "P": 114.5,
+              "C": 1.9,
+              "CV": "1.9",
+              "G": 15,
+              "CE": 1
+            },
+            {
+              "T": 12,
+              "P": 114.5,
+              "C": 1.9,
+              "CV": "1.9",
+              "G": 15,
+              "CE": 1
+            },
+            {
+              "T": 13,
+              "P": 116.5,
+              "C": 1.9,
+              "CV": "1.9",
+              "G": 62,
+              "CE": 1
+            },
+            {
+              "T": 14,
+              "P": 116.5,
+              "C": 1.9,
+              "CV": "1.9",
+              "G": 62,
+              "CE": 1
+            },
+            {
+              "T": 9,
+              "P": 229.5,
+              "C": 1.91,
+              "CV": "1.91",
+              "G": 17,
+              "CE": 1
+            },
+            {
+              "T": 10,
+              "P": 229.5,
+              "C": 1.95,
+              "CV": "1.95",
+              "G": 17,
+              "CE": 1
+            },
+            {
+              "T": 7,
+              "P": 1.5,
+              "C": 1.977,
+              "CV": "1.977",
+              "G": 2,
+              "CE": 1
+            },
+            {
+              "T": 401,
+              "C": 2.064,
+              "CV": "2.064",
+              "G": 101
+            },
+            {
+              "T": 3653,
+              "C": 2.22,
+              "CV": "2.22",
+              "G": 2766
+            },
+            {
+              "T": 3654,
+              "C": 14.9,
+              "CV": "14.9",
+              "G": 2766
+            }
+          ]
+        }
+      }
     }
   },
   "vipPackAutoPaused": true,
-  "vipHistoryClearedAt": "2026-12-29T08:56:43.964Z",
+  "vipHistoryClearedAt": "2026-12-31T20:20:23.849Z",
   "vipEliteDailyPicks": {},
   "vipEliteTomorrowSnapshots": {},
   "vipEliteRadarDaily": {},
@@ -7190,6 +8349,160 @@
           "livePeriodText": "1ère mi-temps",
           "matchStatus": "live",
           "liveUpdatedAt": "2026-12-29T09:15:41.377Z",
+          "outcome": "pending"
+        }
+      ]
+    },
+    "2h-2026-12-30T08:00": {
+      "version": 1,
+      "slotKey": "2h-2026-12-30T08:00",
+      "status": "locked",
+      "lockedForTwoHours": true,
+      "lockedAt": "2026-12-30T08:46:43.501Z",
+      "expiresAt": "2026-12-30T10:46:43.501Z",
+      "retryAfter": null,
+      "scannedLiveCount": 37,
+      "qualifiedCount": 3,
+      "maxPicks": 2,
+      "minOdds": 1.45,
+      "picks": [
+        {
+          "matchId": 783557010,
+          "league": "Coupe du Cambodge",
+          "homeTeam": "Kirivong Sok Sen Chey",
+          "awayTeam": "Life",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/e11ced8be80a0b7b72ed0cf5ee30b5c5.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/1416ecc3408806acdf5c02b696346b30.PNG",
+          "homeScore": 0,
+          "awayScore": 0,
+          "minute": 46,
+          "periodText": "1ère mi-temps",
+          "marketLabel": "Total buts (Plus/Moins)",
+          "direction": "under",
+          "line": 1.5,
+          "selection": "Moins de 1.5 buts",
+          "odds": 1.59,
+          "impliedProbability": 0.5874,
+          "confidence": 62,
+          "riskLevel": "très faible",
+          "analysisSummary": "Score live 0-0 à la 46’ · 3 tirs cadrés · 29 attaques dangereuses · Projection Radar : ~0.3 buts (risque très faible).",
+          "shotsOnTargetTotal": 3,
+          "dangerousAttacksTotal": 29,
+          "capturedAt": "2026-12-30T08:46:43.501Z",
+          "liveHomeScore": 0,
+          "liveAwayScore": 0,
+          "liveMinute": 48,
+          "livePeriodText": "1ère mi-temps",
+          "matchStatus": "live",
+          "liveUpdatedAt": "2026-12-30T08:48:19.444Z",
+          "outcome": "pending"
+        },
+        {
+          "matchId": 783557012,
+          "league": "Thaïlande. Coupe de la Ligue",
+          "homeTeam": "Ayutthaya PK",
+          "awayTeam": "Ratchaburi",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/7633fdae4a920060204a3166188dd89d.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/5e1c47fadcb9f6d966f31cec7816cba7.png",
+          "homeScore": 1,
+          "awayScore": 0,
+          "minute": 46,
+          "periodText": "2ème mi-temps",
+          "marketLabel": "Total buts (Plus/Moins)",
+          "direction": "over",
+          "line": 2.5,
+          "selection": "Plus de 2.5 buts",
+          "odds": 1.67,
+          "impliedProbability": 0.5599,
+          "confidence": 53,
+          "riskLevel": "faible",
+          "analysisSummary": "Score live 1-0 à la 46’ · 4 tirs cadrés · 85 attaques dangereuses · Projection Radar : ~2.4 buts (risque faible).",
+          "shotsOnTargetTotal": 4,
+          "dangerousAttacksTotal": 85,
+          "capturedAt": "2026-12-30T08:46:43.501Z",
+          "liveHomeScore": 1,
+          "liveAwayScore": 0,
+          "liveMinute": 48,
+          "livePeriodText": "2ème mi-temps",
+          "matchStatus": "live",
+          "liveUpdatedAt": "2026-12-30T08:48:19.444Z",
+          "outcome": "pending"
+        }
+      ]
+    },
+    "2h-2026-12-31T20:00": {
+      "version": 1,
+      "slotKey": "2h-2026-12-31T20:00",
+      "status": "locked",
+      "lockedForTwoHours": true,
+      "lockedAt": "2026-12-31T20:13:15.173Z",
+      "expiresAt": "2026-12-31T22:13:15.173Z",
+      "retryAfter": null,
+      "scannedLiveCount": 7,
+      "qualifiedCount": 3,
+      "maxPicks": 2,
+      "minOdds": 1.45,
+      "picks": [
+        {
+          "matchId": 783909805,
+          "league": "Mauritanie. Championnat D1",
+          "homeTeam": "ASC Gendrim",
+          "awayTeam": "SNIM",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/1c242ad8f30d67ca033d3e01edf86f3d.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/162323.png",
+          "homeScore": 0,
+          "awayScore": 0,
+          "minute": 23,
+          "periodText": "1ère mi-temps",
+          "marketLabel": "Total buts (Plus/Moins)",
+          "direction": "under",
+          "line": 1.5,
+          "selection": "Moins de 1.5 buts",
+          "odds": 1.94,
+          "impliedProbability": 0.4808,
+          "confidence": 56,
+          "riskLevel": "très faible",
+          "analysisSummary": "Score live 0-0 à la 23’ · 0 tirs cadrés · 18 attaques dangereuses · Projection Radar : ~0.4 buts (risque très faible).",
+          "shotsOnTargetTotal": 0,
+          "dangerousAttacksTotal": 18,
+          "capturedAt": "2026-12-31T20:13:15.173Z",
+          "liveHomeScore": 0,
+          "liveAwayScore": 0,
+          "liveMinute": 35,
+          "livePeriodText": "1ère mi-temps",
+          "matchStatus": "live",
+          "liveUpdatedAt": "2026-12-31T20:25:21.344Z",
+          "outcome": "pending"
+        },
+        {
+          "matchId": 783911248,
+          "league": "Jamaique. Première Ligue",
+          "homeTeam": "Portmore United",
+          "awayTeam": "Arnett Gardens",
+          "homeLogo": "https://v2l.traincdn.com/sfiles/logo_teams/45383.png",
+          "awayLogo": "https://v2l.traincdn.com/sfiles/logo_teams/431028844c0e25aa0b48b2f85a774ba5.png",
+          "homeScore": 0,
+          "awayScore": 0,
+          "minute": 12,
+          "periodText": "1ère mi-temps",
+          "marketLabel": "Total buts (Plus/Moins)",
+          "direction": "under",
+          "line": 2.5,
+          "selection": "Moins de 2.5 buts",
+          "odds": 1.74,
+          "impliedProbability": 0.5445,
+          "confidence": 65,
+          "riskLevel": "faible",
+          "analysisSummary": "Score live 0-0 à la 12’ · 0 tirs cadrés · 13 attaques dangereuses · Projection Radar : ~0.5 buts (risque faible).",
+          "shotsOnTargetTotal": 0,
+          "dangerousAttacksTotal": 13,
+          "capturedAt": "2026-12-31T20:13:15.173Z",
+          "liveHomeScore": 0,
+          "liveAwayScore": 1,
+          "liveMinute": 24,
+          "livePeriodText": "1ère mi-temps",
+          "matchStatus": "live",
+          "liveUpdatedAt": "2026-12-31T20:25:21.344Z",
           "outcome": "pending"
         }
       ]

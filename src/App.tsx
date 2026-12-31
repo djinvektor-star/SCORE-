@@ -35,12 +35,14 @@ import {
 } from 'lucide-react';
 import {
   auth,
+  consumeGoogleRedirectResult,
   db,
   handleFirestoreError,
   isAdminEmail,
   isTransientFirestoreOfflineError,
   OperationType,
   signInWithGoogle,
+  signInWithGoogleRedirect,
   signOutGoogle,
   testConnection,
 } from './firebase';
@@ -80,6 +82,7 @@ import { OnboardingCarousel } from './components/OnboardingCarousel';
 import { PermissionsTermsGate } from './components/PermissionsTermsGate';
 import { PhoneAccountGate, type EmailAuthSubmitPayload } from './components/PhoneAccountGate';
 import { PlansView } from './components/PlansView';
+import { PokerHistoryPanel } from './components/PokerDetailedAnalysisCard';
 import { RadarGuideVideo } from './components/RadarGuideVideo';
 import { SettingsAdminView } from './components/SettingsAdminView';
 import { TechShowcaseSection } from './components/TechShowcaseSection';
@@ -753,11 +756,7 @@ export default function App() {
     return true;
   };
 
-  const handleGoogleLogin = async () => {
-    const signedUser = await signInWithGoogle();
-    if (!signedUser) {
-      throw new Error('Connexion Google annulée.');
-    }
+  const syncSignedInGoogleUser = useCallback(async (signedUser: User) => {
     const lowerEmail = (signedUser.email || '').trim().toLowerCase();
     const isAdminAcc = Boolean(signedUser.emailVerified && isAdminEmail(lowerEmail));
     const displayParts = (signedUser.displayName || '').trim().split(/\s+/);
@@ -787,6 +786,20 @@ export default function App() {
         source: 'admin',
       }));
     }
+  }, []);
+
+  const handleGoogleLogin = async () => {
+    const signedUser = await signInWithGoogle();
+    if (!signedUser) {
+      // Redirect flow started on standalone mobile host; browser navigates to Google now.
+      return true;
+    }
+    await syncSignedInGoogleUser(signedUser);
+    return true;
+  };
+
+  const handleGoogleRedirectLogin = async () => {
+    await signInWithGoogleRedirect();
     return true;
   };
 
@@ -1073,6 +1086,19 @@ export default function App() {
     };
   }, [authReady]);
 
+  // Consume Google redirect result on standalone mobile domains (e.g. Vercel Chrome)
+  useEffect(() => {
+    let active = true;
+    void consumeGoogleRedirectResult().then((redirectUser) => {
+      if (active && redirectUser) {
+        void syncSignedInGoogleUser(redirectUser);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [syncSignedInGoogleUser]);
+
   // Auth listener
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
@@ -1133,6 +1159,7 @@ export default function App() {
   // User profile & VIP entitlement sync once Firestore connection is confirmed
   useEffect(() => {
     if (!authReady || !firestoreConnected || !user) return;
+    if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
     let cancelled = false;
 
     void (async () => {
@@ -1198,9 +1225,17 @@ export default function App() {
         }
       },
       (err) => {
-        if (!isTransientFirestoreOfflineError(err)) {
-          handleFirestoreError(err, OperationType.GET, `vipEntitlements/${user.uid}`);
+        const code = String((err as { code?: unknown })?.code ?? '').toLowerCase();
+        if (
+          cancelled ||
+          !auth.currentUser ||
+          auth.currentUser.uid !== user.uid ||
+          code === 'permission-denied' ||
+          isTransientFirestoreOfflineError(err)
+        ) {
+          return;
         }
+        handleFirestoreError(err, OperationType.GET, `vipEntitlements/${user.uid}`);
       }
     );
 
@@ -1727,9 +1762,23 @@ export default function App() {
     }
 
     try {
+      await auth.authStateReady();
+    } catch {
+      return;
+    }
+
+    const activeFbUser = auth.currentUser;
+    if (!activeFbUser || activeFbUser.uid !== user.uid) {
+      setUserHistory([]);
+      setUserPayments([]);
+      setAdminPayments([]);
+      return;
+    }
+
+    try {
       const histQuery = query(
-        collection(db, 'users', user.uid, 'history'),
-        where('uid', '==', user.uid),
+        collection(db, 'users', activeFbUser.uid, 'history'),
+        where('uid', '==', activeFbUser.uid),
         limit(50)
       );
       const histSnap = await getDocs(histQuery);
@@ -1757,16 +1806,29 @@ export default function App() {
         })
       );
     } catch (err) {
-      if (!isTransientFirestoreOfflineError(err)) {
-        handleFirestoreError(err, OperationType.LIST, `users/${user.uid}/history`);
+      const code = String((err as { code?: unknown })?.code ?? '').toLowerCase();
+      if (
+        !auth.currentUser ||
+        auth.currentUser.uid !== activeFbUser.uid ||
+        code === 'permission-denied' ||
+        isTransientFirestoreOfflineError(err)
+      ) {
+        return;
       }
+      handleFirestoreError(err, OperationType.LIST, `users/${activeFbUser.uid}/history`);
     }
 
-    const isFirebaseAdmin = Boolean(user && user.emailVerified && isAdminEmail(user.email));
+    if (!auth.currentUser || auth.currentUser.uid !== activeFbUser.uid) {
+      return;
+    }
+
+    const isFirebaseAdmin = Boolean(
+      activeFbUser.emailVerified && isAdminEmail(activeFbUser.email)
+    );
     try {
       const payQuery = isFirebaseAdmin
         ? query(collection(db, 'payments'), limit(50))
-        : query(collection(db, 'payments'), where('uid', '==', user.uid), limit(50));
+        : query(collection(db, 'payments'), where('uid', '==', activeFbUser.uid), limit(50));
       const paySnap = await getDocs(payQuery);
       const list: PaymentRecord[] = paySnap.docs.map((d) => {
         const x = d.data();
@@ -1798,9 +1860,16 @@ export default function App() {
         setUserPayments(list);
       }
     } catch (err) {
-      if (!isTransientFirestoreOfflineError(err)) {
-        handleFirestoreError(err, OperationType.LIST, 'payments');
+      const code = String((err as { code?: unknown })?.code ?? '').toLowerCase();
+      if (
+        !auth.currentUser ||
+        auth.currentUser.uid !== activeFbUser.uid ||
+        code === 'permission-denied' ||
+        isTransientFirestoreOfflineError(err)
+      ) {
+        return;
       }
+      handleFirestoreError(err, OperationType.LIST, 'payments');
     }
   }, [authReady, user]);
 
@@ -2192,14 +2261,14 @@ export default function App() {
         .replace(/[^a-z0-9]+/g, ' ')
         .trim();
     const synthLeagueRe =
-      /statistiques?|paris\s*sp[ée]ciaux|specials?\b|special\s*(?:bets?|matches?)|cartons|corners|tirs|fautes|hors-jeu|[ée]quipes?\s*vs|teams?\s*vs|vs\s*joueur|joueur\s*vs|alternatifs?|alternative\s*matches?|duels?\s*(?:de\s*joueurs|du\s*jour)|total\s*(?:goals?|corners?|cards?)/i;
+      /e-?sports?\s*battle|esoccer\s*battle|statistiques?|paris\s*sp[ée]ciaux|specials?\b|special\s*(?:bets?|matches?)|cartons|corners|tirs|fautes|hors-jeu|[ée]quipes?\s*vs|teams?\s*vs|vs\s*joueur|joueur\s*vs|alternatifs?|alternative\s*matches?|duels?\s*(?:de\s*joueurs|du\s*jour)|total\s*(?:goals?|corners?|cards?)/i;
     const synthTeamPlaceholderRe =
       /^(?:a\s*domicile|a\s*l['’]?exterieur|domicile|exterieur|home|away|local|visita(?:nte)?|equipe\s*(?:1|2|a\s*domicile|a\s*l['’]?exterieur)|teams?\s*(?:1|2|home|away)|specials?)$/i;
     const synthTeamContentRe =
       /paris\s*sp[ée]ciaux|special\s*bets?|\(paris\s*sp[ée]ciaux\)|\(specials?\)|alternatifs?/i;
     const footballLeakRe =
       /esports?\s*battle|esoccer|virtual\s*ecomp|\bfifa\s*\d+|\bfc\s*2[4-9]\b|volta\s*daily|amateur\s*daily|cyber/i;
-    const virtualSportsSet = new Set([85, 40, 276, 91, 89, 94]);
+    const virtualSportsSet = new Set([85, 40, 276, 91, 167, 89, 94]);
 
     const byId = new Map<number, (typeof raw)[number]>();
     for (const g of raw) {
@@ -2287,7 +2356,13 @@ export default function App() {
 
   const activeFeedMatches = useMemo(() => {
     const isVirtualSport =
-      sports === 85 || sports === 40 || sports === 276 || sports === 91 || sports === 89 || sports === 94;
+      sports === 85 ||
+      sports === 40 ||
+      sports === 276 ||
+      sports === 91 ||
+      sports === 167 ||
+      sports === 89 ||
+      sports === 94;
 
     const normTeam = (name?: string) =>
       String(name || '')
@@ -2327,7 +2402,7 @@ export default function App() {
           .trim();
 
       if (
-        /statistiques?|paris\s*sp[ée]ciaux|specials?\b|special\s*(?:bets?|matches?)|cartons|corners|tirs|fautes|hors-jeu|[ée]quipes?\s*vs|teams?\s*vs|vs\s*joueur|joueur\s*vs|alternatifs?|alternative\s*matches?|duels?\s*(?:de\s*joueurs|du\s*jour)|total\s*(?:goals?|corners?|cards?)/i.test(
+        /e-?sports?\s*battle|esoccer\s*battle|statistiques?|paris\s*sp[ée]ciaux|specials?\b|special\s*(?:bets?|matches?)|cartons|corners|tirs|fautes|hors-jeu|[ée]quipes?\s*vs|teams?\s*vs|vs\s*joueur|joueur\s*vs|alternatifs?|alternative\s*matches?|duels?\s*(?:de\s*joueurs|du\s*jour)|total\s*(?:goals?|corners?|cards?)/i.test(
           league
         )
       ) {
@@ -2768,36 +2843,51 @@ export default function App() {
   const quickLeagueChips = useMemo(() => {
     const byKey = new Map<
       string,
-      { name: string; count: number; id: number | undefined; isFav: boolean }
+      { key: string; name: string; count: number; id: number | undefined; isFav: boolean }
     >();
     for (const l of leagues) {
       const key = normalizeLeagueKey(l.name);
-      if (!byKey.has(key)) {
+      const existing = byKey.get(key);
+      if (!existing) {
         byKey.set(key, {
+          key,
           name: l.name,
           count: l.count,
           id: l.id,
           isFav: favoriteLeagueKeySet.has(key),
         });
+      } else {
+        existing.count += l.count;
       }
     }
-    const pinnedChips = favoriteLeagues.map((favName) => {
+    const pinnedKeys = new Set<string>();
+    const pinnedChips: Array<{
+      name: string;
+      count: number;
+      id: number | undefined;
+      isFav: boolean;
+    }> = [];
+    for (const favName of favoriteLeagues) {
       const key = normalizeLeagueKey(favName);
+      if (!key || pinnedKeys.has(key)) continue;
+      pinnedKeys.add(key);
       const liveInfo = byKey.get(key);
-      return (
-        liveInfo ?? {
-          name: favName,
-          count: 0,
-          id: undefined,
-          isFav: true,
-        }
+      pinnedChips.push(
+        liveInfo
+          ? { name: liveInfo.name, count: liveInfo.count, id: liveInfo.id, isFav: liveInfo.isFav }
+          : { name: favName, count: 0, id: undefined, isFav: true }
       );
-    });
-    const pinnedKeys = new Set(pinnedChips.map((c) => normalizeLeagueKey(c.name)));
-    const topOthers = leagues
-      .filter((l) => !pinnedKeys.has(normalizeLeagueKey(l.name)))
+    }
+    const topOthers = Array.from(byKey.values())
+      .filter((entry) => !pinnedKeys.has(entry.key))
+      .sort((a, b) => b.count - a.count)
       .slice(0, Math.max(0, 6 - pinnedChips.length))
-      .map((l) => ({ name: l.name, count: l.count, id: l.id, isFav: false }));
+      .map((entry) => ({
+        name: entry.name,
+        count: entry.count,
+        id: entry.id,
+        isFav: false,
+      }));
     return [...pinnedChips, ...topOthers];
   }, [leagues, favoriteLeagues, favoriteLeagueKeySet]);
 
@@ -3210,6 +3300,7 @@ export default function App() {
       <PhoneAccountGate
         onEmailAuth={handleEmailAuth}
         onGoogleLogin={handleGoogleLogin}
+        onGoogleRedirectLogin={handleGoogleRedirectLogin}
         onPhoneLogin={handlePhoneLogin}
         onReplayOnboarding={() => setShowOnboarding(true)}
         theme={prefs.theme}
@@ -3880,6 +3971,8 @@ export default function App() {
               onInspectMatch={handleInspectFavoriteMatch}
             />
 
+            {sports === 167 && <PokerHistoryPanel lang={prefs.language} />}
+
             {homeSubTab === 'live' &&
               (viewLayout === 'leagues' ? (
                 <LeaguesView
@@ -4127,7 +4220,7 @@ export default function App() {
       <MatchDetailPanel
         match={canOpenMatchDetails ? selectedMatch : null}
         mode={selectedMatchMode}
-        autoAnalyze={autoAnalyzeSelected}
+        autoAnalyze={false}
         isVip={isVip}
         isAdmin={isAdmin}
         lang={lang}

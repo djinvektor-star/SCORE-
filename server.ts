@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validatePhoneLabel } from './shared/phoneValidation.ts';
+import { fetchPokerGameDetails, syncAndGetPokerHistory } from './server/pokerService.ts';
 import {
   activateVipWithCode,
   applyAutoSignalUpdates,
@@ -169,6 +170,7 @@ const SPORT_LABEL_MAP: Record<number, string> = {
   10: 'Tennis de table',
   276: 'SEGA Football',
   91: 'Basketball Virtuel',
+  167: 'Poker',
   89: 'Hockey Virtuel',
   94: 'Tennis Virtuel',
 };
@@ -196,7 +198,7 @@ const XBET_HOSTS = [
   'https://melbet.com',
 ] as const;
 
-const VIRTUAL_SPORT_IDS = new Set([85, 40, 276, 91, 89, 94]);
+const VIRTUAL_SPORT_IDS = new Set([85, 40, 276, 91, 167, 89, 94]);
 
 const NON_GAMER_PAREN_RE = /^(femmes?|women|jeunesse|youth|amateur|reserves?|u\d+|19|20|21|23|b|ii|iii|esp|eng|bra|arg|ita|ger|fra|por|ned|bel|mex|usa|ksa|uae|qat|egy|mar|tun|alg|rsa|col|chi|uru|per|par|ecu|bol|ven|rj|sp|mg|rs|pr|ba|pe|ce|go|sc|df)$/i;
 
@@ -232,7 +234,10 @@ function normalizePlaceholderToken(raw: string): string {
     .trim();
 }
 
+const ESPORTS_BATTLE_LEAGUE_RE = /e-?sports?\s*battle|esoccer\s*battle/i;
+
 function isSyntheticLeagueName(league: string, sports?: number): boolean {
+  if (ESPORTS_BATTLE_LEAGUE_RE.test(league)) return true;
   if (SYNTHETIC_LEAGUE_RE.test(league)) return true;
   if (sports === 1 && FOOTBALL_ESOCCER_LEAK_RE.test(league)) return true;
   return false;
@@ -498,7 +503,7 @@ function parseCommonParams(query: express.Request['query']) {
 const SPORTS_SHORT_URL = 'https://1xbit.com/service-api/LineFeed/GetSportsShortZip';
 
 const VIRTUAL_FIFA_LEAGUE_RE =
-  /eSports?\s*Battle|Esoccer|Virtual\s*eComp|\bFIFA\b|\bFC\s*2[4-9]\b|Volta\s*daily|Amateur\s*daily|Cyber|Penalty/i;
+  /Esoccer|Virtual\s*eComp|\bFIFA\b|\bFC\s*2[4-9]\b|Volta\s*daily|Amateur\s*daily|Cyber|Penalty/i;
 
 async function fetchVirtualFifaFromFootballChamps(
   lng: string,
@@ -525,6 +530,7 @@ async function fetchVirtualFifaFromFootballChamps(
       const gc = typeof c.GC === 'number' ? c.GC : 0;
       const name = typeof c.L === 'string' ? c.L : '';
       if (!li || gc <= 0) return false;
+      if (ESPORTS_BATTLE_LEAGUE_RE.test(name)) return false;
       if (/Statistiques|Special|Cartons|Corners|Tirs|Fautes|Hors-jeu|Équipe\s*vs|Équipes\s*vs|Team\s*vs|Teams\s*vs|Joueur|Alternatif/i.test(name)) {
         return false;
       }
@@ -600,6 +606,9 @@ async function fetchMultiChampUpcoming(
       const gc = typeof c.GC === 'number' ? c.GC : 0;
       const name = typeof c.L === 'string' ? c.L : '';
       if (!li || gc <= 0) return false;
+      if (ESPORTS_BATTLE_LEAGUE_RE.test(name)) {
+        return false;
+      }
       if (/Statistiques|Special|Cartons|Corners|Tirs|Fautes|Hors-jeu|Équipe\s*vs|Équipes\s*vs|Team\s*vs|Teams\s*vs|Joueur|Alternatif/i.test(name)) {
         return false;
       }
@@ -671,10 +680,9 @@ async function execute1xBetFeedFetch(
     url.searchParams.set('mode', '4');
     url.searchParams.set('country', '96');
     url.searchParams.set('partner', '286');
+    url.searchParams.set('getEmpty', 'true');
     if (VIRTUAL_SPORT_IDS.has(sports)) {
       url.searchParams.set('virtualSports', 'true');
-    } else {
-      url.searchParams.set('getEmpty', 'true');
     }
     url.searchParams.set('noFilterBlockEvent', 'true');
   } else {
@@ -694,38 +702,49 @@ async function execute1xBetFeedFetch(
 
   try {
     if (VIRTUAL_SPORT_IDS.has(sports) && kind === 'live') {
-      const [res1x, resMel] = await Promise.all([
-        fetchValidJsonFromHost(XBET_HOSTS[0], url, 2600).catch(() => null),
-        fetchValidJsonFromHost(XBET_HOSTS[1], url, 2600).catch(() => null),
-      ]);
+      const plainUrl = new URL(LIVE_URL);
+      plainUrl.searchParams.set('sports', String(sports));
+      plainUrl.searchParams.set('count', String(effectiveCount));
+      plainUrl.searchParams.set('lng', lng);
+      plainUrl.searchParams.set('gr', '673');
+      plainUrl.searchParams.set('mode', '4');
+      plainUrl.searchParams.set('country', '96');
+      plainUrl.searchParams.set('partner', '286');
+      plainUrl.searchParams.set('getEmpty', 'true');
+      plainUrl.searchParams.set('noFilterBlockEvent', 'true');
 
-      const primary = res1x ?? resMel;
-      if (primary && Array.isArray(primary.Value)) {
-        const mergedMap = new Map<number, Record<string, unknown>>();
-        for (const list of [
-          (res1x?.Value as Array<Record<string, unknown>> | undefined) ?? [],
-          (resMel?.Value as Array<Record<string, unknown>> | undefined) ?? [],
-        ]) {
-          for (const item of list) {
-            const id = typeof item?.I === 'number' ? item.I : null;
-            if (id !== null && !mergedMap.has(id)) {
-              mergedMap.set(id, item);
-            }
-          }
-        }
-        const mergedList = deduplicateFeedMatches(Array.from(mergedMap.values()), sports);
-        if (mergedList.length > 0) {
-          const mergedPayload = {
-            ...primary,
-            Value: mergedList,
-          };
-          feedCache.set(cacheKey, { timestamp: now, payload: mergedPayload });
-          return {
-            fetchedAt: new Date(now).toISOString(),
-            cached: false,
-            data: mergedPayload,
-          };
-        }
+      // 1xbit.com returns 0 for SEGA (276), Basketball Virtuel (91), and Hockey Virtuel (89)
+      // when virtualSports=true is set, and returns HTTP 406 if getEmpty=true follows noFilterBlockEvent=true.
+      const primaryRes = await fetchValidJsonFromHost(XBET_HOSTS[0], plainUrl, 3200).catch(() => null);
+      const primaryList = Array.isArray(primaryRes?.Value)
+        ? deduplicateFeedMatches(primaryRes.Value as Array<Record<string, unknown>>, sports)
+        : [];
+
+      if (primaryRes && primaryList.length > 0) {
+        const payload = { ...primaryRes, Value: primaryList };
+        feedCache.set(cacheKey, { timestamp: now, payload });
+        return {
+          fetchedAt: new Date(now).toISOString(),
+          cached: false,
+          data: payload,
+        };
+      }
+
+      const fallbackRes =
+        (await fetchValidJsonFromHost(XBET_HOSTS[1], plainUrl, 2600).catch(() => null)) ??
+        (await fetchValidJsonFromHost(XBET_HOSTS[0], url, 2600).catch(() => null)) ??
+        (await fetchValidJsonFromHost(XBET_HOSTS[1], url, 2600).catch(() => null));
+
+      const chosen = fallbackRes ?? primaryRes;
+      if (chosen && Array.isArray(chosen.Value)) {
+        const chosenList = deduplicateFeedMatches(chosen.Value as Array<Record<string, unknown>>, sports);
+        const payload = { ...chosen, Value: chosenList };
+        feedCache.set(cacheKey, { timestamp: now, payload });
+        return {
+          fetchedAt: new Date(now).toISOString(),
+          cached: false,
+          data: payload,
+        };
       }
     }
 
@@ -780,10 +799,19 @@ async function execute1xBetFeedFetch(
         Value: merged,
       };
     } else {
+      const targetUrl =
+        kind === 'live' && VIRTUAL_SPORT_IDS.has(sports)
+          ? (() => {
+              const u = new URL(url.toString());
+              u.searchParams.delete('virtualSports');
+              u.searchParams.set('getEmpty', 'true');
+              return u;
+            })()
+          : url;
       try {
-        data = await fetchRaceJson(url, XBET_HOSTS.slice(0, 2), 2600);
+        data = await fetchRaceJson(targetUrl, XBET_HOSTS.slice(0, 2), 2600);
       } catch {
-        data = await fetchRaceJson(url, XBET_HOSTS.slice(2), 3500);
+        data = await fetchRaceJson(targetUrl, XBET_HOSTS.slice(2), 3500);
       }
       if (Array.isArray(data.Value)) {
         data = {
@@ -1770,7 +1798,15 @@ export function createApiApp(): express.Express {
     try {
       const result = await fetch1xBetFeed('live', sports, count, lng, 0, forceFresh);
       let payload = result.data as { Value?: Array<Record<string, unknown>>; [k: string]: unknown };
-      if (VIRTUAL_SPORT_IDS.has(sports) && Array.isArray(payload?.Value)) {
+      if (sports === 167 && Array.isArray(payload?.Value)) {
+        const activePoker = payload.Value.filter((m) => {
+          const sc = (m.SC && typeof m.SC === 'object' ? m.SC : {}) as Record<string, unknown>;
+          const cps = String(sc.CPS || '');
+          const info = String(sc.I || '');
+          return !/termin|fini|finished|ended/i.test(`${cps} ${info}`);
+        });
+        payload = { ...payload, Value: activePoker.slice(0, count) };
+      } else if (VIRTUAL_SPORT_IDS.has(sports) && Array.isArray(payload?.Value)) {
         const nowSec = Math.floor(Date.now() / 1000);
         const activeOnly = payload.Value.filter((m) => !isPreStartLiveFeedMatch(m, nowSec));
         payload = { ...payload, Value: activeOnly.slice(0, count) };
@@ -1918,7 +1954,7 @@ export function createApiApp(): express.Express {
       return;
     }
 
-    const baseSportIds = [1, 85, 40, 3, 4, 2, 6, 8, 10, 276, 91, 89, 94];
+    const baseSportIds = [1, 85, 40, 3, 4, 2, 6, 8, 10, 276, 91, 167, 89, 94];
     const sportIdSet = new Set<number>(baseSportIds);
     for (const s of snapshots) {
       if (typeof s.sportId === 'number' && s.sportId >= 1 && s.sportId <= 300) {
@@ -3900,6 +3936,43 @@ export function createApiApp(): express.Express {
         winRate: null,
       },
     });
+  });
+
+  // Live 1xBet Cyber Poker (SI=167: Texas Hold'em & IndianPoker) cards, options & analysis
+  app.get('/api/poker/details', async (req, res) => {
+    const id = Number.parseInt(String(req.query.id ?? ''), 10);
+    const lng = String(req.query.lng ?? 'fr').trim().slice(0, 8) || 'fr';
+    if (!Number.isFinite(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'Identifiant de table Poker invalide.' });
+      return;
+    }
+    try {
+      const poker = await fetchPokerGameDetails(id, lng);
+      if (!poker) {
+        res.status(404).json({ ok: false, error: 'Table Cyber Poker introuvable ou expirée.' });
+        return;
+      }
+      res.json({ ok: true, poker });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Erreur de lecture 1xBet Poker.',
+      });
+    }
+  });
+
+  // Historique & évaluation des manches Cyber Poker terminées (Gagné / Perdu)
+  app.get('/api/poker/history', async (req, res) => {
+    const lng = String(req.query.lng ?? 'fr').trim().slice(0, 8) || 'fr';
+    try {
+      const history = await syncAndGetPokerHistory(lng);
+      res.json({ ok: true, history });
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'Erreur de suivi Poker terminés.',
+      });
+    }
   });
 
   // Avis & commentaires utilisateurs (VIP Élite & Prédiction Radar, 1 à 5 étoiles)

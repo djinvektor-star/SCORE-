@@ -97,7 +97,7 @@ const FAQ_ITEMS: FaqItem[] = [
 ];
 
 export function AiMethodologySection() {
-  const [openFaqId, setOpenFaqId] = useState<string | null>(FAQ_ITEMS[0].id);
+  const [openFaqIds, setOpenFaqIds] = useState<string[]>(() => FAQ_ITEMS.map((item) => item.id));
 
   return (
     <section
@@ -157,12 +157,18 @@ export function AiMethodologySection() {
 
         <div className="divide-y divide-blue-100 dark:divide-blue-500/15 rounded-xl border border-blue-100 dark:border-blue-500/20 bg-[#F4F8FF] dark:bg-[#071124] overflow-hidden">
           {FAQ_ITEMS.map((item) => {
-            const isOpen = openFaqId === item.id;
+            const isOpen = openFaqIds.includes(item.id);
             return (
               <div key={item.id}>
                 <button
                   type="button"
-                  onClick={() => setOpenFaqId(isOpen ? null : item.id)}
+                  onClick={() =>
+                    setOpenFaqIds((prev) =>
+                      prev.includes(item.id)
+                        ? prev.filter((id) => id !== item.id)
+                        : [...prev, item.id]
+                    )
+                  }
                   aria-expanded={isOpen}
                   className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-semibold text-slate-900 dark:text-slate-100 hover:bg-blue-50/70 dark:hover:bg-blue-500/10 transition-colors"
                 >

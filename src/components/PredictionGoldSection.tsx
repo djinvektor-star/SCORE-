@@ -13,13 +13,15 @@ import {
   Target,
   UserCheck,
 } from 'lucide-react';
-import type { MatchAiAnalysis } from '../types/radarMatch';
+import type { FifaFirstHalfDeepAnalysis, MatchAiAnalysis } from '../types/radarMatch';
 
 interface PredictionGoldSectionProps {
   homeTeam: string;
   awayTeam: string;
   analysis: MatchAiAnalysis;
   probs: { p1: number; px: number; p2: number };
+  fifaFirstHalfDeep?: FifaFirstHalfDeepAnalysis | null;
+  fifaFormatLabel?: string;
 }
 
 function clamp(n: number, min = 0, max = 100): number {
@@ -45,6 +47,8 @@ export function PredictionGoldSection({
   awayTeam,
   analysis,
   probs,
+  fifaFirstHalfDeep,
+  fifaFormatLabel,
 }: PredictionGoldSectionProps) {
   const [expanded, setExpanded] = useState<boolean>(true);
 
@@ -179,6 +183,198 @@ export function PredictionGoldSection({
 
       {expanded && (
         <div className="p-4 sm:p-5 space-y-5">
+          {/* 0. Score exact 1ère Mi-temps mis en avant dans Prédiction Gold */}
+          {(() => {
+            const isNoHalfFormat =
+              analysis.availableMarkets?.hasFirstHalf === false ||
+              analysis.matchFormat === 'rush5x5' ||
+              analysis.matchFormat === 'penalty';
+            if (isNoHalfFormat) return null;
+            const hasFifaPair = Boolean(
+              fifaFirstHalfDeep && fifaFirstHalfDeep.topTwoExactScores.length >= 2
+            );
+            if (!hasFifaPair && !analysis.firstHalfExactScore) return null;
+
+            return (
+              <div className="rounded-2xl border border-amber-400/70 dark:border-amber-500/45 bg-gradient-to-br from-amber-50 via-white to-amber-50/60 dark:from-[#1A1408] dark:via-[#0B172E] dark:to-[#120E05] p-4 space-y-3 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Crown className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-300 truncate">
+                      Score 1ère Mi-temps · Gold
+                      {fifaFormatLabel ? ` (${fifaFormatLabel})` : ''}
+                    </span>
+                  </div>
+                  {fifaFirstHalfDeep && (
+                    <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md border border-amber-400/50 bg-amber-500/15 text-amber-800 dark:text-amber-200 tabular-nums shrink-0">
+                      Tempo {fifaFirstHalfDeep.tempoLabel}
+                    </span>
+                  )}
+                </div>
+
+                {hasFifaPair && fifaFirstHalfDeep ? (
+                  <>
+                    {/* TOP 1 Prediction · 1ère Mi-temps Total (FIFA 4x4 / 3x3) */}
+                    {fifaFirstHalfDeep.overLines.length > 0 && (() => {
+                      const rankedLines = fifaFirstHalfDeep.overLines
+                        .map((row) => {
+                          const isOver = row.overPct >= row.underPct;
+                          const pct = isOver ? row.overPct : row.underPct;
+                          return {
+                            line: row.line,
+                            isOver,
+                            pct,
+                            rankScore: Math.min(84, pct) + (isOver ? 2 : 0),
+                          };
+                        })
+                        .sort((a, b) => b.rankScore - a.rankScore);
+                      const top1 = rankedLines[0];
+                      return (
+                        <div className="rounded-xl border border-blue-500/45 dark:border-sky-400/45 bg-gradient-to-r from-[#0B224B] via-[#0F2B5C] to-[#0A1A38] text-white p-3.5 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-extrabold uppercase tracking-wider">
+                              <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              Top 1 · 1ère Mi-temps Total
+                            </span>
+                            <span className="font-mono text-[11px] font-bold text-emerald-300 tabular-nums">
+                              Confiance {Math.round(top1.pct)}%
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <div className="font-display text-base sm:text-lg font-extrabold tracking-tight text-white">
+                              1ère MT : {top1.isOver ? 'Plus de' : 'Moins de'} {top1.line} buts
+                            </div>
+                            <span className="font-mono text-xs font-bold text-sky-200 tabular-nums">
+                              Moy. {fifaFirstHalfDeep.expectedTotalFirstHalfGoals.toFixed(1)} buts MT
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 font-mono tabular-nums pt-0.5">
+                            {fifaFirstHalfDeep.overLines.map((row) => {
+                              const active = row.line === top1.line;
+                              return (
+                                <div
+                                  key={row.line}
+                                  className={`rounded-lg border px-2 py-1.5 text-center ${
+                                    active
+                                      ? 'border-amber-400/70 bg-amber-400/20 text-white'
+                                      : 'border-white/15 bg-white/5 text-slate-200'
+                                  }`}
+                                >
+                                  <div className="text-[10px] font-bold opacity-85">
+                                    +{row.line} MT
+                                  </div>
+                                  <div className="text-xs font-extrabold text-emerald-300">
+                                    {row.overPct.toFixed(0)}%
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {fifaFirstHalfDeep.topTwoExactScores.slice(0, 2).map((cand) => {
+                        const isPrimary = cand.rank === 1;
+                        return (
+                          <div
+                            key={cand.rank}
+                            className={`rounded-xl border px-3.5 py-3 flex items-center justify-between gap-3 ${
+                              isPrimary
+                                ? 'border-emerald-400/70 dark:border-emerald-500/45 bg-emerald-50/85 dark:bg-emerald-500/15'
+                                : 'border-amber-300/80 dark:border-amber-500/35 bg-white dark:bg-[#0B172E]'
+                            }`}
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div
+                                className={`text-[10px] font-bold uppercase tracking-wider ${
+                                  isPrimary
+                                    ? 'text-emerald-800 dark:text-emerald-300'
+                                    : 'text-amber-800 dark:text-amber-300'
+                                }`}
+                              >
+                                {isPrimary ? 'MT #1 · Principal' : 'MT #2 · Possible'}
+                              </div>
+                              <div className="font-mono text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-slate-950 dark:text-white leading-none">
+                                {cand.score}
+                              </div>
+                              <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                                {cand.profile}
+                              </div>
+                            </div>
+                            <div className="text-right font-mono tabular-nums shrink-0">
+                              <div
+                                className={`text-sm font-extrabold ${
+                                  isPrimary
+                                    ? 'text-emerald-700 dark:text-emerald-300'
+                                    : 'text-amber-700 dark:text-amber-300'
+                                }`}
+                              >
+                                {cand.probabilityPct.toFixed(1)}%
+                              </div>
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                ~{cand.fairOdds.toFixed(2)}
+                              </div>
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                {cand.totalGoals} buts
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums pt-0.5">
+                      <span>
+                        Proj. MT :{' '}
+                        <strong className="text-slate-900 dark:text-white">
+                          {fifaFirstHalfDeep.expectedHomeFirstHalfGoals.toFixed(1)} -{' '}
+                          {fifaFirstHalfDeep.expectedAwayFirstHalfGoals.toFixed(1)}
+                        </strong>{' '}
+                        ({fifaFirstHalfDeep.expectedTotalFirstHalfGoals.toFixed(1)} buts)
+                      </span>
+                      <span>
+                        1X2 MT :{' '}
+                        <strong className="text-blue-700 dark:text-sky-400">
+                          {fifaFirstHalfDeep.homeWinFirstHalfPct.toFixed(0)}%
+                        </strong>{' '}
+                        / {fifaFirstHalfDeep.drawFirstHalfPct.toFixed(0)}% /{' '}
+                        <strong className="text-amber-600 dark:text-amber-400">
+                          {fifaFirstHalfDeep.awayWinFirstHalfPct.toFixed(0)}%
+                        </strong>
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Score exact probable à la pause
+                      </div>
+                      <div className="font-mono text-3xl font-extrabold tracking-tight tabular-nums text-slate-950 dark:text-white leading-tight">
+                        {analysis.firstHalfExactScore}
+                      </div>
+                    </div>
+                    <div className="text-right space-y-0.5">
+                      {analysis.halfTimeLeader && (
+                        <div className="text-xs font-bold text-amber-700 dark:text-amber-300">
+                          {analysis.halfTimeLeader}
+                        </div>
+                      )}
+                      {analysis.firstHalfTotalGoals && (
+                        <div className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                          {analysis.firstHalfTotalGoals}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* 1. Sigma Radar + Notes IA (like screenshot reference) */}
           <div className="rounded-2xl border border-blue-100 dark:border-blue-500/20 bg-white dark:bg-[#0B172E] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2 text-xs">
@@ -324,23 +520,37 @@ export function PredictionGoldSection({
 
           {/* 3. Score à la mi-temps (si dispo 1xBet), Tirs & tirs cadrés, But tête & coup franc */}
           {(() => {
+            const htScoreDisplay =
+              analysis.firstHalfExactScore ||
+              fifaFirstHalfDeep?.topTwoExactScores?.[0]?.score ||
+              '';
+            const htAltScore = fifaFirstHalfDeep?.topTwoExactScores?.[1]?.score || '';
             const hideFirstHalf =
               analysis.availableMarkets?.hasFirstHalf === false ||
               analysis.matchFormat === 'rush5x5' ||
               analysis.matchFormat === 'penalty' ||
-              !analysis.firstHalfExactScore;
+              !htScoreDisplay;
             return (
               <div className={`grid grid-cols-1 gap-3 ${hideFirstHalf ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
                 {!hideFirstHalf && (
-                  <div className="rounded-xl border border-blue-100 dark:border-blue-500/15 bg-white dark:bg-[#0B172E] p-3.5 space-y-1.5">
-                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <div className="rounded-xl border border-amber-300/60 dark:border-amber-500/30 bg-amber-50/50 dark:bg-[#161107] p-3.5 space-y-1.5">
+                    <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                       Score à la mi-temps
                     </div>
-                    <div className="font-mono text-lg font-bold tabular-nums text-slate-950 dark:text-white">
-                      {analysis.firstHalfExactScore}
+                    <div className="font-mono text-lg font-extrabold tabular-nums text-slate-950 dark:text-white">
+                      {htScoreDisplay}
+                      {htAltScore && htAltScore !== htScoreDisplay ? (
+                        <span className="text-xs font-bold text-amber-700 dark:text-amber-300 ml-1.5">
+                          / {htAltScore}
+                        </span>
+                      ) : null}
                     </div>
                     <div className="text-[11px] text-blue-700 dark:text-sky-400 font-medium">
-                      {analysis.halfTimeLeader || analysis.firstHalfTotalGoals}
+                      {analysis.halfTimeLeader ||
+                        analysis.firstHalfTotalGoals ||
+                        (fifaFirstHalfDeep
+                          ? `Proj. ${fifaFirstHalfDeep.expectedTotalFirstHalfGoals.toFixed(1)} buts MT`
+                          : '')}
                     </div>
                   </div>
                 )}

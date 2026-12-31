@@ -4,10 +4,12 @@ import {
   browserPopupRedirectResolver,
   browserSessionPersistence,
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   indexedDBLocalPersistence,
   initializeAuth,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type Auth,
   type User,
@@ -32,7 +34,10 @@ try {
     app,
     typeof window !== 'undefined'
       ? {
-          experimentalAutoDetectLongPolling: true,
+          experimentalForceLongPolling: true,
+          experimentalLongPollingOptions: {
+            timeoutSeconds: 20,
+          },
           ignoreUndefinedProperties: true,
         }
       : {
@@ -45,8 +50,12 @@ try {
 }
 
 if (typeof window !== 'undefined') {
+  let lastOnline = navigator.onLine !== false;
   const syncNetwork = () => {
-    if (navigator.onLine === false) {
+    const online = navigator.onLine !== false;
+    if (online === lastOnline) return;
+    lastOnline = online;
+    if (!online) {
       void disableNetwork(dbInstance).catch(() => {});
     } else {
       void enableNetwork(dbInstance).catch(() => {});
@@ -54,7 +63,7 @@ if (typeof window !== 'undefined') {
   };
   window.addEventListener('online', syncNetwork);
   window.addEventListener('offline', syncNetwork);
-  if (navigator.onLine === false) {
+  if (!lastOnline) {
     void disableNetwork(dbInstance).catch(() => {});
   }
 }
@@ -71,6 +80,22 @@ try {
   });
 } catch {
   authInstance = getAuth(app);
+}
+
+// Guard against the upstream @firebase/auth 13.4.0 PopupOperation.onAuthEvent race
+// where closing a mobile/iframe popup during token exchange rejects an already-cleared promise.
+if (typeof window !== 'undefined') {
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason;
+    const msg = reason instanceof Error ? reason.message : String(reason ?? '');
+    const stack = reason instanceof Error ? reason.stack || '' : '';
+    if (
+      msg.includes('Pending promise was never set') &&
+      (stack.includes('PopupOperation') || stack.includes('firebase_auth') || msg.includes('INTERNAL ASSERTION FAILED'))
+    ) {
+      event.preventDefault();
+    }
+  });
 }
 
 export const db = dbInstance;
@@ -205,17 +230,143 @@ export async function testConnection(): Promise<boolean> {
   return probe === 'ok';
 }
 
-export async function signInWithGoogle(): Promise<User> {
+let cachedAuthorizedDomains: string[] | null = null;
+let pendingGoogleSignIn: Promise<User> | null = null;
+
+function isHostAuthorized(hostname: string, domains: string[]): boolean {
+  const host = hostname.toLowerCase();
+  if (host === 'localhost' || host === '127.0.0.1') return true;
+  return domains.some((entry) => {
+    const raw = entry.trim().toLowerCase();
+    if (!raw) return false;
+    if (raw === host) return true;
+    if (raw.startsWith('*.') && host.endsWith(raw.slice(1))) return true;
+    return false;
+  });
+}
+
+function createFirebaseAuthError(code: string, message: string): Error & { code: string } {
+  const err = new Error(message) as Error & { code: string };
+  err.code = code;
+  return err;
+}
+
+if (typeof window !== 'undefined' && hasValidFirebaseConfig()) {
+  const apiKey = encodeURIComponent(firebaseConfig.apiKey);
+  void fetch(`https://identitytoolkit.googleapis.com/v1/projects?key=${apiKey}`, {
+    method: 'GET',
+  })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((json: { authorizedDomains?: string[] } | null) => {
+      if (Array.isArray(json?.authorizedDomains)) {
+        cachedAuthorizedDomains = json.authorizedDomains;
+      }
+    })
+    .catch(() => {
+      // Non-blocking warm check
+    });
+}
+
+export function isStandaloneHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  const isAiStudio =
+    host.includes('run.app') ||
+    host.includes('aistudio') ||
+    host === 'localhost' ||
+    host === '127.0.0.1';
+  let inIframe = false;
   try {
-    const result = await signInWithPopup(auth, googleProvider);
-    return result.user;
-  } catch (err) {
-    // If Chrome completed the sign-in but dropped the popup bridge message, keep the active session.
-    if (auth.currentUser && auth.currentUser.email) {
-      return auth.currentUser;
-    }
-    throw err;
+    inIframe = window.self !== window.top;
+  } catch {
+    inIframe = true;
   }
+  return !inIframe && !isAiStudio;
+}
+
+export function shouldUseGoogleRedirect(): boolean {
+  if (!isStandaloneHost()) return false;
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+  return /android|iphone|ipad|ipod|mobile/i.test(ua);
+}
+
+export async function signInWithGoogleRedirect(): Promise<void> {
+  if (
+    typeof window !== 'undefined' &&
+    cachedAuthorizedDomains &&
+    cachedAuthorizedDomains.length > 0 &&
+    !isHostAuthorized(window.location.hostname, cachedAuthorizedDomains)
+  ) {
+    throw createFirebaseAuthError(
+      'auth/unauthorized-domain',
+      'Firebase: Error (auth/unauthorized-domain).'
+    );
+  }
+  await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
+}
+
+export async function consumeGoogleRedirectResult(): Promise<User | null> {
+  if (typeof window === 'undefined' || !isStandaloneHost()) return null;
+  try {
+    const result = await getRedirectResult(auth, browserPopupRedirectResolver);
+    return result?.user ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function signInWithGoogle(): Promise<User | null> {
+  if (pendingGoogleSignIn) {
+    return pendingGoogleSignIn;
+  }
+
+  if (
+    typeof window !== 'undefined' &&
+    cachedAuthorizedDomains &&
+    cachedAuthorizedDomains.length > 0 &&
+    !isHostAuthorized(window.location.hostname, cachedAuthorizedDomains)
+  ) {
+    throw createFirebaseAuthError(
+      'auth/unauthorized-domain',
+      'Firebase: Error (auth/unauthorized-domain).'
+    );
+  }
+
+  if (shouldUseGoogleRedirect()) {
+    await signInWithRedirect(auth, googleProvider, browserPopupRedirectResolver);
+    return null;
+  }
+
+  pendingGoogleSignIn = (async () => {
+    try {
+      const result = await signInWithPopup(auth, googleProvider, browserPopupRedirectResolver);
+      return result.user;
+    } catch (err) {
+      // Wait briefly in case the popup completed auth state sync just before closing.
+      const msg = err instanceof Error ? err.message : String(err ?? '');
+      if (
+        msg.includes('Pending promise was never set') ||
+        msg.includes('cancelled-popup-request')
+      ) {
+        await new Promise((resolve) => window.setTimeout(resolve, 250));
+        if (auth.currentUser && auth.currentUser.email) {
+          return auth.currentUser;
+        }
+        throw createFirebaseAuthError(
+          'auth/cancelled-popup-request',
+          'Connexion Google interrompue. Veuillez réessayer.'
+        );
+      }
+      if (auth.currentUser && auth.currentUser.email) {
+        return auth.currentUser;
+      }
+      throw err;
+    } finally {
+      pendingGoogleSignIn = null;
+    }
+  })();
+
+  return pendingGoogleSignIn;
 }
 
 export async function signOutGoogle(): Promise<void> {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   Eye,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { AppLanguage } from '../i18n/translations';
 import { COUNTRIES_LIST } from '../../shared/phoneValidation';
+import { isStandaloneHost } from '../firebase';
 
 const VEKTOR_LOGO_PATH = '/assets/aistudio/IMG_20261202_041656_415_02936184.jpg';
 
@@ -30,6 +31,7 @@ export interface EmailAuthSubmitPayload {
 interface PhoneAccountGateProps {
   onEmailAuth?: (payload: EmailAuthSubmitPayload) => Promise<boolean> | boolean;
   onGoogleLogin?: () => Promise<boolean> | boolean;
+  onGoogleRedirectLogin?: () => Promise<boolean> | boolean;
   onPhoneLogin?: (
     countryCode: string,
     phone: string,
@@ -224,6 +226,7 @@ function GoogleLogoIcon() {
 export function PhoneAccountGate({
   onEmailAuth,
   onGoogleLogin,
+  onGoogleRedirectLogin,
   onReplayOnboarding,
   theme,
   onToggleTheme,
@@ -244,6 +247,7 @@ export function PhoneAccountGate({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const googleBusyRef = useRef(false);
   const [adminStatus, setAdminStatus] = useState<{
     adminEmail: string;
     hasPasswordConfigured: boolean;
@@ -267,7 +271,8 @@ export function PhoneAccountGate({
   }, []);
 
   const handleGoogleClick = async () => {
-    if (!onGoogleLogin) return;
+    if (!onGoogleLogin || googleBusyRef.current) return;
+    googleBusyRef.current = true;
     setError(null);
     setGoogleBusy(true);
     try {
@@ -282,17 +287,43 @@ export function PhoneAccountGate({
       } else if (
         code === 'auth/popup-closed-by-user' ||
         code === 'auth/cancelled-popup-request' ||
-        raw.includes('popup-closed-by-user')
+        raw.includes('popup-closed-by-user') ||
+        raw.includes('cancelled-popup-request') ||
+        raw.includes('Pending promise was never set')
       ) {
-        setError('Fenêtre Google fermée avant la fin de la connexion.');
+        setError('Connexion Google interrompue avant la fin. Veuillez réessayer.');
       } else if (code === 'auth/network-request-failed' || raw.includes('network-request-failed')) {
         setError(
           'La liaison réseau avec la fenêtre Google a été interrompue par le navigateur mobile ou le mode aperçu. Réessayez, ouvrez l’application hors aperçu, ou connectez-vous directement par e-mail et mot de passe ci-dessous.'
+        );
+      } else if (code === 'auth/unauthorized-domain' || raw.includes('unauthorized-domain')) {
+        const host =
+          typeof window !== 'undefined' && window.location?.hostname
+            ? window.location.hostname
+            : 'ce domaine';
+        setError(
+          `Domaine non autorisé dans Firebase (${host}). Ajoutez-le dans Firebase Console → Authentication → Paramètres → Domaines autorisés, ou utilisez l’inscription / connexion par e-mail ci-dessous.`
         );
       } else {
         setError(raw || 'Connexion Google impossible.');
       }
     } finally {
+      googleBusyRef.current = false;
+      setGoogleBusy(false);
+    }
+  };
+
+  const handleGoogleRedirectClick = async () => {
+    if (!onGoogleRedirectLogin || googleBusyRef.current) return;
+    googleBusyRef.current = true;
+    setError(null);
+    setGoogleBusy(true);
+    try {
+      await onGoogleRedirectLogin();
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : '';
+      setError(raw || 'Connexion Google par redirection impossible.');
+      googleBusyRef.current = false;
       setGoogleBusy(false);
     }
   };
@@ -614,12 +645,29 @@ export function PhoneAccountGate({
               </div>
 
               {error && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs text-red-700 dark:text-red-300"
-                >
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{error}</span>
+                <div className="space-y-2">
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-xs text-red-700 dark:text-red-300"
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{error}</span>
+                  </div>
+                  {(error.includes('interrompue') ||
+                    error.includes('bloqué') ||
+                    error.includes('fermée')) &&
+                    onGoogleRedirectLogin &&
+                    isStandaloneHost() && (
+                      <button
+                        type="button"
+                        onClick={() => void handleGoogleRedirectClick()}
+                        disabled={googleBusy}
+                        className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-blue-300 dark:border-sky-500/35 bg-blue-50 dark:bg-blue-500/10 text-xs font-semibold text-blue-800 dark:text-sky-300 hover:bg-blue-100 dark:hover:bg-blue-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <GoogleLogoIcon />
+                        <span>Connexion Google par redirection (recommandé mobile)</span>
+                      </button>
+                    )}
                 </div>
               )}
 

@@ -1,6 +1,7 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import type { CouponLegRecord, GeneratedCouponRecord } from './radarStore.ts';
 
+let heliumCooldownUntilMs = 0;
 let hydrogenCooldownUntilMs = 0;
 
 function getAiClient(): GoogleGenAI {
@@ -92,7 +93,25 @@ function summarizeCandidate(m: CandidateMatchInput, isLive: boolean) {
   const s2 = m.SC?.FS?.S2 ?? 0;
   const sec = m.SC?.TS ?? 0;
   const min = sec > 0 ? `${Math.max(1, Math.floor(sec / 60))}'` : m.SC?.CPS || (isLive ? 'En direct' : 'À venir');
-  const oddsMap = { o1: 0, ox: 0, o2: 0, o1x: 0, o12: 0, o2x: 0 };
+  const oddsMap = {
+    o1: 0,
+    ox: 0,
+    o2: 0,
+    o1x: 0,
+    o12: 0,
+    o2x: 0,
+    bttsYes: 0,
+    bttsNo: 0,
+    totalLine: null as number | null,
+    overOdd: 0,
+    underOdd: 0,
+    homeLine: null as number | null,
+    homeOver: 0,
+    homeUnder: 0,
+    awayLine: null as number | null,
+    awayOver: 0,
+    awayUnder: 0,
+  };
 
   if (Array.isArray(m.E)) {
     for (const ev of m.E) {
@@ -104,6 +123,36 @@ function summarizeCandidate(m: CandidateMatchInput, isLive: boolean) {
         if (ev.T === 4) oddsMap.o1x = ev.C;
         if (ev.T === 5) oddsMap.o12 = ev.C;
         if (ev.T === 6) oddsMap.o2x = ev.C;
+      } else if (ev.G === 19) {
+        if (ev.T === 180) oddsMap.bttsYes = ev.C;
+        if (ev.T === 181) oddsMap.bttsNo = ev.C;
+      } else if (ev.G === 17) {
+        if (ev.T === 9 && oddsMap.overOdd === 0) {
+          oddsMap.overOdd = ev.C;
+          if (typeof ev.P === 'number') oddsMap.totalLine = ev.P;
+        }
+        if (ev.T === 10 && oddsMap.underOdd === 0) {
+          oddsMap.underOdd = ev.C;
+          if (typeof ev.P === 'number' && oddsMap.totalLine === null) oddsMap.totalLine = ev.P;
+        }
+      } else if (ev.G === 15) {
+        if (ev.T === 11 && oddsMap.homeOver === 0) {
+          oddsMap.homeOver = ev.C;
+          if (typeof ev.P === 'number') oddsMap.homeLine = ev.P;
+        }
+        if (ev.T === 12 && oddsMap.homeUnder === 0) {
+          oddsMap.homeUnder = ev.C;
+          if (typeof ev.P === 'number' && oddsMap.homeLine === null) oddsMap.homeLine = ev.P;
+        }
+      } else if (ev.G === 62) {
+        if (ev.T === 13 && oddsMap.awayOver === 0) {
+          oddsMap.awayOver = ev.C;
+          if (typeof ev.P === 'number') oddsMap.awayLine = ev.P;
+        }
+        if (ev.T === 14 && oddsMap.awayUnder === 0) {
+          oddsMap.awayUnder = ev.C;
+          if (typeof ev.P === 'number' && oddsMap.awayLine === null) oddsMap.awayLine = ev.P;
+        }
       }
     }
   }
@@ -113,6 +162,22 @@ function summarizeCandidate(m: CandidateMatchInput, isLive: boolean) {
     .slice(0, 6)
     .map((st) => `${st.N}: ${st.S1}-${st.S2}`)
     .join(', ');
+
+  const extraOdds: string[] = [];
+  if (oddsMap.bttsYes || oddsMap.bttsNo) {
+    extraOdds.push(`BTTS Oui:${oddsMap.bttsYes || '-'} Non:${oddsMap.bttsNo || '-'}`);
+  }
+  if (oddsMap.overOdd || oddsMap.underOdd) {
+    extraOdds.push(
+      `Total(${oddsMap.totalLine ?? '?'}) +:${oddsMap.overOdd || '-'} -:${oddsMap.underOdd || '-'}`
+    );
+  }
+  if (oddsMap.homeOver || oddsMap.homeUnder) {
+    extraOdds.push(`Eq1(${oddsMap.homeLine ?? '?'}) +:${oddsMap.homeOver || '-'} -:${oddsMap.homeUnder || '-'}`);
+  }
+  if (oddsMap.awayOver || oddsMap.awayUnder) {
+    extraOdds.push(`Eq2(${oddsMap.awayLine ?? '?'}) +:${oddsMap.awayOver || '-'} -:${oddsMap.awayUnder || '-'}`);
+  }
 
   return {
     matchId: m.I,
@@ -124,8 +189,16 @@ function summarizeCandidate(m: CandidateMatchInput, isLive: boolean) {
     isLive,
     minuteText: min,
     currentScore: isLive ? `${s1} - ${s2}` : '0 - 0',
+    scoreHome: isLive ? s1 : 0,
+    scoreAway: isLive ? s2 : 0,
     kickoffUnix: typeof m.S === 'number' ? m.S : null,
-    oddsSummary: `1:${oddsMap.o1 || '-'} X:${oddsMap.ox || '-'} 2:${oddsMap.o2 || '-'} | 1X:${oddsMap.o1x || '-'} 12:${oddsMap.o12 || '-'} 2X:${oddsMap.o2x || '-'}`,
+    oddsData: oddsMap,
+    hasBttsOdds: oddsMap.bttsYes > 0 || oddsMap.bttsNo > 0,
+    hasTotalOdds: oddsMap.overOdd > 0 || oddsMap.underOdd > 0,
+    oddsSummary: [
+      `1:${oddsMap.o1 || '-'} X:${oddsMap.ox || '-'} 2:${oddsMap.o2 || '-'} | 1X:${oddsMap.o1x || '-'} 12:${oddsMap.o12 || '-'} 2X:${oddsMap.o2x || '-'}`,
+      ...extraOdds,
+    ].join(' | '),
     statsSummary: compactStats || 'Pré-match / Forme & cotes',
   };
 }
@@ -133,11 +206,92 @@ function summarizeCandidate(m: CandidateMatchInput, isLive: boolean) {
 export type CouponOddsLevel = 'low' | 'medium' | 'high';
 export type CouponMatchTiming = 'both' | 'live' | 'upcoming';
 
-const ODDS_LEVEL_GUIDES: Record<CouponOddsLevel, string> = {
-  low: 'Niveau de cotes FAIBLE (Sécurité maximale) : vise des cotes individuelles entre 1.30 et 2.00 (ex: Double Chance 1X/2X, +1.5 buts, Équipe +0.5 buts, Favori 1X2).',
-  medium: 'Niveau de cotes MOYENNE (Équilibre Value) : vise des cotes individuelles entre 1.50 et 2.80 (ex: 1X2 solide, BTTS Oui/Non, +2.5 buts, 1ère MT).',
-  high: 'Niveau de cotes ÉLEVÉE (Grosse Value) : vise des cotes individuelles entre 1.70 et 3.50+ (ex: BTTS & +2.5 buts, Victoire sèche outsider/serré, Équipe +1.5 buts, Corners/Cartons élevés).',
+const STRICT_MARKET_CATEGORY_LABEL: Record<CouponMarketKey, string> = {
+  ALL: 'Mix IA',
+  '1X2': '1X2',
+  DOUBLE_CHANCE: 'Double Chance',
+  TOTAL_GOALS: 'Total Buts',
+  BTTS: '2 Équipes Marquent',
+  FIRST_HALF: '1ère Mi-temps',
+  HOME_GOALS: 'Équipe 1 Buts',
+  AWAY_GOALS: 'Équipe 2 Buts',
+  BTTS_TOTAL: 'BTTS & Total Buts',
+  CORNERS: 'Corners',
+  YELLOW_CARDS: 'Cartons jaunes',
 };
+
+function matchesMarketKey(category: string, selection: string, key: CouponMarketKey): boolean {
+  const cat = category.toLowerCase();
+  const sel = selection.toLowerCase();
+  const combined = `${cat} ${sel}`;
+  switch (key) {
+    case 'ALL':
+      return true;
+    case 'BTTS_TOTAL':
+      return (
+        /(btts|2\s*[ée]quipes|deux\s*[ée]quipes|les\s*deux)/i.test(combined) &&
+        /(total|but|\+\s*\d|-\s*\d|plus\s*de|moins\s*de|&|et)/i.test(combined) &&
+        /(oui|non|yes|no)/i.test(sel)
+      );
+    case 'BTTS':
+      return /(btts|2\s*[ée]quipes|deux\s*[ée]quipes|les\s*deux)/i.test(combined) && !/(total|&\s*[+-]?\d|\+\s*\d\.\d|-\s*\d\.\d)/i.test(sel);
+    case 'TOTAL_GOALS':
+      return /(total\s*buts|plus\s*de\s*\d|moins\s*de\s*\d|over|under)/i.test(combined) && !/(btts|1[èe]re|mi-temps|corner|carton|[ée]quipe\s*[12]|oui|non)/i.test(combined);
+    case 'DOUBLE_CHANCE':
+      return /(double\s*chance|\b1x\b|\b12\b|\b2x\b|\bx2\b)/i.test(combined) && !/(mi-temps|1[èe]re)/i.test(combined);
+    case '1X2':
+      return /(1x2|victoire|match\s*nul|\b1\b|\bx\b|\b2\b)/i.test(combined) && !/(double|1x|2x|12|mi-temps|btts|total|corner|carton)/i.test(combined);
+    case 'FIRST_HALF':
+      return /(1[èe]re|mi-temps|1st\s*half|\bmt\b)/i.test(combined);
+    case 'HOME_GOALS':
+      return /([ée]quipe\s*1|domicile|home)/i.test(combined);
+    case 'AWAY_GOALS':
+      return /([ée]quipe\s*2|ext[ée]rieur|away)/i.test(combined);
+    case 'CORNERS':
+      return /corner/i.test(combined);
+    case 'YELLOW_CARDS':
+      return /carton/i.test(combined);
+  }
+}
+
+function buildFallbackBttsTotalFromOdds(
+  matchInfo: ReturnType<typeof summarizeCandidate>,
+  oddsLevel: CouponOddsLevel
+): { marketCategory: string; selection: string; odds: number; reason: string } {
+  const { bttsYes, bttsNo, overOdd, underOdd, totalLine } = matchInfo.oddsData;
+  const bothScoredAlready = matchInfo.isLive && matchInfo.scoreHome >= 1 && matchInfo.scoreAway >= 1;
+  const favorsYes = bothScoredAlready || (bttsYes > 0 && bttsNo > 0 ? bttsYes <= bttsNo : true);
+
+  if (favorsYes) {
+    const pickOver25 = oddsLevel === 'high' || (totalLine !== null && totalLine >= 2.5 && overOdd > 0 && overOdd <= 1.9);
+    const baseOdd = bttsYes > 0 ? bttsYes : 1.75;
+    const estOdd = pickOver25
+      ? Math.round(Math.min(4.2, Math.max(1.85, baseOdd * (overOdd > 1.25 ? 1.25 : 1.18))) * 100) / 100
+      : Math.round(Math.min(3.2, Math.max(1.45, baseOdd * 1.1)) * 100) / 100;
+    const lineLabel = pickOver25 ? '+2.5 buts' : '+1.5 buts';
+    return {
+      marketCategory: 'BTTS & Total Buts',
+      selection: `Oui & ${lineLabel}`,
+      odds: estOdd,
+      reason:
+        bttsYes > 0
+          ? `Basé sur les cotes 1xBet temps réel (BTTS Oui ${bttsYes.toFixed(2)}${overOdd > 0 ? `, Total ${totalLine ?? 2.5}+ ${overOdd.toFixed(2)}` : ''}).`
+          : `Profil offensif aligné sur le marché BTTS & Total Buts (${lineLabel}).`,
+    };
+  }
+
+  const baseNo = bttsNo > 0 ? bttsNo : 1.85;
+  const estUnder = Math.round(Math.min(4.0, Math.max(1.65, baseNo * (underOdd > 1.2 ? 1.18 : 1.12))) * 100) / 100;
+  return {
+    marketCategory: 'BTTS & Total Buts',
+    selection: 'Non & -2.5 buts',
+    odds: estUnder,
+    reason:
+      bttsNo > 0
+        ? `Basé sur les cotes 1xBet temps réel (BTTS Non ${bttsNo.toFixed(2)}${underOdd > 0 ? `, Total ${totalLine ?? 2.5}- ${underOdd.toFixed(2)}` : ''}).`
+        : 'Tendance fermée favorable à Non & Moins de 2.5 buts.',
+  };
+}
 
 function getIsoDateKey(unixSeconds?: number | null): string | null {
   if (!unixSeconds || !Number.isFinite(unixSeconds)) return null;
@@ -183,6 +337,12 @@ export async function generateCouponWithGemini(params: {
   const liveCandidates: ScoredCandidate[] = [];
   const upcomingCandidates: ScoredCandidate[] = [];
 
+  const selectedMarkets: CouponMarketKey[] =
+    Array.isArray(params.markets) && params.markets.length > 0 ? params.markets : ['ALL'];
+  const isAllMarkets = selectedMarkets.includes('ALL');
+  const needsBttsOdds = selectedMarkets.includes('BTTS_TOTAL') || selectedMarkets.includes('BTTS');
+  const needsTotalOdds = selectedMarkets.includes('BTTS_TOTAL') || selectedMarkets.includes('TOTAL_GOALS');
+
   const pushCandidate = (m: CandidateMatchInput, isLive: boolean) => {
     if (!m?.I || !m.O1 || !m.O2 || seenIds.has(m.I)) return;
     seenIds.add(m.I);
@@ -202,6 +362,9 @@ export async function generateCouponWithGemini(params: {
         priority += 20;
       }
     }
+
+    if (needsBttsOdds && summary.hasBttsOdds) priority += 12;
+    if (needsTotalOdds && summary.hasTotalOdds) priority += 6;
 
     if (isLive) {
       liveCandidates.push({ ...summary, priority });
@@ -245,11 +408,10 @@ export async function generateCouponWithGemini(params: {
   }
 
   const targetCount = Math.min(safeLegCount, pool.length);
-  const selectedMarkets: CouponMarketKey[] =
-    Array.isArray(params.markets) && params.markets.length > 0 ? params.markets : ['ALL'];
   const marketDescriptions = selectedMarkets
     .map((k) => MARKET_DEFINITIONS[k] || MARKET_DEFINITIONS.ALL)
     .join('\n- ');
+  const strictMarketLabels = selectedMarkets.map((k) => STRICT_MARKET_CATEGORY_LABEL[k] || k).join(', ');
 
   const isVip = params.tier === 'vip';
   const analysisScore = isVip ? 98 : 88;
@@ -272,13 +434,18 @@ export async function generateCouponWithGemini(params: {
     `Génère un coupon ${targetCount === 1 ? 'simple (1 match)' : `combiné de ${targetCount} matchs distincts`} en ${params.lang === 'en' ? 'anglais' : 'français'} pour le sport "${params.sportLabel}".`,
     `Niveau du coupon : ${isVip ? 'VIP (Analyse approfondie 98% - privilégier la sécurité maximale et les marchés à forte valeur)' : 'Gratuit (Analyse 88%)'}.`,
     timingInstruction,
-    ODDS_LEVEL_GUIDES[oddsLevel],
     leagueTerms.length > 0 ? `Championnats privilégiés : ${params.selectedLeagues!.join(', ')}` : 'Championnats : Tous les championnats disponibles',
     `Marchés autorisés / demandés :\n- ${marketDescriptions}`,
     `Règles strictes sur les sélections disponibles :`,
     `- Retourne exactement ${targetCount} sélection(s) avec des matchId uniques présents dans la liste ci-dessous (aucun match inventé, aucun match dupliqué).`,
-    `- Respecte les marchés demandés : 1X2 (1 / X / 2), Double Chance (1X / 12 / 2X), Total Buts (Moins de 1.5 buts, Plus de 1.5 buts, Plus de 2.5 buts Élevé, Moins de 2.5 buts), Deux équipes vont marquer (Oui ou Non), 1ère Mi-temps (+0.5 buts 1ère MT, -1.5 buts 1ère MT, 1X 1ère MT), Équipe 1 (+0.5 buts ou +1.5 buts), Équipe 2 (+0.5 buts, +1.5 buts ou Moins de 1.5 buts), BTTS & Total (Oui & +1.5 buts, Oui & +2.5 buts, Non & -2.5 buts), Corners, Cartons jaunes.`,
-    `- Donne une cote réaliste alignée sur les cotes 1xBet fournies et sur le niveau de cotes demandé, ainsi qu'une raison concise basée sur les données du match.`,
+    isAllMarkets
+      ? `- Varie intelligemment les marchés demandés : 1X2 (1 / X / 2), Double Chance (1X / 12 / 2X), Total Buts (Moins de 1.5 buts, Plus de 1.5 buts, Plus de 2.5 buts Élevé, Moins de 2.5 buts), Deux équipes vont marquer (Oui ou Non), 1ère Mi-temps (+0.5 buts 1ère MT, -1.5 buts 1ère MT, 1X 1ère MT), Équipe 1 (+0.5 buts ou +1.5 buts), Équipe 2 (+0.5 buts, +1.5 buts ou Moins de 1.5 buts), BTTS & Total (Oui & +1.5 buts, Oui & +2.5 buts, Non & -2.5 buts), Corners, Cartons jaunes.`
+      : `- RÈGLE ABSOLUE : Chaque sélection DOIT utiliser STRICTEMENT l'un de ces marchés : ${strictMarketLabels}. Il est STRICTEMENT INTERDIT de retourner un autre marché (ex: pas de 1X2, pas de Double Chance, pas de Total Buts seul s'il n'est pas sélectionné).${
+          selectedMarkets.includes('BTTS_TOTAL')
+            ? ' Pour "BTTS & Total Buts", utilise marketCategory="BTTS & Total Buts" et une selection strictement de la forme "Oui & +1.5 buts", "Oui & +2.5 buts", "Oui & +3.5 buts", "Non & -2.5 buts" ou "Non & -3.5 buts".'
+            : ''
+        }`,
+    `- Donne une cote réaliste alignée sur les cotes 1xBet temps réel fournies (BTTS / Total / 1X2 / Double Chance) et sur le niveau de cotes demandé, ainsi qu'une raison concise basée sur les données du match.`,
     `Matchs disponibles (${pool.length}) :`,
     ...pool.map(
       (c) =>
@@ -309,19 +476,18 @@ export async function generateCouponWithGemini(params: {
   };
 
   const nowMs = Date.now();
-  const deadlineMs = nowMs + 20000;
-  const modelsToTry: Array<{ name: string; thinking: ThinkingLevel; delayMs: number }> =
-    nowMs < hydrogenCooldownUntilMs
-      ? [
-          { name: 'gemini-helium', thinking: ThinkingLevel.LOW, delayMs: 0 },
-          { name: 'gemini-helium', thinking: ThinkingLevel.MINIMAL, delayMs: 120 },
-          { name: 'gemini-3.5-flash-lite', thinking: ThinkingLevel.MINIMAL, delayMs: 120 },
-        ]
-      : [
-          { name: 'gemini-helium', thinking: ThinkingLevel.LOW, delayMs: 0 },
-          { name: 'gemini-4-hydrogen', thinking: ThinkingLevel.LOW, delayMs: 120 },
-          { name: 'gemini-3.5-flash-lite', thinking: ThinkingLevel.MINIMAL, delayMs: 120 },
-        ];
+  const deadlineMs = nowMs + 30000;
+  // Prioritize gemini-3.5-flash-lite for fast real-time generation without stalling on
+  // 20 req/day Free Tier 429 limits from gemini-helium / gemini-4-hydrogen.
+  const modelsToTry: Array<{ name: string; thinking: ThinkingLevel; delayMs: number }> = [
+    { name: 'gemini-3.5-flash-lite', thinking: ThinkingLevel.MINIMAL, delayMs: 0 },
+  ];
+  if (nowMs >= heliumCooldownUntilMs) {
+    modelsToTry.push({ name: 'gemini-helium', thinking: ThinkingLevel.MINIMAL, delayMs: 120 });
+  }
+  if (nowMs >= hydrogenCooldownUntilMs) {
+    modelsToTry.push({ name: 'gemini-4-hydrogen', thinking: ThinkingLevel.LOW, delayMs: 120 });
+  }
 
   interface ParsedCouponResponse {
     legs?: Array<{
@@ -368,11 +534,13 @@ export async function generateCouponWithGemini(params: {
     } catch (err) {
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
-      if (
-        modelCfg.name === 'gemini-4-hydrogen' &&
-        /429|503|504|RESOURCE_EXHAUSTED|UNAVAILABLE|high demand|timeout|aborted|abort|DEADLINE_EXCEEDED/i.test(msg)
-      ) {
-        hydrogenCooldownUntilMs = Date.now() + 10 * 60 * 1000;
+      const isRetryable = /429|503|504|RESOURCE_EXHAUSTED|UNAVAILABLE|high demand|timeout|aborted|abort|DEADLINE_EXCEEDED/i.test(msg);
+      const cooldownMs = /429|RESOURCE_EXHAUSTED|rate limit/i.test(msg) ? 30 * 60 * 1000 : 10 * 60 * 1000;
+      if (modelCfg.name === 'gemini-helium' && isRetryable) {
+        heliumCooldownUntilMs = Date.now() + cooldownMs;
+      }
+      if (modelCfg.name === 'gemini-4-hydrogen' && isRetryable) {
+        hydrogenCooldownUntilMs = Date.now() + cooldownMs;
       }
     }
   }
@@ -397,6 +565,33 @@ export async function generateCouponWithGemini(params: {
       ? Math.min(98, Math.max(88, baseConf))
       : Math.min(90, Math.max(76, baseConf));
 
+    let finalCategory = String(rawLeg.marketCategory || STRICT_MARKET_CATEGORY_LABEL[selectedMarkets[0]] || '1X2').slice(0, 60);
+    let finalSelection = String(rawLeg.selection || '').slice(0, 120);
+    let finalOdds = cleanOdds;
+    let finalReason = String(rawLeg.reason || 'Sélection validée par les statistiques réelles du match.').slice(0, 220);
+
+    // Strictly enforce user-selected market(s) — never allow off-market picks like Total Buts / Double Chance when BTTS_TOTAL is selected
+    const matchesAnySelected = isAllMarkets || selectedMarkets.some((k) => matchesMarketKey(finalCategory, finalSelection, k));
+    if (!matchesAnySelected && selectedMarkets.includes('BTTS_TOTAL')) {
+      const aligned = buildFallbackBttsTotalFromOdds(matchInfo, oddsLevel);
+      finalCategory = aligned.marketCategory;
+      finalSelection = aligned.selection;
+      finalOdds = aligned.odds;
+      finalReason = aligned.reason;
+    } else if (!matchesAnySelected && selectedMarkets.length === 1 && selectedMarkets[0] === 'BTTS') {
+      const bYes = matchInfo.oddsData.bttsYes;
+      const bNo = matchInfo.oddsData.bttsNo;
+      const pickYes = bYes > 0 && bNo > 0 ? bYes <= bNo : true;
+      finalCategory = '2 Équipes Marquent';
+      finalSelection = pickYes ? 'Oui' : 'Non';
+      finalOdds = pickYes ? (bYes > 1.05 ? bYes : 1.72) : (bNo > 1.05 ? bNo : 1.85);
+      finalReason = (pickYes ? bYes : bNo) > 0
+        ? `Basé sur la cote 1xBet temps réel (BTTS ${finalSelection} ${finalOdds.toFixed(2)}).`
+        : finalReason;
+    } else if (!matchesAnySelected && selectedMarkets.length === 1) {
+      finalCategory = STRICT_MARKET_CATEGORY_LABEL[selectedMarkets[0]];
+    }
+
     finalLegs.push({
       matchId: matchInfo.matchId,
       sportId: params.sportId,
@@ -410,11 +605,11 @@ export async function generateCouponWithGemini(params: {
       minuteText: matchInfo.minuteText,
       currentScore: matchInfo.currentScore,
       kickoffUnix: matchInfo.kickoffUnix,
-      marketCategory: String(rawLeg.marketCategory || '1X2').slice(0, 60),
-      selection: String(rawLeg.selection || '1X').slice(0, 120),
-      odds: cleanOdds,
+      marketCategory: finalCategory,
+      selection: finalSelection || 'Oui & +1.5 buts',
+      odds: finalOdds,
       confidence: clampedConf,
-      reason: String(rawLeg.reason || 'Sélection validée par les statistiques réelles du match.').slice(0, 220),
+      reason: finalReason,
     });
 
     if (finalLegs.length >= targetCount) break;

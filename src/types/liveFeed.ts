@@ -149,6 +149,7 @@ export const SPORT_OPTIONS: SportOption[] = [
   { id: 10, label: 'Tennis de table' },
   { id: 276, label: 'SEGA Football' },
   { id: 91, label: 'Basketball Virtuel' },
+  { id: 167, label: 'Poker' },
 ];
 
 export const LANG_OPTIONS = [

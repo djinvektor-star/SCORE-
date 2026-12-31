@@ -242,7 +242,7 @@ export function getSavedAnalysisPriorityLeagues(max = 12): string[] {
   return result;
 }
 
-const VIRTUAL_SPORT_IDS = new Set([85, 40, 276, 91, 89, 94]);
+const VIRTUAL_SPORT_IDS = new Set([85, 40, 276, 91, 167, 89, 94]);
 
 function isVirtualSnapshotOrGame(sportId?: number, league?: string): boolean {
   if (typeof sportId === 'number' && VIRTUAL_SPORT_IDS.has(sportId)) return true;

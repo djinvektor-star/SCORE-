@@ -30,6 +30,7 @@ const LANG_LABEL_MAP: Record<string, string> = {
 
 const summaryCache = new Map<string, { expiresAt: number; summary: FavoritesConsolidatedSummary }>();
 const SUMMARY_CACHE_TTL_MS = 90 * 1000;
+let heliumCooldownUntilMs = 0;
 let hydrogenCooldownUntilMs = 0;
 
 function stripJsonFences(raw: string): string {
@@ -237,34 +238,33 @@ REQUIREMENTS:
     'You are Radar Match multi-match portfolio AI analyst. Synthesize all favorited matches simultaneously into clear, calibrated, factual JSON matching the response schema. Never invent odds, scores, or match IDs not provided in input.';
 
   const now = Date.now();
-  const deadlineMs = now + 22000;
-  const attempts: Array<{ model: string; thinkingLevel: 'minimal' | 'low'; delayMs: number }> =
-    now < hydrogenCooldownUntilMs
-      ? [
-          { model: 'gemini-helium', thinkingLevel: 'low', delayMs: 0 },
-          { model: 'gemini-helium', thinkingLevel: 'minimal', delayMs: 120 },
-          { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', delayMs: 120 },
-        ]
-      : [
-          { model: 'gemini-helium', thinkingLevel: 'low', delayMs: 0 },
-          { model: 'gemini-4-hydrogen', thinkingLevel: 'low', delayMs: 120 },
-          { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', delayMs: 120 },
-        ];
+  const deadlineMs = now + 38000;
+  // Use gemini-3.5-flash-lite first (fast, avoids stalling on 20 req/day Free Tier 429s
+  // from gemini-helium / gemini-4-hydrogen), then fall back to non-cooled-down models.
+  const attempts: Array<{ model: string; thinkingLevel: 'minimal' | 'low'; delayMs: number }> = [
+    { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', delayMs: 0 },
+  ];
+  if (now >= heliumCooldownUntilMs) {
+    attempts.push({ model: 'gemini-helium', thinkingLevel: 'minimal', delayMs: 120 });
+  }
+  if (now >= hydrogenCooldownUntilMs) {
+    attempts.push({ model: 'gemini-4-hydrogen', thinkingLevel: 'low', delayMs: 120 });
+  }
 
   let parsedRaw: Partial<FavoritesConsolidatedSummary> | null = null;
   let lastError: unknown = null;
 
   for (const attempt of attempts) {
     const remainingBeforeDelay = deadlineMs - Date.now();
-    if (remainingBeforeDelay < 2500) break;
+    if (remainingBeforeDelay < 3000) break;
     if (attempt.delayMs > 0) {
       await new Promise((r) =>
-        setTimeout(r, Math.min(attempt.delayMs, Math.max(0, remainingBeforeDelay - 2500)))
+        setTimeout(r, Math.min(attempt.delayMs, Math.max(0, remainingBeforeDelay - 3000)))
       );
     }
     const remainingMs = deadlineMs - Date.now();
-    if (remainingMs < 2500) break;
-    const attemptTimeoutMs = Math.max(2500, Math.min(13000, remainingMs - 200));
+    if (remainingMs < 3000) break;
+    const attemptTimeoutMs = Math.max(3000, Math.min(16000, remainingMs - 200));
 
     try {
       const interaction = await runWithTimeout(
@@ -294,8 +294,13 @@ REQUIREMENTS:
     } catch (err) {
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
+      const isQuotaLimit = /429|RESOURCE_EXHAUSTED|rate limit/i.test(msg);
+      const cooldownMs = isQuotaLimit ? 30 * 60 * 1000 : 10 * 60 * 1000;
+      if (attempt.model === 'gemini-helium' && isRetryableGeminiError(err)) {
+        heliumCooldownUntilMs = Date.now() + cooldownMs;
+      }
       if (attempt.model === 'gemini-4-hydrogen' && isRetryableGeminiError(err)) {
-        hydrogenCooldownUntilMs = Date.now() + 10 * 60 * 1000;
+        hydrogenCooldownUntilMs = Date.now() + cooldownMs;
       }
       if (!isRetryableGeminiError(err) && !/json/i.test(msg)) {
         throw err;

@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { collection, doc, getDocs, limit, query, serverTimestamp, setDoc } from 'firebase/firestore';
-import { db, handleFirestoreError, isTransientFirestoreOfflineError, OperationType } from '../firebase';
+import { auth, db, handleFirestoreError, isAdminEmail, isTransientFirestoreOfflineError, OperationType } from '../firebase';
 import type { AppLanguage, TranslationBundle } from '../i18n/translations';
 import { parseJsonSafe } from '../lib/safeFetchJson';
 import { copyAppLink, getAppShareUrl, shareAppLink } from '../lib/shareAppLink';
@@ -258,6 +258,15 @@ export function SettingsAdminView({
   const fetchFirestoreAdminAccounts = useCallback(async () => {
     if (!isAdmin || !user) return;
     try {
+      await auth.authStateReady();
+    } catch {
+      return;
+    }
+    const fbUser = auth.currentUser;
+    if (!fbUser || fbUser.uid !== user.uid || !fbUser.emailVerified || !isAdminEmail(fbUser.email)) {
+      return;
+    }
+    try {
       const [usersSnap, entSnap] = await Promise.all([
         getDocs(query(collection(db, 'users'), limit(150))),
         getDocs(query(collection(db, 'vipEntitlements'), limit(150))),
@@ -322,9 +331,17 @@ export function SettingsAdminView({
       });
       setFirestoreAccounts(rows);
     } catch (err) {
-      if (!isTransientFirestoreOfflineError(err)) {
-        handleFirestoreError(err, OperationType.LIST, 'users');
+      const activeFbUser = auth.currentUser;
+      const code = String((err as { code?: unknown })?.code ?? '').toLowerCase();
+      if (
+        !activeFbUser ||
+        activeFbUser.uid !== user.uid ||
+        code === 'permission-denied' ||
+        isTransientFirestoreOfflineError(err)
+      ) {
+        return;
       }
+      handleFirestoreError(err, OperationType.LIST, 'users');
     }
   }, [isAdmin, user]);
 
@@ -505,6 +522,15 @@ export function SettingsAdminView({
   ) => {
     if (!targetUid || !user || !isAdmin) return;
     try {
+      await auth.authStateReady();
+    } catch {
+      return;
+    }
+    const fbUser = auth.currentUser;
+    if (!fbUser || fbUser.uid !== user.uid || !fbUser.emailVerified || !isAdminEmail(fbUser.email)) {
+      return;
+    }
+    try {
       const expiresAtMs = grant
         ? Date.now() + Math.max(1, Math.min(365, durationDays)) * 24 * 60 * 60 * 1000
         : 1;
@@ -514,13 +540,15 @@ export function SettingsAdminView({
         active: grant,
         source: 'admin',
         expiresAtMs,
-        grantedBy: (user.email || user.uid).slice(0, 160),
+        grantedBy: (fbUser.email || fbUser.uid).slice(0, 160),
         updatedAt: serverTimestamp(),
       });
     } catch (err) {
-      if (!isTransientFirestoreOfflineError(err)) {
-        handleFirestoreError(err, OperationType.WRITE, `vipEntitlements/${targetUid}`);
+      const code = String((err as { code?: unknown })?.code ?? '').toLowerCase();
+      if (!auth.currentUser || code === 'permission-denied' || isTransientFirestoreOfflineError(err)) {
+        return;
       }
+      handleFirestoreError(err, OperationType.WRITE, `vipEntitlements/${targetUid}`);
     }
   };
 

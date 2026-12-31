@@ -353,6 +353,65 @@ export interface FifaTeamGoalBreakdown {
   secondHalf5: FifaHalfGoalSummary;
 }
 
+export interface FifaFirstHalfScoreCandidate {
+  rank: 1 | 2;
+  score: string;
+  homeGoals: number;
+  awayGoals: number;
+  totalGoals: number;
+  probabilityPct: number;
+  fairOdds: number;
+  label: string;
+  profile: string;
+  rationale: string;
+}
+
+export interface FifaFirstHalfTrickTip {
+  id: string;
+  category:
+    | 'Score exact MT'
+    | 'Total buts MT'
+    | 'Chaque équipe MT'
+    | 'Écart / 1X2 MT'
+    | 'Gestion risque';
+  title: string;
+  pick: string;
+  confidencePct: number;
+  explanation: string;
+  riskTag: 'Prudent' | 'Équilibré' | 'Agressif';
+}
+
+export interface FifaFirstHalfH2HSample {
+  shortDate: string;
+  homeTeam: string;
+  awayTeam: string;
+  score: string;
+  total: number;
+}
+
+export interface FifaFirstHalfDeepAnalysis {
+  expectedHomeFirstHalfGoals: number;
+  expectedAwayFirstHalfGoals: number;
+  expectedTotalFirstHalfGoals: number;
+  sampleGamesHome: number;
+  sampleGamesAway: number;
+  h2hFirstHalfSampleCount: number;
+  h2hFirstHalfRecent: FifaFirstHalfH2HSample[];
+  overLines: Array<{ line: number; overPct: number; underPct: number }>;
+  bttsFirstHalfPct: number;
+  eachTeam2PlusPct: number;
+  eachTeam3PlusPct: number;
+  eachTeam4PlusPct: number;
+  homeWinFirstHalfPct: number;
+  drawFirstHalfPct: number;
+  awayWinFirstHalfPct: number;
+  tempoLabel: 'Explosif' | 'Très offensif' | 'Équilibré' | 'Fermé';
+  topTwoExactScores: FifaFirstHalfScoreCandidate[];
+  tricksAndTips: FifaFirstHalfTrickTip[];
+  summary: string;
+  reliabilityNote: string;
+}
+
 export interface FifaDetailedFormatAnalysis {
   format: '3x3' | '4x4' | '5x5' | 'penalty' | 'virtual';
   formatLabel: string;
@@ -368,6 +427,7 @@ export interface FifaDetailedFormatAnalysis {
   strongestHalf: '1H' | '2H' | 'balanced' | 'single';
   home: FifaTeamGoalBreakdown;
   away: FifaTeamGoalBreakdown;
+  firstHalfDeep?: FifaFirstHalfDeepAnalysis | null;
   analysisPoints: string[];
 }
 

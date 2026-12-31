@@ -922,8 +922,10 @@ ${liveAway ? `- Away (${liveAway.team}): Rank #${liveAway.rank}, MJ=${liveAway.m
 Use these EXACT live rank, MJ, goals, PTS, and form values in standingsFormAnalysis and your tactical reasoning.\n`
       : '';
 
+  const isSmallSidedPrompt =
+    matchFormat === 'fifa4x4' || matchFormat === 'fifa3x3';
   const flashscoreHint = fsData
-    ? `\nREAL-TIME ${fsData.isFifaVirtual ? '1xBet & MelBet FIFA VIRTUAL' : 'FLASHSCORE'} FORM (10 MATCHES), STREAKS & 5 H2H DATA (${fsData.fetchedAtIso.slice(0, 10)}):
+    ? `\nREAL-TIME ${fsData.isFifaVirtual ? '1xBet & MelBet FIFA VIRTUAL' : 'FLASHSCORE'} FORM (10 MATCHES)${isSmallSidedPrompt ? ' ONLY — NO H2H' : ', STREAKS & 5 H2H DATA'} (${fsData.fetchedAtIso.slice(0, 10)}):
 - Home last ${Math.min(10, fsData.homeRecentMatches.length)} (${fsData.homeTeam}, Form5=${fsData.homeForm5 || 'N/A'}, Form10=${fsData.homeForm10 || fsData.homeForm5 || 'N/A'}): ${
         fsData.homeRecentMatches
           .slice(0, 10)
@@ -937,13 +939,17 @@ Use these EXACT live rank, MJ, goals, PTS, and form values in standingsFormAnaly
           .join(' | ') || 'N/A'
       }
 - Active Streaks: ${fsData.activeStreaks.map((s) => s.title).join(' ; ') || 'None'}
-- Real H2H Totals (last ${fsData.h2hTotals.total}): ${fsData.homeTeam} wins=${fsData.h2hTotals.homeWins}, Draws=${fsData.h2hTotals.draws}, ${fsData.awayTeam} wins=${fsData.h2hTotals.awayWins}, BTTS=${fsData.h2hTotals.bttsCount}/${fsData.h2hTotals.total}
+${
+  isSmallSidedPrompt
+    ? `CRITICAL FIFA 4x4 / 3x3 RULE: Analyze ONLY each team's last 10 matches (10 derniers matchs) above! Do NOT analyze, mention, or rely on head-to-head (H2H / tête-à-tête). Leave headToHeadLast5 as [].`
+    : `- Real H2H Totals (last ${fsData.h2hTotals.total}): ${fsData.homeTeam} wins=${fsData.h2hTotals.homeWins}, Draws=${fsData.h2hTotals.draws}, ${fsData.awayTeam} wins=${fsData.h2hTotals.awayWins}, BTTS=${fsData.h2hTotals.bttsCount}/${fsData.h2hTotals.total}
 - Real H2H Last 5 Matches: ${
         fsData.headToHead
           .slice(0, 5)
           .map((h) => `${h.date} ${h.homeTeam} ${h.score} ${h.awayTeam} (${h.competition})`)
           .join(' | ') || 'None'
-      }
+      }`
+}
 ${
   fsData.isFifaVirtual
     ? (() => {
@@ -966,11 +972,19 @@ ${
 }
 MANDATORY: Dedicate explicit, detailed French analysis paragraphs covering (1) the exact format (${d.formatLabel}) and pace, (2) average goals over the last 10 & last 5 matches for BOTH teams, (3) 1st-half goals scored/conceded over the last 5 matches for Team 1 & Team 2 (when hasHalves=true), (4) 2nd-half goals scored/conceded over the last 5 matches for Team 1 & Team 2 (when hasHalves=true), and (5) tactical/value conclusion on Total buts, 1ère MT, and BTTS.`
           : '';
-        return `FIFA VIRTUAL MODE: This is a live/upcoming 1xBet & MelBet FIFA Virtual match (${fsData.leagueName}). Base every metric on the real FIFA Virtual stats, 10-match FIFA form, tournament table, and 5 H2H matches above. For weatherAnalysis, set condition="Arène FIFA Virtuelle", temperatureC=20, windKmh=0, pitchImpact="Simulation FIFA temps réel sans impact météo".${formatBlock}`;
+        return `FIFA VIRTUAL MODE: This is a live/upcoming 1xBet & MelBet FIFA Virtual match (${fsData.leagueName}). ${
+          isSmallSidedPrompt
+            ? 'Base every metric STRICTLY on each team’s last 10 FIFA matches and tournament standings above (NO H2H / tête-à-tête analysis).'
+            : 'Base every metric on the real FIFA Virtual stats, 10-match FIFA form, tournament table, and 5 H2H matches above.'
+        } For weatherAnalysis, set condition="Arène FIFA Virtuelle", temperatureC=20, windKmh=0, pitchImpact="Simulation FIFA temps réel sans impact météo".${formatBlock}`;
       })()
     : ''
 }
-CRITICAL: NEVER invent old 2023/2024 H2H dates when real-time H2H data is provided above; ground h2hSummary and headToHeadLast5 strictly in these real results.\n`
+${
+  isSmallSidedPrompt
+    ? 'CRITICAL: NEVER analyze, cite, or invent any head-to-head (H2H / tête-à-tête) for FIFA 4x4 / 3x3 — focus h2hSummary strictly on each team’s last 10 matches and set headToHeadLast5=[].\n'
+    : 'CRITICAL: NEVER invent old 2023/2024 H2H dates when real-time H2H data is provided above; ground h2hSummary and headToHeadLast5 strictly in these real results.\n'
+}`
     : '';
 
   const ccData = fsData?.cornersCardsAnalysis;
@@ -1019,15 +1033,17 @@ CRITICAL: Ground cornersPick, yellowCardsPick, foulsPick, and their marketConfid
   if (fsData) {
     realSources.push(
       fsData.isFifaVirtual
-        ? '1xBet & MelBet FIFA Virtuel (forme 10M & H2H 5M)'
+        ? isSmallSidedPrompt
+          ? '1xBet & MelBet FIFA Virtuel (10 derniers matchs uniquement, sans H2H)'
+          : '1xBet & MelBet FIFA Virtuel (forme 10M & H2H 5M)'
         : 'Flashscore Temps Réel (forme récente & H2H)'
     );
     if (fsData.homeRecentMatches.length > 0 || fsData.awayRecentMatches.length > 0) {
       providedFactsList.push(
-        `Forme récente (${fsData.homeRecentMatches.length} matchs dom. / ${fsData.awayRecentMatches.length} matchs ext.)`
+        `Forme récente (${Math.min(10, fsData.homeRecentMatches.length)} derniers matchs dom. / ${Math.min(10, fsData.awayRecentMatches.length)} derniers matchs ext.)`
       );
     }
-    if (fsData.headToHead.length > 0) {
+    if (!isSmallSidedPrompt && fsData.headToHead.length > 0) {
       providedFactsList.push(`Confrontations directes H2H (${fsData.headToHead.length} matchs)`);
     }
     if (ccData) {
@@ -1051,7 +1067,7 @@ CRITICAL: Ground cornersPick, yellowCardsPick, foulsPick, and their marketConfid
   if (!fsData || (fsData.homeRecentMatches.length === 0 && fsData.awayRecentMatches.length === 0)) {
     missingLimitsList.push('Historique récent complet des derniers matchs non disponible.');
   }
-  if (!fsData || fsData.headToHead.length === 0) {
+  if (!isSmallSidedPrompt && (!fsData || fsData.headToHead.length === 0)) {
     missingLimitsList.push('Historique détaillé des confrontations directes (H2H) non remonté.');
   }
   if (!liveHome && !liveAway) {
@@ -1092,6 +1108,17 @@ ${
     : ''
 }
 ${
+  isSmallSided && fsData?.fifaDetailedAnalysis?.firstHalfDeep?.topTwoExactScores?.length
+    ? `- CALIBRATED 1ère MI-TEMPS STATISTICAL MODEL (${fsData.fifaDetailedAnalysis.formatLabel}):
+  * Expected 1H scoreline: ${fsData.fifaDetailedAnalysis.firstHalfDeep.expectedHomeFirstHalfGoals.toFixed(1)} - ${fsData.fifaDetailedAnalysis.firstHalfDeep.expectedAwayFirstHalfGoals.toFixed(1)} (total ${fsData.fifaDetailedAnalysis.firstHalfDeep.expectedTotalFirstHalfGoals.toFixed(1)} goals, tempo ${fsData.fifaDetailedAnalysis.firstHalfDeep.tempoLabel}).
+  * Top 2 possible EXACT 1ère mi-temps scores: #1 ${fsData.fifaDetailedAnalysis.firstHalfDeep.topTwoExactScores[0].score} (${fsData.fifaDetailedAnalysis.firstHalfDeep.topTwoExactScores[0].probabilityPct.toFixed(1)}%, cote juste ~${fsData.fifaDetailedAnalysis.firstHalfDeep.topTwoExactScores[0].fairOdds.toFixed(2)}) AND #2 ${fsData.fifaDetailedAnalysis.firstHalfDeep.topTwoExactScores[1].score} (${fsData.fifaDetailedAnalysis.firstHalfDeep.topTwoExactScores[1].probabilityPct.toFixed(1)}%, cote juste ~${fsData.fifaDetailedAnalysis.firstHalfDeep.topTwoExactScores[1].fairOdds.toFixed(2)}).
+  * 1H 1X2 probabilities: Home ${fsData.fifaDetailedAnalysis.firstHalfDeep.homeWinFirstHalfPct}% / Draw ${fsData.fifaDetailedAnalysis.firstHalfDeep.drawFirstHalfPct}% / Away ${fsData.fifaDetailedAnalysis.firstHalfDeep.awayWinFirstHalfPct}%.
+  * 1H Each team scores: 2+ (${fsData.fifaDetailedAnalysis.firstHalfDeep.eachTeam2PlusPct}%), 3+ (${fsData.fifaDetailedAnalysis.firstHalfDeep.eachTeam3PlusPct}%), 4+ (${fsData.fifaDetailedAnalysis.firstHalfDeep.eachTeam4PlusPct}%).
+  CRITICAL: Explicitly include BOTH exact 1ère mi-temps scores and concrete 1ère MT tactical tips ("triques") in your French narrative summary, firstHalfExactScore (use the #1 score), and keyFactors!
+  CRITICAL ANTI-DRAW RULE (${fsData.fifaDetailedAnalysis.formatLabel}): Because a draw in FIFA 4x4 / 3x3 happens only ~${Math.round(fsData.fifaDetailedAnalysis.firstHalfDeep.drawFirstHalfPct)}% of the time while a decisive win happens ~${Math.round(100 - fsData.fifaDetailedAnalysis.firstHalfDeep.drawFirstHalfPct)}% of the time, do NOT default to "Match Nul", symmetric scores (e.g. 6-6, 7-7, 4-4), or "X / X" MT-FIN just because expected goals are close! Favor the stronger side (${fsData.fifaDetailedAnalysis.firstHalfDeep.homeWinFirstHalfPct >= fsData.fifaDetailedAnalysis.firstHalfDeep.awayWinFirstHalfPct ? compact.homeTeam : compact.awayTeam}) based strictly on the last 10 matches, form, and probabilities (NO H2H).`
+    : ''
+}
+${
   isNoDiscipline
     ? `CRITICAL DISCIPLINE RULE (${formatDisplayName(matchFormat)}): Corners, Cartons jaunes, and Fautes are NOT offered on 1xBet for ${formatDisplayName(matchFormat)}. Set cornersPick="", yellowCardsPick="", foulsPick="" and DO NOT mention corners, cards, or fouls.`
     : ''
@@ -1124,7 +1151,8 @@ ${
       return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (FIFA Virtuel / Jeux Virtuels / SEGA Football):
 - Analyze match tempo, high-scoring variance, short-format momentum swings, and format-specific goal rates (${formatDisplayName(matchFormat)}).
 - Evaluate exact scoring thresholds per team ("Chaque équipe marque X+ buts"), total goals distribution, and comeback probability.
-- Compare recent form streaks and H2H goal averages closely (prioritize last 5–10 head-to-head results).
+- Compare each team's last 10 matches closely (for FIFA 4x4 / 3x3: use ONLY the 10 derniers matchs — NEVER analyze or cite H2H / tête-à-tête).
+- On FIFA 4x4 / 3x3, NEVER default to "Match Nul", symmetric exact scores (like 6-6, 7-7, 3-3, 4-4), or "X / X" half-time/full-time scenarios when odds/stats are close — draws are rare (~12–16%). Pick the team with the slight 10-match form or attacking edge (Victoire [Team]) with a decisive scoreline (e.g. 8 - 6, 7 - 5, 6 - 7).
 - Do NOT mention real-world weather, stadium pitch, player injuries, transfers, corners, cards, or fouls.`;
     }
     if (sportIdNum === 3 || sportIdNum === 91 || matchFormat === 'basketball' || /basket/i.test(sportNameLower)) {
@@ -1133,6 +1161,13 @@ ${
 - Frame totalGoalsPick as **Total points match (Plus/Moins de X.5 pts)**, handicapPick as **Handicap points (±X.5)**, bttsPick as **Les deux équipes atteignent X pts / Écart serré (Oui/Non)**, and firstHalfTotalGoals as **1ère MT Total points**.
 - Estimate realistic basketball final score (e.g. "108 - 102" or "84 - 79") and half-time score coherent with live score/quarter.
 - Do NOT write football terms like corners, cartons jaunes, coup franc, or tête. Frame keyDuel around scoring/playmaking leaders or key positional matchups.`;
+    }
+    if (sportIdNum === 167 || /cyber\s*poker|indian\s*poker|texas\s*hold|\bpoker\b/i.test(sportNameLower)) {
+      return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (1xBet Cyber Poker · Texas Hold'em / IndianPoker):
+- Analyze live odds implied probabilities, bookmaker margin (overround), player card/board strength (if visible), kicker edge, and winning hand combination probabilities (Carte haute, Paire, Deux paires, Brelan, Quinte, Couleur, Full, Carré, Quinte Flush).
+- Frame oneXTwoPick strictly as **Victoire Joueur 1**, **Égalité (Split Pot)**, or **Victoire Joueur 2** matching the real 1xBet odds.
+- Highlight the most realistic winning combination (e.g. **Paire**, **Deux paires**, **Carte haute**) and explicitly warn about high single-hand RNG variance.
+- Do NOT mention goals, corners, cards/bookings, fouls, weather, pitch, injuries, or half-time scores.`;
     }
     if (sportIdNum === 10 || /tennis\s*de\s*table|table\s*tennis|ping/i.test(sportNameLower)) {
       return `SPORT-SPECIFIC DEEP ANALYSIS GUIDE (Tennis de table):
@@ -1769,7 +1804,23 @@ Ground every number strictly in the real H2H, standings, points/goals, recent ma
     }
 
     if (resolvedFsData) {
-      if (resolvedFsData.headToHead.length > 0) {
+      const hName = String(compact.homeTeam || resolvedFsData.homeTeam);
+      const aName = String(compact.awayTeam || resolvedFsData.awayTeam);
+      const providerTag = resolvedFsData.isFifaVirtual ? '1xBet & MelBet FIFA' : 'Flashscore';
+      const form10H = resolvedFsData.homeForm10 || resolvedFsData.homeForm5 || 'N/A';
+      const form10A = resolvedFsData.awayForm10 || resolvedFsData.awayForm5 || 'N/A';
+      const m10H = Math.min(10, resolvedFsData.homeRecentMatches.length);
+      const m10A = Math.min(10, resolvedFsData.awayRecentMatches.length);
+      if (isSmallSided) {
+        result.headToHeadLast5 = [];
+        const dH = resolvedFsData.fifaDetailedAnalysis?.home?.last10;
+        const dA = resolvedFsData.fifaDetailedAnalysis?.away?.last10;
+        result.h2hSummary = `Analyse basée uniquement sur les 10 derniers matchs (${providerTag}, sans tête-à-tête) : ${hName} [${form10H}] (${m10H}M · ${resolvedFsData.homeForm10Pts} pts${
+          dH ? ` · ${dH.avgScored} marqués / ${dH.avgConceded} encaissés par match` : ''
+        }) face à ${aName} [${form10A}] (${m10A}M · ${resolvedFsData.awayForm10Pts} pts${
+          dA ? ` · ${dA.avgScored} marqués / ${dA.avgConceded} encaissés par match` : ''
+        }).`;
+      } else if (resolvedFsData.headToHead.length > 0) {
         result.headToHeadLast5 = resolvedFsData.headToHead.slice(0, 5).map((h) => ({
           date: h.date,
           homeTeam: h.homeTeam,
@@ -1779,14 +1830,9 @@ Ground every number strictly in the real H2H, standings, points/goals, recent ma
           note: h.competition || h.note || (resolvedFsData.isFifaVirtual ? 'Face-à-face FIFA temps réel' : 'Confrontation directe Flashscore'),
         }));
 
-        const hName = String(compact.homeTeam || resolvedFsData.homeTeam);
-        const aName = String(compact.awayTeam || resolvedFsData.awayTeam);
-        const providerTag = resolvedFsData.isFifaVirtual ? '1xBet & MelBet FIFA' : 'Flashscore';
-        const form10H = resolvedFsData.homeForm10 || resolvedFsData.homeForm5 || 'N/A';
-        const form10A = resolvedFsData.awayForm10 || resolvedFsData.awayForm5 || 'N/A';
         const staleDateRe = /\b202[0-4]-\d{2}-\d{2}\b/;
         if (!result.h2hSummary || staleDateRe.test(result.h2hSummary)) {
-          result.h2hSummary = `Données temps réel (${providerTag}) : sur les ${resolvedFsData.h2hTotals.total} derniers face-à-face directs, ${hName} compte ${resolvedFsData.h2hTotals.homeWins} victoire(s), ${resolvedFsData.h2hTotals.draws} nul(s) et ${aName} ${resolvedFsData.h2hTotals.awayWins} victoire(s) (${resolvedFsData.h2hTotals.bttsCount}/${resolvedFsData.h2hTotals.total} BTTS, ${resolvedFsData.h2hTotals.over25Count}/${resolvedFsData.h2hTotals.total} à +2.5 buts). Forme récente (${Math.min(10, resolvedFsData.homeRecentMatches.length)}/${Math.min(10, resolvedFsData.awayRecentMatches.length)} matchs) : ${hName} [${form10H}] (${resolvedFsData.homeForm10Pts} pts/10J) face à ${aName} [${form10A}] (${resolvedFsData.awayForm10Pts} pts/10J).`;
+          result.h2hSummary = `Données temps réel (${providerTag}) : sur les ${resolvedFsData.h2hTotals.total} derniers face-à-face directs, ${hName} compte ${resolvedFsData.h2hTotals.homeWins} victoire(s), ${resolvedFsData.h2hTotals.draws} nul(s) et ${aName} ${resolvedFsData.h2hTotals.awayWins} victoire(s) (${resolvedFsData.h2hTotals.bttsCount}/${resolvedFsData.h2hTotals.total} BTTS, ${resolvedFsData.h2hTotals.over25Count}/${resolvedFsData.h2hTotals.total} à +2.5 buts). Forme récente (${m10H}/${m10A} matchs) : ${hName} [${form10H}] (${resolvedFsData.homeForm10Pts} pts/10J) face à ${aName} [${form10A}] (${resolvedFsData.awayForm10Pts} pts/10J).`;
         }
       }
       result.flashscore = resolvedFsData;
@@ -1866,6 +1912,97 @@ Ground every number strictly in the real H2H, standings, points/goals, recent ma
       !/\b(victoire|nul|draw|empate|vence|gana|match nul|x)\b/i.test(raw1x2)
     ) {
       result.oneXTwoPick = `Victoire ${raw1x2}`;
+    }
+
+    // Prevent persistent "Match Nul" / symmetric draw defaults on pre-match FIFA 4x4 & 3x3
+    // where decisive wins occur ~84-88% of the time.
+    if (isSmallSided && params.mode !== 'live') {
+      const hName = String(compact.homeTeam || 'Domicile').trim();
+      const aName = String(compact.awayTeam || 'Extérieur').trim();
+      const htDeep = fsData?.fifaDetailedAnalysis?.firstHalfDeep;
+      const pHome = Number(result.homeWinProb ?? htDeep?.homeWinFirstHalfPct ?? 43);
+      const pDraw = Number(result.drawProb ?? htDeep?.drawFirstHalfPct ?? 16);
+      const pAway = Number(result.awayWinProb ?? htDeep?.awayWinFirstHalfPct ?? 41);
+
+      const isDrawPick = /\b(match\s*nul|nul|draw|empate)\b/i.test(String(result.oneXTwoPick || ''));
+      const parseScorePair = (s?: string): [number, number] | null => {
+        const m = String(s || '').match(/(\d+)\s*[-–:]\s*(\d+)/);
+        if (!m) return null;
+        return [Number.parseInt(m[1], 10), Number.parseInt(m[2], 10)];
+      };
+      const ftPair = parseScorePair(result.finalExactScore);
+      const htPair = parseScorePair(result.firstHalfExactScore);
+      const isFtDraw = ftPair !== null && ftPair[0] === ftPair[1];
+      const isHtDraw = htPair !== null && htPair[0] === htPair[1];
+
+      if (Math.max(pHome, pAway) > pDraw && (isDrawPick || isFtDraw)) {
+        // Resolve the winner from 1X2 probabilities, then 1H deep win probs, then home/away expected goals
+        let pickHome = pHome > pAway;
+        if (Math.abs(pHome - pAway) < 0.5 && htDeep) {
+          pickHome = htDeep.homeWinFirstHalfPct >= htDeep.awayWinFirstHalfPct;
+        } else if (Math.abs(pHome - pAway) < 0.5) {
+          pickHome =
+            Number(result.homeExpectedGoals ?? 0) >= Number(result.awayExpectedGoals ?? 0);
+        }
+
+        // If Gemini proposed a decisive alternative exact score, prefer it so scores stay natural
+        const altDecisive = Array.isArray(result.possibleScores)
+          ? result.possibleScores.find((ps) => {
+              const pair = parseScorePair(ps?.score);
+              if (!pair || pair[0] === pair[1]) return false;
+              return pickHome ? pair[0] > pair[1] : pair[1] > pair[0];
+            })
+          : undefined;
+
+        const winnerName = pickHome ? hName : aName;
+        if (isDrawPick) {
+          result.oneXTwoPick = `Victoire ${winnerName}`;
+          if (Math.abs(pHome - pAway) < 1) {
+            if (pickHome) {
+              result.homeWinProb = Math.min(90, Math.round(pHome + 3));
+              result.awayWinProb = Math.max(5, Math.round(pAway - 2));
+              result.drawProb = Math.max(5, 100 - result.homeWinProb - result.awayWinProb);
+            } else {
+              result.awayWinProb = Math.min(90, Math.round(pAway + 3));
+              result.homeWinProb = Math.max(5, Math.round(pHome - 2));
+              result.drawProb = Math.max(5, 100 - result.homeWinProb - result.awayWinProb);
+            }
+          }
+        }
+        if (isFtDraw) {
+          if (altDecisive?.score) {
+            result.finalExactScore = String(altDecisive.score).replace(/\s*[-:]\s*/, ' - ');
+          } else if (ftPair) {
+            result.finalExactScore = pickHome
+              ? `${ftPair[0] + 1} - ${ftPair[1]}`
+              : `${ftPair[0]} - ${ftPair[1] + 1}`;
+          }
+        }
+        if (isHtDraw) {
+          const deepTop1 = htDeep?.topTwoExactScores?.[0];
+          if (deepTop1 && deepTop1.homeGoals !== deepTop1.awayGoals) {
+            result.firstHalfExactScore = `${deepTop1.homeGoals} - ${deepTop1.awayGoals}`;
+          } else if (htPair) {
+            result.firstHalfExactScore = pickHome
+              ? `${htPair[0] + 1} - ${htPair[1]}`
+              : `${htPair[0]} - ${htPair[1] + 1}`;
+          }
+          if (/\b(nul|égalité|draw)\b/i.test(String(result.halfTimeLeader || ''))) {
+            result.halfTimeLeader = `Avantage ${winnerName}`;
+          }
+        }
+        if (
+          result.mtFinPossible &&
+          /^\s*X\s*\/\s*X\s*$/i.test(String(result.mtFinPossible.pick || ''))
+        ) {
+          const winCode = pickHome ? '1' : '2';
+          result.mtFinPossible = {
+            ...result.mtFinPossible,
+            pick: `${winCode} / ${winCode}`,
+            scorePair: `${result.firstHalfExactScore} / ${result.finalExactScore}`,
+          };
+        }
+      }
     }
 
     // Calibrate & guarantee per-market confidences

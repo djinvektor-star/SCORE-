@@ -342,9 +342,10 @@ export function resolveLeagueLogo(params: {
     params.sportId === 40 ||
     params.sportId === 276 ||
     params.sportId === 91 ||
+    params.sportId === 167 ||
     params.sportId === 89 ||
     params.sportId === 94 ||
-    /\b(fifa|fc 24|fc 25|fc 26|fc 27|volta|sega|penalty|short football|student league)\b/.test(leagueNorm);
+    /\b(fifa|fc 24|fc 25|fc 26|fc 27|volta|sega|penalty|short football|student league|poker|indianpoker|texas hold)\b/.test(leagueNorm);
 
   // Lookup ISO code from CE, then CN, then league name
   const candidates = [ceNorm, cnNorm, leagueNorm].filter(Boolean);
