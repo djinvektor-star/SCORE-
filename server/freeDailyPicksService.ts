@@ -1,4 +1,3 @@
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
   FREE_DAILY_PICKS_VERSION,
   type FreeDailyPickRecord,
@@ -252,6 +251,29 @@ function buildDefaultQuantitativePick(
   };
 }
 
+function scoreFreeLeaguePrestige(league: string, sportId: 1 | 3): number {
+  if (sportId === 1) {
+    if (
+      /premier league|la liga|serie a|bundesliga|ligue 1|champions league|europa league|conference league|eredivisie|primeira liga|championship/i.test(
+        league
+      )
+    ) {
+      return 30;
+    }
+    if (/coupe|cup|super|serie b|segunda|ligue 2|mls|brasileir|liga mx/i.test(league)) {
+      return 14;
+    }
+    return 4;
+  }
+  if (/nba|euroleague|eurocup|acb|lnb|serie a|bbl|super lig|vtb/i.test(league)) {
+    return 30;
+  }
+  if (/ncaa|nbl|cba|pro a|g league/i.test(league)) {
+    return 14;
+  }
+  return 4;
+}
+
 function summarizeCandidates(
   matches: RawSportFixture[],
   sportId: 1 | 3,
@@ -266,17 +288,11 @@ function summarizeCandidates(
     const kDate = getDateKeyFromUnix(kickoffUnix);
     const liveActive = isLiveList && hasLiveStarted(m, nowSec);
 
-    // Exclude already-started matches from upcoming list
-    if (!isLiveList && kickoffUnix !== null && kickoffUnix <= nowSec + 5 * 60) {
-      continue;
-    }
-
     const odds = extractFixtureOdds(m);
     const hasOdds = odds.o1 > 1 || odds.o2 > 1 || Boolean(odds.overOdd);
     let priority = 0;
-    if (!isLiveList) priority += 40; // Prefer upcoming so users can analyze/bet before kickoff
-    if (kDate === dateKey) priority += 200; // Strictly prefer today's match day
-    else if (kickoffUnix && kickoffUnix <= nowSec + 36 * 3600) priority += 10;
+    if (kDate === dateKey) priority += 200; // Strictly anchor to the UTC calendar dateKey
+    priority += scoreFreeLeaguePrestige(m.L || '', sportId);
     if (hasOdds) priority += 25;
     if (odds.o1 >= 1.35 && odds.o1 <= 2.15) priority += 10;
     if (odds.o2 >= 1.35 && odds.o2 <= 2.15) priority += 10;
@@ -399,7 +415,10 @@ export async function generateFreeDailyPicks(params: {
     );
     const byPair = new Set<string>(excludedPairs);
     const sorted = [...items].sort(
-      (a, b) => b.priority - a.priority || (a.kickoffUnix ?? 0) - (b.kickoffUnix ?? 0)
+      (a, b) =>
+        b.priority - a.priority ||
+        (a.kickoffUnix ?? 0) - (b.kickoffUnix ?? 0) ||
+        a.matchId - b.matchId
     );
     const out: CandidateSummary[] = [];
     for (const item of sorted) {
@@ -427,149 +446,11 @@ export async function generateFreeDailyPicks(params: {
   const todayBasketball = allBasketball.filter((c) => getDateKeyFromUnix(c.kickoffUnix) === params.dateKey);
   const basketballPool = (todayBasketball.length >= 1 ? todayBasketball : allBasketball).slice(0, 10);
 
-  let aiSelection: {
-    footballPicks?: Array<{
-      matchId: number;
-      marketCategory: string;
-      selection: string;
-      odds: number;
-      confidence: number;
-      rationale: string;
-    }>;
-    basketballPick?: {
-      matchId: number;
-      marketCategory: string;
-      selection: string;
-      odds: number;
-      confidence: number;
-      rationale: string;
-    };
-  } | null = null;
-
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (apiKey && (footballPool.length > 0 || basketballPool.length > 0)) {
-    try {
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: { timeout: 12000, headers: { 'User-Agent': 'aistudio-build' } },
-      });
-
-      const promptLines = [
-        `Date du jour : ${params.dateKey}.`,
-        `Sélectionne automatiquement pour la rubrique GRATUIT en tête de l'accueil :`,
-        `- EXACTEMENT ${Math.min(2, footballPool.length)} matchs de Football (les plus sûrs/clairs du jour)`,
-        `- EXACTEMENT ${Math.min(1, basketballPool.length)} match de Basketball (le plus sûr/clair du jour)`,
-        `Ne jamais inventer un match ou un matchId absent des listes ci-dessous.`,
-        ``,
-        `Football disponibles (${footballPool.length}) :`,
-        ...footballPool.map(
-          (f) =>
-            `matchId=${f.matchId} | ${f.league} | ${f.homeTeam} vs ${f.awayTeam} | 1:${f.odds.o1 || '-'} X:${f.odds.ox || '-'} 2:${f.odds.o2 || '-'} | 1X:${f.odds.o1x || '-'}`
-        ),
-        ``,
-        `Basketball disponibles (${basketballPool.length}) :`,
-        ...basketballPool.map(
-          (b) =>
-            `matchId=${b.matchId} | ${b.league} | ${b.homeTeam} vs ${b.awayTeam} | 1:${b.odds.o1 || '-'} 2:${b.odds.o2 || '-'} | Total(${b.odds.overLine ?? '-'}): +${b.odds.overOdd ?? '-'} / -${b.odds.underOdd ?? '-'}`
-        ),
-      ];
-
-      const freeModels: Array<{ model: string; thinking: ThinkingLevel }> = [
-        { model: 'gemini-helium', thinking: ThinkingLevel.LOW },
-        { model: 'gemini-3.5-flash-lite', thinking: ThinkingLevel.MINIMAL },
-      ];
-      const freeDeadlineMs = Date.now() + 15000;
-      for (const cfg of freeModels) {
-        const remainingMs = freeDeadlineMs - Date.now();
-        if (remainingMs < 2500) break;
-        try {
-          const response = await ai.models.generateContent({
-            model: cfg.model,
-            contents: promptLines.join('\n'),
-            config: {
-              abortSignal: AbortSignal.timeout(Math.min(9500, remainingMs - 150)),
-              systemInstruction:
-                'Tu es un analyste sportif senior. Sélectionne exactement 2 matchs Football et 1 match Basketball réels (3 matchs gratuits par jour) pour le bloc Gratuit du jour. Réponds uniquement en JSON valide en français.',
-              responseMimeType: 'application/json',
-              thinkingConfig: { thinkingLevel: cfg.thinking },
-              responseSchema: {
-                type: Type.OBJECT,
-                properties: {
-                  footballPicks: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        matchId: { type: Type.INTEGER },
-                        marketCategory: { type: Type.STRING },
-                        selection: { type: Type.STRING },
-                        odds: { type: Type.NUMBER },
-                        confidence: { type: Type.INTEGER },
-                        rationale: { type: Type.STRING },
-                      },
-                      required: ['matchId', 'marketCategory', 'selection', 'odds', 'confidence', 'rationale'],
-                    },
-                  },
-                  basketballPick: {
-                    type: Type.OBJECT,
-                    properties: {
-                      matchId: { type: Type.INTEGER },
-                      marketCategory: { type: Type.STRING },
-                      selection: { type: Type.STRING },
-                      odds: { type: Type.NUMBER },
-                      confidence: { type: Type.INTEGER },
-                      rationale: { type: Type.STRING },
-                    },
-                    required: ['matchId', 'marketCategory', 'selection', 'odds', 'confidence', 'rationale'],
-                  },
-                },
-                required: ['footballPicks'],
-              },
-            },
-          });
-          const rawText = (response.text ?? '').trim();
-          if (rawText) {
-            aiSelection = JSON.parse(rawText);
-            break;
-          }
-        } catch {
-          // Try next fast model or deterministic fallback
-        }
-      }
-    } catch {
-      // Deterministic quantitative 1xBet odds selection fallback below
-    }
-  }
-
-  const footById = new Map(footballPool.map((c) => [c.matchId, c]));
-  const footballPicks: FreeDailyPickRecord[] = [];
-  const usedFootIds = new Set<number>();
-
-  for (const item of aiSelection?.footballPicks ?? []) {
-    const candidate = footById.get(Number(item.matchId));
-    if (!candidate || usedFootIds.has(candidate.matchId)) continue;
-    usedFootIds.add(candidate.matchId);
-    footballPicks.push(toFreePickRecord(candidate, item));
-    if (footballPicks.length >= 2) break;
-  }
-  for (const candidate of footballPool) {
-    if (footballPicks.length >= 2) break;
-    if (usedFootIds.has(candidate.matchId)) continue;
-    usedFootIds.add(candidate.matchId);
-    footballPicks.push(toFreePickRecord(candidate));
-  }
-
-  const basketById = new Map(basketballPool.map((c) => [c.matchId, c]));
-  let basketballPick: FreeDailyPickRecord | null = null;
-  if (aiSelection?.basketballPick) {
-    const candidate = basketById.get(Number(aiSelection.basketballPick.matchId));
-    if (candidate) {
-      basketballPick = toFreePickRecord(candidate, aiSelection.basketballPick);
-    }
-  }
-  if (!basketballPick && basketballPool.length > 0) {
-    basketballPick = toFreePickRecord(basketballPool[0]);
-  }
+  // Strictly deterministic selection: always pick the exact top 2 Football + 1 Basketball
+  // so AI Studio and Vercel never diverge or swap matches after a cold start.
+  const footballPicks: FreeDailyPickRecord[] = footballPool.slice(0, 2).map((c) => toFreePickRecord(c));
+  const basketballPick: FreeDailyPickRecord | null =
+    basketballPool.length > 0 ? toFreePickRecord(basketballPool[0]) : null;
 
   return {
     version: FREE_DAILY_PICKS_VERSION,

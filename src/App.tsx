@@ -58,6 +58,10 @@ import {
   syncVipEliteManifestToFirestore,
 } from './lib/vipHistoryFirestore';
 import {
+  loadSharedFreeDailyPicksFromFirestore,
+  syncFreeDailyPicksToFirestore,
+} from './lib/dailySharedFirestore';
+import {
   getCachedVerifiedFinishedGames,
   getSavedAnalysisPriorityLeagues,
   getSnapshotsForVerification,
@@ -1453,17 +1457,63 @@ export default function App() {
     setFreeDailyLoading(true);
     try {
       const qs = forceFresh ? '?fresh=1' : '';
-      const res = await fetch(`/api/free/daily-picks${qs}`);
-      const json = await parseJsonSafe<FreeDailyPicksApiResponse>(res);
-      if (res.ok && json) {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const [res, fsDoc] = await Promise.all([
+        fetch(`/api/free/daily-picks${qs}`).catch(() => null),
+        !forceFresh ? loadSharedFreeDailyPicksFromFirestore(todayKey).catch(() => null) : Promise.resolve(null),
+      ]);
+      const json = res && res.ok ? await parseJsonSafe<FreeDailyPicksApiResponse>(res) : null;
+
+      // Always prefer the immutable Firestore-locked picks for today if they exist
+      // so Vercel and AI Studio never diverge even on cold starts.
+      if (fsDoc && fsDoc.dateKey === todayKey) {
+        const liveScoreById = new Map<number, FreeDailyPickItem>();
+        for (const p of [...(json?.footballPicks ?? []), ...(json?.basketballPick ? [json.basketballPick] : [])]) {
+          liveScoreById.set(p.matchId, p);
+        }
+        const mergeLive = (p: FreeDailyPickItem): FreeDailyPickItem => {
+          const live = liveScoreById.get(p.matchId);
+          if (!live) return p;
+          return {
+            ...p,
+            isLive: live.isLive,
+            minuteText: live.minuteText ?? p.minuteText,
+            currentScore: live.currentScore ?? p.currentScore,
+            rawMatch: live.rawMatch ?? p.rawMatch,
+          };
+        };
+        setFreeDailyData({
+          ...fsDoc,
+          footballPicks: fsDoc.footballPicks.map(mergeLive),
+          basketballPick: fsDoc.basketballPick ? mergeLive(fsDoc.basketballPick) : null,
+        });
+      } else if (json) {
         setFreeDailyData(json);
+        if (
+          user?.uid &&
+          user.emailVerified &&
+          isAdminEmail(user.email) &&
+          json.dateKey === todayKey &&
+          ((json.footballPicks?.length ?? 0) > 0 || json.basketballPick)
+        ) {
+          void user
+            .getIdToken()
+            .then((idToken) =>
+              syncFreeDailyPicksToFirestore({
+                data: json,
+                adminUid: user.uid,
+                idToken,
+              })
+            )
+            .catch(() => false);
+        }
       }
     } catch {
       // Keep previous free picks if available
     } finally {
       setFreeDailyLoading(false);
     }
-  }, []);
+  }, [user]);
 
   const handleOpenFreePick = useCallback((pick: FreeDailyPickItem) => {
     const raw = (pick.rawMatch && typeof pick.rawMatch === 'object'

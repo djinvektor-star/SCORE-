@@ -833,6 +833,38 @@ function seedVipEliteArchiveIfNeeded(_store: ServerStoreData): void {
   // Disabled: pre-match VIP Élite Aujourd'hui/Demain archives were permanently removed.
 }
 
+function hydrateDailyFrozenSeedIfMissing(store: ServerStoreData): void {
+  try {
+    const seedPath = [
+      path.join(__dirname, 'data', 'dailyFrozenSeed.json'),
+      path.join(PROJECT_ROOT, 'server', 'data', 'dailyFrozenSeed.json'),
+      path.join(process.cwd(), 'server', 'data', 'dailyFrozenSeed.json'),
+    ].find((p) => fs.existsSync(p));
+    if (!seedPath) return;
+    const raw = JSON.parse(fs.readFileSync(seedPath, 'utf-8')) as {
+      freeDailyPicks?: Record<string, FreeDailyPicksRecord>;
+      vipEliteDailyTotals?: Record<string, VipEliteDailyTotalsRecord>;
+    };
+    if (raw.freeDailyPicks && typeof raw.freeDailyPicks === 'object') {
+      for (const [k, v] of Object.entries(raw.freeDailyPicks)) {
+        if (!store.freeDailyPicks[k] && v) {
+          store.freeDailyPicks[k] = v;
+        }
+      }
+    }
+    if (!store.vipEliteDailyTotals) store.vipEliteDailyTotals = {};
+    if (raw.vipEliteDailyTotals && typeof raw.vipEliteDailyTotals === 'object') {
+      for (const [k, v] of Object.entries(raw.vipEliteDailyTotals)) {
+        if (!store.vipEliteDailyTotals[k] && v) {
+          store.vipEliteDailyTotals[k] = v;
+        }
+      }
+    }
+  } catch {
+    // Ignore missing/unreadable seed file
+  }
+}
+
 function loadStore(): ServerStoreData {
   if (memoryStore) return memoryStore;
   try {
@@ -879,6 +911,7 @@ function loadStore(): ServerStoreData {
       };
       seedVipHistoryArchiveIfNeeded(memoryStore);
       seedVipEliteArchiveIfNeeded(memoryStore);
+      hydrateDailyFrozenSeedIfMissing(memoryStore);
       const hasStalePreMatch =
         Object.keys(memoryStore.vipDailyPacks ?? {}).length > 0 ||
         Object.keys(memoryStore.vipEliteDailyPicks ?? {}).length > 0 ||
@@ -911,6 +944,7 @@ function loadStore(): ServerStoreData {
   memoryStore = structuredClone(DEFAULT_STORE);
   seedVipHistoryArchiveIfNeeded(memoryStore);
   seedVipEliteArchiveIfNeeded(memoryStore);
+  hydrateDailyFrozenSeedIfMissing(memoryStore);
   return memoryStore;
 }
 

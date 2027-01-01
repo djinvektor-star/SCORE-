@@ -1,0 +1,805 @@
+{
+  "freeDailyPicks": {
+    "2026-12-31": {
+      "version": 3,
+      "dateKey": "2026-12-31",
+      "generatedAt": "2026-12-31T20:13:15.169Z",
+      "footballPicks": [
+        {
+          "matchId": 783911247,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Jamaique. Première Ligue",
+          "homeTeam": "Racing United",
+          "awayTeam": "Molynes United",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/edf24087ccb7609b24013e01d9e6f2e8.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/e371548e4d4d914727327378eaf6c5dc.png",
+          "homeImages": [
+            "edf24087ccb7609b24013e01d9e6f2e8.png"
+          ],
+          "awayImages": [
+            "e371548e4d4d914727327378eaf6c5dc.png"
+          ],
+          "kickoffUnix": 1798747200,
+          "isLive": true,
+          "minuteText": "11'",
+          "currentScore": "0 - 0",
+          "marketCategory": "1X2",
+          "selection": "1",
+          "odds": 1.44,
+          "confidence": 70,
+          "rationale": "Racing United dispose d'un net avantage sur sa pelouse face à une équipe de Molynes United en difficulté cette saison.",
+          "rawMatch": {
+            "I": 783911247,
+            "SI": 1,
+            "SN": "Football",
+            "L": "Jamaique. Première Ligue",
+            "LE": "Jamaica. National Premier League",
+            "O1": "Racing United",
+            "O2": "Molynes United",
+            "O1E": "Racing United",
+            "O2E": "Molynes United",
+            "O1IMG": [
+              "edf24087ccb7609b24013e01d9e6f2e8.png"
+            ],
+            "O2IMG": [
+              "e371548e4d4d914727327378eaf6c5dc.png"
+            ],
+            "S": 1798747200,
+            "SC": {
+              "FS": {},
+              "PS": [
+                {
+                  "Key": 1,
+                  "Value": {
+                    "NF": "1ère mi-temps"
+                  }
+                }
+              ],
+              "CP": 1,
+              "CPS": "1ère mi-temps",
+              "HC": 1,
+              "TS": 706,
+              "I": "",
+              "ST": [
+                {
+                  "Key": 0,
+                  "Value": [
+                    {
+                      "ID": 45,
+                      "S1": "16",
+                      "S2": "17",
+                      "N": "Attaques"
+                    },
+                    {
+                      "ID": 58,
+                      "S1": "14",
+                      "S2": "16",
+                      "N": "Attaques dangereuses"
+                    },
+                    {
+                      "ID": 29,
+                      "S1": "45",
+                      "S2": "55",
+                      "N": "Possession %"
+                    },
+                    {
+                      "ID": 59,
+                      "S1": "0",
+                      "S2": "1",
+                      "N": "Tirs cadrés"
+                    },
+                    {
+                      "ID": 60,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Tirs non cadrés"
+                    },
+                    {
+                      "ID": 26,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Cartons jaunes"
+                    },
+                    {
+                      "ID": 70,
+                      "S1": "1",
+                      "S2": "1",
+                      "N": "Corner"
+                    },
+                    {
+                      "ID": 71,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Red card"
+                    },
+                    {
+                      "ID": 72,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Penalty"
+                    },
+                    {
+                      "ID": 92,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Substitutions"
+                    }
+                  ]
+                }
+              ],
+              "SLS": "11 minutes"
+            },
+            "E": [
+              {
+                "T": 4,
+                "C": 1.135,
+                "CV": "1.135",
+                "G": 8
+              },
+              {
+                "T": 5,
+                "C": 1.144,
+                "CV": "1.144",
+                "G": 8
+              },
+              {
+                "T": 1,
+                "C": 1.44,
+                "CV": "1.44",
+                "G": 1
+              },
+              {
+                "T": 180,
+                "C": 1.54,
+                "CV": "1.54",
+                "G": 19
+              },
+              {
+                "T": 14,
+                "P": 1,
+                "C": 1.72,
+                "CV": "1.72",
+                "G": 62
+              },
+              {
+                "T": 9,
+                "P": 3.5,
+                "C": 1.81,
+                "CV": "1.81",
+                "G": 17
+              },
+              {
+                "T": 11,
+                "P": 2.5,
+                "C": 1.88,
+                "CV": "1.88",
+                "G": 15
+              },
+              {
+                "T": 12,
+                "P": 2.5,
+                "C": 1.88,
+                "CV": "1.88",
+                "G": 15
+              },
+              {
+                "T": 7,
+                "P": -1.5,
+                "C": 1.9,
+                "CV": "1.9",
+                "G": 2
+              },
+              {
+                "T": 8,
+                "P": 1.5,
+                "C": 1.9,
+                "CV": "1.9",
+                "G": 2
+              },
+              {
+                "T": 10,
+                "P": 3.5,
+                "C": 2,
+                "CV": "2",
+                "G": 17
+              },
+              {
+                "T": 13,
+                "P": 1,
+                "C": 2.12,
+                "CV": "2.12",
+                "G": 62
+              },
+              {
+                "T": 181,
+                "C": 2.384,
+                "CV": "2.384",
+                "G": 19
+              },
+              {
+                "T": 6,
+                "C": 2.68,
+                "CV": "2.68",
+                "G": 8
+              },
+              {
+                "T": 2,
+                "C": 5.2,
+                "CV": "5.2",
+                "G": 1
+              },
+              {
+                "T": 3,
+                "C": 5.47,
+                "CV": "5.47",
+                "G": 1
+              }
+            ]
+          }
+        },
+        {
+          "matchId": 783911248,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Jamaique. Première Ligue",
+          "homeTeam": "Portmore United",
+          "awayTeam": "Arnett Gardens",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/45383.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/431028844c0e25aa0b48b2f85a774ba5.png",
+          "homeImages": [
+            "45383.png"
+          ],
+          "awayImages": [
+            "431028844c0e25aa0b48b2f85a774ba5.png"
+          ],
+          "kickoffUnix": 1798747200,
+          "isLive": true,
+          "minuteText": "12'",
+          "currentScore": "0 - 0",
+          "marketCategory": "Double Chance",
+          "selection": "1X",
+          "odds": 1.21,
+          "confidence": 70,
+          "rationale": "Portmore United a démontré une solide régularité à domicile et devrait au moins prendre un point face à Arnett Gardens.",
+          "rawMatch": {
+            "I": 783911248,
+            "SI": 1,
+            "SN": "Football",
+            "L": "Jamaique. Première Ligue",
+            "LE": "Jamaica. National Premier League",
+            "O1": "Portmore United",
+            "O2": "Arnett Gardens",
+            "O1E": "Portmore United",
+            "O2E": "Arnett Gardens",
+            "O1IMG": [
+              "45383.png"
+            ],
+            "O2IMG": [
+              "431028844c0e25aa0b48b2f85a774ba5.png"
+            ],
+            "S": 1798747200,
+            "SC": {
+              "FS": {},
+              "PS": [
+                {
+                  "Key": 1,
+                  "Value": {
+                    "NF": "1ère mi-temps"
+                  }
+                }
+              ],
+              "CP": 1,
+              "CPS": "1ère mi-temps",
+              "TS": 722,
+              "I": "",
+              "ST": [
+                {
+                  "Key": 0,
+                  "Value": [
+                    {
+                      "ID": 45,
+                      "S1": "4",
+                      "S2": "9",
+                      "N": "Attaques"
+                    },
+                    {
+                      "ID": 58,
+                      "S1": "9",
+                      "S2": "4",
+                      "N": "Attaques dangereuses"
+                    },
+                    {
+                      "ID": 29,
+                      "S1": "61",
+                      "S2": "39",
+                      "N": "Possession %"
+                    },
+                    {
+                      "ID": 59,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Tirs cadrés"
+                    },
+                    {
+                      "ID": 60,
+                      "S1": "1",
+                      "S2": "0",
+                      "N": "Tirs non cadrés"
+                    },
+                    {
+                      "ID": 26,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Cartons jaunes"
+                    },
+                    {
+                      "ID": 70,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Corner"
+                    },
+                    {
+                      "ID": 71,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Red card"
+                    },
+                    {
+                      "ID": 72,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Penalty"
+                    },
+                    {
+                      "ID": 92,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Substitutions"
+                    }
+                  ]
+                }
+              ],
+              "SLS": "12 minutes"
+            },
+            "E": [
+              {
+                "T": 4,
+                "C": 1.21,
+                "CV": "1.21",
+                "G": 8
+              },
+              {
+                "T": 5,
+                "C": 1.27,
+                "CV": "1.27",
+                "G": 8
+              },
+              {
+                "T": 8,
+                "P": 1,
+                "C": 1.568,
+                "CV": "1.568",
+                "G": 2
+              },
+              {
+                "T": 13,
+                "P": 0.5,
+                "C": 1.61,
+                "CV": "1.61",
+                "G": 62
+              },
+              {
+                "T": 181,
+                "C": 1.685,
+                "CV": "1.685",
+                "G": 19
+              },
+              {
+                "T": 10,
+                "P": 2.5,
+                "C": 1.744,
+                "CV": "1.744",
+                "G": 17
+              },
+              {
+                "T": 12,
+                "P": 1.5,
+                "C": 1.8,
+                "CV": "1.8",
+                "G": 15
+              },
+              {
+                "T": 1,
+                "C": 1.816,
+                "CV": "1.816",
+                "G": 1
+              },
+              {
+                "T": 6,
+                "C": 1.94,
+                "CV": "1.94",
+                "G": 8
+              },
+              {
+                "T": 11,
+                "P": 1.5,
+                "C": 1.97,
+                "CV": "1.97",
+                "G": 15
+              },
+              {
+                "T": 9,
+                "P": 2.5,
+                "C": 2.085,
+                "CV": "2.085",
+                "G": 17
+              },
+              {
+                "T": 180,
+                "C": 2.104,
+                "CV": "2.104",
+                "G": 19
+              },
+              {
+                "T": 14,
+                "P": 0.5,
+                "C": 2.26,
+                "CV": "2.26",
+                "G": 62
+              },
+              {
+                "T": 7,
+                "P": -1,
+                "C": 2.416,
+                "CV": "2.416",
+                "G": 2
+              },
+              {
+                "T": 2,
+                "C": 3.57,
+                "CV": "3.57",
+                "G": 1
+              },
+              {
+                "T": 3,
+                "C": 4.2,
+                "CV": "4.2",
+                "G": 1
+              }
+            ]
+          }
+        }
+      ],
+      "basketballPick": {
+        "matchId": 783745642,
+        "sportId": 3,
+        "sportLabel": "Basketball",
+        "league": "NBA",
+        "homeTeam": "Timberwolves du Minnesota",
+        "awayTeam": "Denver Nuggets",
+        "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
+        "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
+        "homeImages": [
+          "teamdefault.png"
+        ],
+        "awayImages": [
+          "teamdefault.png"
+        ],
+        "kickoffUnix": 1798750800,
+        "isLive": false,
+        "marketCategory": "Total",
+        "selection": "Plus de 229.5 points",
+        "odds": 1.91,
+        "confidence": 70,
+        "rationale": "Le choc de NBA entre les Timberwolves et les Nuggets propose traditionnellement un rythme offensif élevé propice à un score élevé.",
+        "rawMatch": {
+          "I": 783745642,
+          "SI": 3,
+          "SN": "Basketball",
+          "L": "NBA",
+          "LE": "NBA",
+          "O1": "Timberwolves du Minnesota",
+          "O2": "Denver Nuggets",
+          "O1E": "Minnesota Timberwolves",
+          "O2E": "Denver Nuggets",
+          "O1IMG": [
+            "teamdefault.png"
+          ],
+          "O2IMG": [
+            "teamdefault.png"
+          ],
+          "S": 1798750800,
+          "WP": {
+            "P1": 0.47,
+            "P2": 0.53
+          },
+          "E": [
+            {
+              "T": 402,
+              "C": 1.812,
+              "CV": "1.812",
+              "G": 101
+            },
+            {
+              "T": 3655,
+              "C": 1.848,
+              "CV": "1.848",
+              "G": 2766
+            },
+            {
+              "T": 8,
+              "P": -1.5,
+              "C": 1.885,
+              "CV": "1.885",
+              "G": 2,
+              "CE": 1
+            },
+            {
+              "T": 11,
+              "P": 114.5,
+              "C": 1.9,
+              "CV": "1.9",
+              "G": 15,
+              "CE": 1
+            },
+            {
+              "T": 12,
+              "P": 114.5,
+              "C": 1.9,
+              "CV": "1.9",
+              "G": 15,
+              "CE": 1
+            },
+            {
+              "T": 13,
+              "P": 116.5,
+              "C": 1.9,
+              "CV": "1.9",
+              "G": 62,
+              "CE": 1
+            },
+            {
+              "T": 14,
+              "P": 116.5,
+              "C": 1.9,
+              "CV": "1.9",
+              "G": 62,
+              "CE": 1
+            },
+            {
+              "T": 9,
+              "P": 229.5,
+              "C": 1.91,
+              "CV": "1.91",
+              "G": 17,
+              "CE": 1
+            },
+            {
+              "T": 10,
+              "P": 229.5,
+              "C": 1.95,
+              "CV": "1.95",
+              "G": 17,
+              "CE": 1
+            },
+            {
+              "T": 7,
+              "P": 1.5,
+              "C": 1.977,
+              "CV": "1.977",
+              "G": 2,
+              "CE": 1
+            },
+            {
+              "T": 401,
+              "C": 2.064,
+              "CV": "2.064",
+              "G": 101
+            },
+            {
+              "T": 3653,
+              "C": 2.22,
+              "CV": "2.22",
+              "G": 2766
+            },
+            {
+              "T": 3654,
+              "C": 14.9,
+              "CV": "14.9",
+              "G": 2766
+            }
+          ]
+        }
+      }
+    }
+  },
+  "vipEliteDailyTotals": {
+    "2027-01-01": {
+      "version": 1,
+      "dateKey": "2027-01-01",
+      "generatedAt": "2027-01-01T15:19:28.795Z",
+      "lockedForDay": true,
+      "analysisEngine": "gemini-3.5-flash-lite",
+      "footballPicks": [
+        {
+          "matchId": 783395999,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Pays de Galles. Premier League",
+          "homeTeam": "Colwyn Bay",
+          "awayTeam": "Caernarfon Town",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/51b5bdb526a9f862880fb40c8f4a89d9.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/c22cb6891a9cc27fee6cbfab3288e357.png",
+          "kickoffUnix": 1798823700,
+          "direction": "under",
+          "line": 2.5,
+          "selection": "Total Moins de 2.5 buts",
+          "odds": 1.85,
+          "oppositeOdds": 1.82,
+          "confidence": 48,
+          "riskLevel": "modéré",
+          "rationale": "L'under présente une cote légèrement plus basse à 1.85 face à 1.82 pour l'over, démontrant une prudence mesurée des preneurs de paris.",
+          "capturedAt": "2027-01-01T15:19:28.795Z",
+          "matchStatus": "upcoming",
+          "currentScore": "",
+          "minuteText": "",
+          "finalScore": null,
+          "outcome": "pending"
+        },
+        {
+          "matchId": 782707491,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Angleterre. Championship",
+          "homeTeam": "Burnley",
+          "awayTeam": "Sheffield United",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/7893714e9702c025ee2864adfb0f94ab.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/23575.png",
+          "kickoffUnix": 1798824600,
+          "direction": "under",
+          "line": 2.5,
+          "selection": "Total Moins de 2.5 buts",
+          "odds": 1.92,
+          "oppositeOdds": 1.82,
+          "confidence": 48,
+          "riskLevel": "modéré",
+          "rationale": "La cote de l'under est fixée à 1.92 contre 1.82 pour l'over, indiquant une préférence timide du marché pour un match prudent.",
+          "capturedAt": "2027-01-01T15:19:28.795Z",
+          "matchStatus": "upcoming",
+          "currentScore": "",
+          "minuteText": "",
+          "finalScore": null,
+          "outcome": "pending"
+        },
+        {
+          "matchId": 783550000,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Hong Kong. Premier League",
+          "homeTeam": "Kowloon City",
+          "awayTeam": "Shatin",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/c19032777d45d6cdfcf890652d721d49.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/809ab221aa686e3c2ff3604d2cd58ac6.png",
+          "kickoffUnix": 1798884000,
+          "direction": "under",
+          "line": 3.5,
+          "selection": "Total Moins de 3.5 buts",
+          "odds": 1.65,
+          "oppositeOdds": 2.06,
+          "confidence": 48,
+          "riskLevel": "modéré",
+          "rationale": "L'under est nettement favorisé par le marché avec une cote de 1.65 (probabilité implicite d'environ 60.6%) face à 2.06 pour l'over.",
+          "capturedAt": "2027-01-01T15:19:28.795Z",
+          "matchStatus": "upcoming",
+          "currentScore": "",
+          "minuteText": "",
+          "finalScore": null,
+          "outcome": "pending"
+        },
+        {
+          "matchId": 782717563,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Angleterre. Premier League",
+          "homeTeam": "Leeds United",
+          "awayTeam": "Everton",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/8dafff7a4bc7ae83eb47335fae1bd0e9.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/1992.png",
+          "kickoffUnix": 1798833600,
+          "direction": "under",
+          "line": 2.5,
+          "selection": "Total Moins de 2.5 buts",
+          "odds": 1.76,
+          "oppositeOdds": 2.23,
+          "confidence": 48,
+          "riskLevel": "modéré",
+          "rationale": "La cote de 1.76 pour l'under (probabilité implicite d'environ 56.8%) montre que le marché anticipe un match fermé par rapport à l'over coté à 2.23.",
+          "capturedAt": "2027-01-01T15:19:28.795Z",
+          "matchStatus": "upcoming",
+          "currentScore": "",
+          "minuteText": "",
+          "finalScore": null,
+          "outcome": "pending"
+        }
+      ],
+      "basketballPicks": [
+        {
+          "matchId": 783969415,
+          "sportId": 3,
+          "sportLabel": "Basketball",
+          "league": "NBA",
+          "homeTeam": "Raptors de Toronto",
+          "awayTeam": "Clippers de Los Angeles",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
+          "kickoffUnix": 1798849800,
+          "direction": "over",
+          "line": 219.5,
+          "selection": "Total Plus de 219.5 pts",
+          "odds": 1.93,
+          "oppositeOdds": 1.93,
+          "confidence": 48,
+          "riskLevel": "modéré",
+          "rationale": "Les cotes parfaitement symétriques à 1.93 indiquent une probabilité implicite de 51.8% pour chaque option, reflétant une incertitude totale du marché sur cette ligne.",
+          "capturedAt": "2027-01-01T15:19:28.795Z",
+          "matchStatus": "upcoming",
+          "currentScore": "",
+          "minuteText": "",
+          "finalScore": null,
+          "outcome": "pending"
+        },
+        {
+          "matchId": 783952956,
+          "sportId": 3,
+          "sportLabel": "Basketball",
+          "league": "NBA",
+          "homeTeam": "Jazz de l'Utah",
+          "awayTeam": "Celtics de Boston",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
+          "kickoffUnix": 1798857000,
+          "direction": "over",
+          "line": 225.5,
+          "selection": "Total Plus de 225.5 pts",
+          "odds": 1.93,
+          "oppositeOdds": 1.93,
+          "confidence": 48,
+          "riskLevel": "modéré",
+          "rationale": "Le marché est totalement neutre avec des cotes identiques à 1.93 des deux côtés, soit une probabilité implicite de 51.8% sans tendance marquée.",
+          "capturedAt": "2027-01-01T15:19:28.795Z",
+          "matchStatus": "upcoming",
+          "currentScore": "",
+          "minuteText": "",
+          "finalScore": null,
+          "outcome": "pending"
+        },
+        {
+          "matchId": 783967800,
+          "sportId": 3,
+          "sportLabel": "Basketball",
+          "league": "NBA",
+          "homeTeam": "Pistons de Détroit",
+          "awayTeam": "Magic d'Orlando",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
+          "kickoffUnix": 1798849800,
+          "direction": "under",
+          "line": 211.5,
+          "selection": "Total Moins de 211.5 pts",
+          "odds": 1.95,
+          "oppositeOdds": 1.92,
+          "confidence": 48,
+          "riskLevel": "modéré",
+          "rationale": "La cote légèrement plus basse de l'under à 1.95 (contre 1.92 pour l'over) suggère une légère inclinaison statistique du marché vers un score plus fermé.",
+          "capturedAt": "2027-01-01T15:19:28.795Z",
+          "matchStatus": "upcoming",
+          "currentScore": "",
+          "minuteText": "",
+          "finalScore": null,
+          "outcome": "pending"
+        }
+      ]
+    }
+  }
+}

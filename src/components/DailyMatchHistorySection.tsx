@@ -8,6 +8,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { TeamLogo } from './TeamLogo';
+import { auth, isAdminEmail } from '../firebase';
+import { syncDailyHistoryEntriesToFirestore } from '../lib/dailySharedFirestore';
 
 interface HistorySummary {
   total: number;
@@ -80,6 +82,25 @@ export function DailyMatchHistorySection() {
         throw new Error(json.error || 'Impossible de charger l’historique.');
       }
       setData(json);
+      const currentUser = auth?.currentUser;
+      if (
+        currentUser?.uid &&
+        currentUser.emailVerified &&
+        isAdminEmail(currentUser.email) &&
+        Array.isArray(json.entries) &&
+        json.entries.length > 0
+      ) {
+        void currentUser
+          .getIdToken()
+          .then((idToken) =>
+            syncDailyHistoryEntriesToFirestore({
+              entries: json.entries,
+              adminUid: currentUser.uid,
+              idToken,
+            })
+          )
+          .catch(() => 0);
+      }
     } catch (err) {
       if (!manual || !data) {
         setError(

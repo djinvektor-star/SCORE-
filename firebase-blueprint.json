@@ -202,6 +202,51 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["dateKey", "publishedAt", "status", "sourceCount", "priorityCount", "fallbackCount", "totalPicks", "fixtureFingerprint", "matchIdsJson", "createdBy", "createdAt", "updatedAt"]
+    },
+    "DailyFreePicksDoc": {
+      "title": "DailyFreePicksDoc",
+      "description": "Immutable daily frozen Gratuit Match picks (2 Football + 1 Basketball) shared between AI Studio and Vercel.",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "generatedAt": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "payloadJson": { "type": "string", "minLength": 2, "maxLength": 24000 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["dateKey", "generatedAt", "payloadJson", "createdBy", "createdAt", "updatedAt"]
+    },
+    "DailyMatchHistoryDoc": {
+      "title": "DailyMatchHistoryDoc",
+      "description": "Settled VIP Élite and Gratuit Match history record shared between AI Studio and Vercel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tier": { "type": "string", "enum": ["vip", "free"] },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "matchId": { "type": "number" },
+        "sportId": { "type": "number" },
+        "sportLabel": { "type": "string", "enum": ["Football", "Basketball"] },
+        "league": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "homeTeam": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "awayTeam": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "homeLogo": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "awayLogo": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "marketLabel": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "selection": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "odds": { "type": "number" },
+        "finalScore": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "homeScore": { "type": "number" },
+        "awayScore": { "type": "number" },
+        "outcome": { "type": "string", "enum": ["won", "lost", "cancelled"] },
+        "settledAt": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "capturedAt": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tier", "dateKey", "matchId", "sportId", "sportLabel", "league", "homeTeam", "awayTeam", "marketLabel", "selection", "odds", "finalScore", "homeScore", "awayScore", "outcome", "settledAt", "capturedAt", "createdBy", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -244,6 +289,14 @@
     "/vipEliteDailyManifests/{dateKey}": {
       "schema": { "$ref": "#/entities/VipEliteDailyManifest" },
       "description": "Public real-time fixture manifest keeping AI Studio and Vercel aligned on the same daily VIP Élite matches without exposing paid picks."
+    },
+    "/dailyFreePicks/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyFreePicksDoc" },
+      "description": "Immutable daily frozen Gratuit Match picks shared between AI Studio and Vercel."
+    },
+    "/dailyMatchHistory/{entryId}": {
+      "schema": { "$ref": "#/entities/DailyMatchHistoryDoc" },
+      "description": "Finished VIP Élite and Gratuit Match history records synced across AI Studio and Vercel."
     }
   }
 }

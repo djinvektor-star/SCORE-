@@ -136,16 +136,21 @@ function scoreLeaguePrestige(league: string, sportId: 1 | 3): number {
   return 5;
 }
 
+function getUtcDateKey(unix?: number | null): string {
+  if (!unix || !Number.isFinite(unix)) return '';
+  return new Date(unix * 1000).toISOString().slice(0, 10);
+}
+
 function buildCandidates(
   upcomingItems: RawSportFixture[],
   liveItems: RawSportFixture[],
   sportId: 1 | 3,
-  targetCount: number
+  targetCount: number,
+  dateKey: string
 ): TotalCandidate[] {
   const seenMatchIds = new Set<number>();
   const seenTeamKeys = new Set<string>();
   const candidates: TotalCandidate[] = [];
-  const nowSec = Math.floor(Date.now() / 1000);
 
   const consider = (m: RawSportFixture, isLive: boolean) => {
     if (!isValidRealMatch(m, sportId)) return;
@@ -171,10 +176,11 @@ function buildCandidates(
     const confidence = Math.min(78, Math.max(50, fairProb + 4));
 
     const kickoff = typeof m.S === 'number' && m.S > 0 ? m.S : null;
-    const isSoonToday = kickoff !== null && kickoff >= nowSec - 600 && kickoff <= nowSec + 20 * 3600;
+    const isTodayUtc = getUtcDateKey(kickoff) === dateKey;
     const prestige = scoreLeaguePrestige(m.L || '', sportId);
     const balanceBonus = Math.max(0, 10 - totalLine.balanceDiff * 12);
-    const priority = prestige + balanceBonus + (isLive ? 2 : isSoonToday ? 18 : 6);
+    // Strictly deterministic ranking independent of current wall clock (nowSec)
+    const priority = prestige + balanceBonus + (isTodayUtc ? 20 : 0);
 
     seenMatchIds.add(matchId);
     seenTeamKeys.add(teamKey);
@@ -203,7 +209,12 @@ function buildCandidates(
   for (const m of upcomingItems) consider(m, false);
   for (const m of liveItems) consider(m, true);
 
-  candidates.sort((a, b) => b.priority - a.priority);
+  candidates.sort(
+    (a, b) =>
+      b.priority - a.priority ||
+      (a.kickoffUnix ?? 0) - (b.kickoffUnix ?? 0) ||
+      a.matchId - b.matchId
+  );
   return candidates.slice(0, targetCount);
 }
 
@@ -347,8 +358,8 @@ export async function generateOrGetFrozenVipEliteDailyTotals(params: {
     return existing;
   }
 
-  const footCandidates = buildCandidates(params.upcomingFootball, params.liveFootball, 1, 4);
-  const basketCandidates = buildCandidates(params.upcomingBasketball, params.liveBasketball, 3, 3);
+  const footCandidates = buildCandidates(params.upcomingFootball, params.liveFootball, 1, 4, params.dateKey);
+  const basketCandidates = buildCandidates(params.upcomingBasketball, params.liveBasketball, 3, 3, params.dateKey);
   const allCandidates = [...basketCandidates, ...footCandidates];
 
   const { choices, engine } = await analyzeCandidatesWithGemini(allCandidates);
@@ -356,7 +367,7 @@ export async function generateOrGetFrozenVipEliteDailyTotals(params: {
 
   const toRecord = (c: TotalCandidate): VipEliteDailyTotalPickRecord => {
     const aiPick = choices.get(c.matchId);
-    const direction = aiPick?.direction ?? c.defaultDirection;
+    const direction = c.defaultDirection;
     const odds = direction === 'over' ? c.totalLine.overOdd : c.totalLine.underOdd;
     const oppositeOdds = direction === 'over' ? c.totalLine.underOdd : c.totalLine.overOdd;
     return {

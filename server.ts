@@ -78,6 +78,7 @@ import {
   verifyPhoneToken,
   VIP_SIGNAL_WINDOW_MS,
   getVipEliteDailyTotals,
+  upsertDailyMatchHistoryEntries,
   type FreeDailyPicksRecord,
   type VerifiedFirebaseUser,
   type VipDailyPackRecord,
@@ -122,6 +123,10 @@ import {
   syncFinishedMatchesToHistory,
   type FinishedMatchLookupItem,
 } from './server/dailyHistoryService.ts';
+import {
+  fetchSharedDailyHistoryFromFirestore,
+  fetchSharedFreeDailyPicksFromFirestore,
+} from './server/dailyFirestoreSync.ts';
 import {
   enrichFreeDailyPicksWithLiveState,
   generateFreeDailyPicks,
@@ -1635,6 +1640,16 @@ async function ensureTodayFreeDailyPicks(force = false): Promise<FreeDailyPicksR
 
   if (!force && existing && Date.now() < freeDailyPicksCooldownUntilMs) {
     return existing;
+  }
+
+  // Consult shared Firestore BEFORE generating so Vercel cold starts match AI Studio identically
+  if (!force) {
+    const sharedFromFirestore = await fetchSharedFreeDailyPicksFromFirestore(dateKey).catch(
+      () => null
+    );
+    if (sharedFromFirestore) {
+      return saveFreeDailyPicks(sharedFromFirestore);
+    }
   }
 
   if (freeDailyPicksInFlight) {
@@ -3877,10 +3892,18 @@ export function createApiApp(): express.Express {
         ? (((res.value.payload as { games?: FinishedMatchLookupItem[] })?.games ?? []) as FinishedMatchLookupItem[])
         : [];
 
-    const { added } = syncFinishedMatchesToHistory({
-      finishedFootball: [...asGames(foot0), ...asGames(foot1)],
-      finishedBasketball: [...asGames(basket0), ...asGames(basket1)],
-    });
+    const [sharedHistory, { added }] = await Promise.all([
+      fetchSharedDailyHistoryFromFirestore(limit).catch(() => []),
+      Promise.resolve(
+        syncFinishedMatchesToHistory({
+          finishedFootball: [...asGames(foot0), ...asGames(foot1)],
+          finishedBasketball: [...asGames(basket0), ...asGames(basket1)],
+        })
+      ),
+    ]);
+    if (sharedHistory.length > 0) {
+      upsertDailyMatchHistoryEntries(sharedHistory);
+    }
 
     const payload = buildDailyMatchHistoryPayload(limit);
     return { ...payload, newlySettled: added };
