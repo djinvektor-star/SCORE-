@@ -129,6 +129,35 @@ export function VipEliteDailyTotalsSection({
   const [data, setData] = useState<VipEliteDailyTotalsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const resetInfo = useMemo(() => {
+    const now = new Date(nowMs);
+    const nextMidnightUtcMs = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() + 1,
+      0,
+      0,
+      0
+    );
+    const remainSec = Math.max(0, Math.floor((nextMidnightUtcMs - nowMs) / 1000));
+    const hours = Math.floor(remainSec / 3600);
+    const mins = Math.floor((remainSec % 3600) / 60);
+    const secs = remainSec % 60;
+    const countdown = `${String(hours).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+    const timeLabel = new Date(nextMidnightUtcMs).toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    return { countdown, timeLabel };
+  }, [nowMs]);
 
   const headersSignature = useMemo(() => JSON.stringify(apiHeaders), [apiHeaders]);
 
@@ -333,11 +362,15 @@ export function VipEliteDailyTotalsSection({
               </h1>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[11px] font-semibold">
                 <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                Analyse figée 24h
+                Figés jusqu’à {resetInfo.timeLabel}
               </span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              3 Basketball (Total points) · 4 Football (Total buts) par jour · Analysés 1 seule fois sans modification.
+              3 Basketball (Total points) · 4 Football (Total buts) par jour · Prochaine sélection dans{' '}
+              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                {resetInfo.countdown}
+              </span>{' '}
+              (à {resetInfo.timeLabel}).
             </p>
           </div>
         </div>

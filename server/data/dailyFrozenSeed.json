@@ -1,109 +1,130 @@
 {
   "freeDailyPicks": {
-    "2026-12-31": {
+    "2027-01-01": {
       "version": 3,
-      "dateKey": "2026-12-31",
-      "generatedAt": "2026-12-31T20:13:15.169Z",
+      "dateKey": "2027-01-01",
+      "generatedAt": "2027-01-01T16:17:03.539Z",
       "footballPicks": [
         {
-          "matchId": 783911247,
+          "matchId": 784059984,
           "sportId": 1,
           "sportLabel": "Football",
-          "league": "Jamaique. Première Ligue",
-          "homeTeam": "Racing United",
-          "awayTeam": "Molynes United",
-          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/edf24087ccb7609b24013e01d9e6f2e8.png",
-          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/e371548e4d4d914727327378eaf6c5dc.png",
+          "league": "Angleterre. Championship",
+          "homeTeam": "Watford",
+          "awayTeam": "Queens Park Rangers",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/2018.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/1982.png",
           "homeImages": [
-            "edf24087ccb7609b24013e01d9e6f2e8.png"
+            "2018.png"
           ],
           "awayImages": [
-            "e371548e4d4d914727327378eaf6c5dc.png"
+            "1982.png"
           ],
-          "kickoffUnix": 1798747200,
+          "kickoffUnix": 1798815600,
           "isLive": true,
-          "minuteText": "11'",
-          "currentScore": "0 - 0",
+          "minuteText": "56'",
+          "currentScore": "0 - 1",
           "marketCategory": "1X2",
-          "selection": "1",
-          "odds": 1.44,
-          "confidence": 70,
-          "rationale": "Racing United dispose d'un net avantage sur sa pelouse face à une équipe de Molynes United en difficulté cette saison.",
+          "selection": "Victoire Queens Park Rangers",
+          "odds": 1.456,
+          "confidence": 85,
+          "rationale": "Supériorité statistique à l’extérieur validée sur les marchés 1xBet.",
           "rawMatch": {
-            "I": 783911247,
+            "I": 784059984,
             "SI": 1,
             "SN": "Football",
-            "L": "Jamaique. Première Ligue",
-            "LE": "Jamaica. National Premier League",
-            "O1": "Racing United",
-            "O2": "Molynes United",
-            "O1E": "Racing United",
-            "O2E": "Molynes United",
+            "L": "Angleterre. Championship",
+            "LE": "England. Championship",
+            "O1": "Watford",
+            "O2": "Queens Park Rangers",
+            "O1E": "Watford",
+            "O2E": "Queens Park Rangers",
             "O1IMG": [
-              "edf24087ccb7609b24013e01d9e6f2e8.png"
+              "2018.png"
             ],
             "O2IMG": [
-              "e371548e4d4d914727327378eaf6c5dc.png"
+              "1982.png"
             ],
-            "S": 1798747200,
+            "S": 1798815600,
             "SC": {
-              "FS": {},
+              "FS": {
+                "S2": 1
+              },
               "PS": [
                 {
                   "Key": 1,
                   "Value": {
+                    "S2": 1,
                     "NF": "1ère mi-temps"
+                  }
+                },
+                {
+                  "Key": 2,
+                  "Value": {
+                    "NF": "2ème mi-temps"
                   }
                 }
               ],
-              "CP": 1,
-              "CPS": "1ère mi-temps",
+              "CP": 2,
+              "CPS": "2ème mi-temps",
               "HC": 1,
-              "TS": 706,
+              "TS": 3383,
               "I": "",
               "ST": [
                 {
                   "Key": 0,
                   "Value": [
                     {
+                      "ID": 93,
+                      "S1": "0.23",
+                      "S2": "0.93",
+                      "N": "xG"
+                    },
+                    {
                       "ID": 45,
-                      "S1": "16",
-                      "S2": "17",
+                      "S1": "63",
+                      "S2": "49",
                       "N": "Attaques"
                     },
                     {
                       "ID": 58,
-                      "S1": "14",
-                      "S2": "16",
+                      "S1": "43",
+                      "S2": "18",
                       "N": "Attaques dangereuses"
                     },
                     {
                       "ID": 29,
-                      "S1": "45",
-                      "S2": "55",
+                      "S1": "62",
+                      "S2": "38",
                       "N": "Possession %"
                     },
                     {
                       "ID": 59,
                       "S1": "0",
-                      "S2": "1",
+                      "S2": "4",
                       "N": "Tirs cadrés"
                     },
                     {
                       "ID": 60,
-                      "S1": "0",
-                      "S2": "0",
+                      "S1": "7",
+                      "S2": "2",
                       "N": "Tirs non cadrés"
                     },
                     {
                       "ID": 26,
                       "S1": "0",
-                      "S2": "0",
+                      "S2": "1",
                       "N": "Cartons jaunes"
                     },
                     {
+                      "ID": 47,
+                      "S1": "3",
+                      "S2": "0",
+                      "N": "Arrêts"
+                    },
+                    {
                       "ID": 70,
-                      "S1": "1",
+                      "S1": "4",
                       "S2": "1",
                       "N": "Corner"
                     },
@@ -121,222 +142,262 @@
                     },
                     {
                       "ID": 92,
-                      "S1": "0",
+                      "S1": "4",
                       "S2": "0",
                       "N": "Substitutions"
+                    },
+                    {
+                      "ID": 94,
+                      "S1": "4",
+                      "S2": "5",
+                      "N": "Key Passes"
+                    },
+                    {
+                      "ID": 95,
+                      "S1": "84",
+                      "S2": "84",
+                      "N": "Passing Accuracy %"
+                    },
+                    {
+                      "ID": 96,
+                      "S1": "10",
+                      "S2": "5",
+                      "N": "Crosses"
                     }
                   ]
                 }
               ],
-              "SLS": "11 minutes"
+              "SLS": "56 minutes"
             },
             "E": [
               {
-                "T": 4,
-                "C": 1.135,
-                "CV": "1.135",
+                "T": 6,
+                "C": 1.056,
+                "CV": "1.056",
                 "G": 8
               },
               {
                 "T": 5,
-                "C": 1.144,
-                "CV": "1.144",
+                "C": 1.24,
+                "CV": "1.24",
                 "G": 8
               },
               {
-                "T": 1,
-                "C": 1.44,
-                "CV": "1.44",
+                "T": 3,
+                "C": 1.456,
+                "CV": "1.456",
                 "G": 1
               },
               {
-                "T": 180,
-                "C": 1.54,
-                "CV": "1.54",
-                "G": 19
-              },
-              {
-                "T": 14,
-                "P": 1,
-                "C": 1.72,
-                "CV": "1.72",
-                "G": 62
-              },
-              {
                 "T": 9,
-                "P": 3.5,
-                "C": 1.81,
-                "CV": "1.81",
+                "P": 2,
+                "C": 1.64,
+                "CV": "1.64",
                 "G": 17
               },
               {
-                "T": 11,
-                "P": 2.5,
-                "C": 1.88,
-                "CV": "1.88",
-                "G": 15
-              },
-              {
-                "T": 12,
-                "P": 2.5,
-                "C": 1.88,
-                "CV": "1.88",
-                "G": 15
-              },
-              {
                 "T": 7,
-                "P": -1.5,
-                "C": 1.9,
-                "CV": "1.9",
+                "P": 1,
+                "C": 1.76,
+                "CV": "1.76",
                 "G": 2
               },
               {
-                "T": 8,
+                "T": 14,
                 "P": 1.5,
-                "C": 1.9,
-                "CV": "1.9",
+                "C": 1.816,
+                "CV": "1.816",
+                "G": 62
+              },
+              {
+                "T": 11,
+                "P": 0.5,
+                "C": 1.865,
+                "CV": "1.865",
+                "G": 15
+              },
+              {
+                "T": 180,
+                "C": 1.865,
+                "CV": "1.865",
+                "G": 19
+              },
+              {
+                "T": 12,
+                "P": 0.5,
+                "C": 1.936,
+                "CV": "1.936",
+                "G": 15
+              },
+              {
+                "T": 181,
+                "C": 1.936,
+                "CV": "1.936",
+                "G": 19
+              },
+              {
+                "T": 13,
+                "P": 1.5,
+                "C": 1.99,
+                "CV": "1.99",
+                "G": 62
+              },
+              {
+                "T": 8,
+                "P": -1,
+                "C": 2.14,
+                "CV": "2.14",
                 "G": 2
               },
               {
                 "T": 10,
-                "P": 3.5,
-                "C": 2,
-                "CV": "2",
+                "P": 2,
+                "C": 2.34,
+                "CV": "2.34",
                 "G": 17
               },
               {
-                "T": 13,
-                "P": 1,
-                "C": 2.12,
-                "CV": "2.12",
-                "G": 62
-              },
-              {
-                "T": 181,
-                "C": 2.384,
-                "CV": "2.384",
-                "G": 19
-              },
-              {
-                "T": 6,
-                "C": 2.68,
-                "CV": "2.68",
+                "T": 4,
+                "C": 2.744,
+                "CV": "2.744",
                 "G": 8
               },
               {
                 "T": 2,
-                "C": 5.2,
-                "CV": "5.2",
+                "C": 4.02,
+                "CV": "4.02",
                 "G": 1
               },
               {
-                "T": 3,
-                "C": 5.47,
-                "CV": "5.47",
+                "T": 1,
+                "C": 9.51,
+                "CV": "9.51",
                 "G": 1
               }
             ]
           }
         },
         {
-          "matchId": 783911248,
+          "matchId": 784060190,
           "sportId": 1,
           "sportLabel": "Football",
-          "league": "Jamaique. Première Ligue",
-          "homeTeam": "Portmore United",
-          "awayTeam": "Arnett Gardens",
-          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/45383.png",
-          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/431028844c0e25aa0b48b2f85a774ba5.png",
+          "league": "Angleterre. Championship",
+          "homeTeam": "Derby County",
+          "awayTeam": "Blackburn Rovers",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/5869a3ddb49b664a20b8c28f3056dcd2.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/06a93b1ec64360deb82afee493b226b1.png",
           "homeImages": [
-            "45383.png"
+            "5869a3ddb49b664a20b8c28f3056dcd2.png"
           ],
           "awayImages": [
-            "431028844c0e25aa0b48b2f85a774ba5.png"
+            "06a93b1ec64360deb82afee493b226b1.png"
           ],
-          "kickoffUnix": 1798747200,
+          "kickoffUnix": 1798815600,
           "isLive": true,
-          "minuteText": "12'",
-          "currentScore": "0 - 0",
-          "marketCategory": "Double Chance",
-          "selection": "1X",
-          "odds": 1.21,
-          "confidence": 70,
-          "rationale": "Portmore United a démontré une solide régularité à domicile et devrait au moins prendre un point face à Arnett Gardens.",
+          "minuteText": "53'",
+          "currentScore": "0 - 1",
+          "marketCategory": "1X2",
+          "selection": "Victoire Blackburn Rovers",
+          "odds": 1.58,
+          "confidence": 85,
+          "rationale": "Supériorité statistique à l’extérieur validée sur les marchés 1xBet.",
           "rawMatch": {
-            "I": 783911248,
+            "I": 784060190,
             "SI": 1,
             "SN": "Football",
-            "L": "Jamaique. Première Ligue",
-            "LE": "Jamaica. National Premier League",
-            "O1": "Portmore United",
-            "O2": "Arnett Gardens",
-            "O1E": "Portmore United",
-            "O2E": "Arnett Gardens",
+            "L": "Angleterre. Championship",
+            "LE": "England. Championship",
+            "O1": "Derby County",
+            "O2": "Blackburn Rovers",
+            "O1E": "Derby County",
+            "O2E": "Blackburn Rovers",
             "O1IMG": [
-              "45383.png"
+              "5869a3ddb49b664a20b8c28f3056dcd2.png"
             ],
             "O2IMG": [
-              "431028844c0e25aa0b48b2f85a774ba5.png"
+              "06a93b1ec64360deb82afee493b226b1.png"
             ],
-            "S": 1798747200,
+            "S": 1798815600,
             "SC": {
-              "FS": {},
+              "FS": {
+                "S2": 1
+              },
               "PS": [
                 {
                   "Key": 1,
                   "Value": {
+                    "S2": 1,
                     "NF": "1ère mi-temps"
+                  }
+                },
+                {
+                  "Key": 2,
+                  "Value": {
+                    "NF": "2ème mi-temps"
                   }
                 }
               ],
-              "CP": 1,
-              "CPS": "1ère mi-temps",
-              "TS": 722,
+              "CP": 2,
+              "CPS": "2ème mi-temps",
+              "HC": 1,
+              "TS": 3189,
               "I": "",
               "ST": [
                 {
                   "Key": 0,
                   "Value": [
                     {
+                      "ID": 93,
+                      "S1": "0.71",
+                      "S2": "1.44",
+                      "N": "xG"
+                    },
+                    {
                       "ID": 45,
-                      "S1": "4",
-                      "S2": "9",
+                      "S1": "58",
+                      "S2": "60",
                       "N": "Attaques"
                     },
                     {
                       "ID": 58,
-                      "S1": "9",
-                      "S2": "4",
+                      "S1": "33",
+                      "S2": "20",
                       "N": "Attaques dangereuses"
                     },
                     {
                       "ID": 29,
-                      "S1": "61",
-                      "S2": "39",
+                      "S1": "52",
+                      "S2": "48",
                       "N": "Possession %"
                     },
                     {
                       "ID": 59,
-                      "S1": "0",
-                      "S2": "0",
+                      "S1": "1",
+                      "S2": "2",
                       "N": "Tirs cadrés"
                     },
                     {
                       "ID": 60,
-                      "S1": "1",
-                      "S2": "0",
+                      "S1": "4",
+                      "S2": "4",
                       "N": "Tirs non cadrés"
                     },
                     {
                       "ID": 26,
-                      "S1": "0",
+                      "S1": "2",
                       "S2": "0",
                       "N": "Cartons jaunes"
                     },
                     {
+                      "ID": 47,
+                      "S1": "1",
+                      "S2": "1",
+                      "N": "Arrêts"
+                    },
+                    {
                       "ID": 70,
-                      "S1": "0",
-                      "S2": "0",
+                      "S1": "5",
+                      "S2": "3",
                       "N": "Corner"
                     },
                     {
@@ -348,123 +409,141 @@
                     {
                       "ID": 72,
                       "S1": "0",
-                      "S2": "0",
+                      "S2": "1",
                       "N": "Penalty"
                     },
                     {
                       "ID": 92,
-                      "S1": "0",
+                      "S1": "3",
                       "S2": "0",
                       "N": "Substitutions"
+                    },
+                    {
+                      "ID": 94,
+                      "S1": "3",
+                      "S2": "4",
+                      "N": "Key Passes"
+                    },
+                    {
+                      "ID": 95,
+                      "S1": "75",
+                      "S2": "78",
+                      "N": "Passing Accuracy %"
+                    },
+                    {
+                      "ID": 96,
+                      "S1": "12",
+                      "S2": "9",
+                      "N": "Crosses"
                     }
                   ]
                 }
               ],
-              "SLS": "12 minutes"
+              "SLS": "53 minutes"
             },
             "E": [
               {
-                "T": 4,
-                "C": 1.21,
-                "CV": "1.21",
+                "T": 6,
+                "C": 1.09,
+                "CV": "1.09",
                 "G": 8
               },
               {
                 "T": 5,
-                "C": 1.27,
-                "CV": "1.27",
+                "C": 1.28,
+                "CV": "1.28",
                 "G": 8
               },
               {
-                "T": 8,
-                "P": 1,
-                "C": 1.568,
-                "CV": "1.568",
-                "G": 2
-              },
-              {
-                "T": 13,
-                "P": 0.5,
-                "C": 1.61,
-                "CV": "1.61",
-                "G": 62
-              },
-              {
-                "T": 181,
-                "C": 1.685,
-                "CV": "1.685",
-                "G": 19
-              },
-              {
-                "T": 10,
-                "P": 2.5,
-                "C": 1.744,
-                "CV": "1.744",
-                "G": 17
-              },
-              {
-                "T": 12,
-                "P": 1.5,
-                "C": 1.8,
-                "CV": "1.8",
-                "G": 15
-              },
-              {
-                "T": 1,
-                "C": 1.816,
-                "CV": "1.816",
+                "T": 3,
+                "C": 1.58,
+                "CV": "1.58",
                 "G": 1
               },
               {
-                "T": 6,
-                "C": 1.94,
-                "CV": "1.94",
-                "G": 8
-              },
-              {
-                "T": 11,
-                "P": 1.5,
-                "C": 1.97,
-                "CV": "1.97",
-                "G": 15
+                "T": 7,
+                "P": 1,
+                "C": 1.605,
+                "CV": "1.605",
+                "G": 2
               },
               {
                 "T": 9,
-                "P": 2.5,
-                "C": 2.085,
-                "CV": "2.085",
+                "P": 2,
+                "C": 1.616,
+                "CV": "1.616",
                 "G": 17
               },
               {
+                "T": 14,
+                "P": 1.5,
+                "C": 1.725,
+                "CV": "1.725",
+                "G": 62
+              },
+              {
+                "T": 11,
+                "P": 0.5,
+                "C": 1.73,
+                "CV": "1.73",
+                "G": 15
+              },
+              {
                 "T": 180,
+                "C": 1.73,
+                "CV": "1.73",
+                "G": 19
+              },
+              {
+                "T": 12,
+                "P": 0.5,
+                "C": 2.104,
+                "CV": "2.104",
+                "G": 15
+              },
+              {
+                "T": 181,
                 "C": 2.104,
                 "CV": "2.104",
                 "G": 19
               },
               {
-                "T": 14,
-                "P": 0.5,
-                "C": 2.26,
-                "CV": "2.26",
+                "T": 13,
+                "P": 1.5,
+                "C": 2.115,
+                "CV": "2.115",
                 "G": 62
               },
               {
-                "T": 7,
+                "T": 4,
+                "C": 2.38,
+                "CV": "2.38",
+                "G": 8
+              },
+              {
+                "T": 10,
+                "P": 2,
+                "C": 2.392,
+                "CV": "2.392",
+                "G": 17
+              },
+              {
+                "T": 8,
                 "P": -1,
-                "C": 2.416,
-                "CV": "2.416",
+                "C": 2.425,
+                "CV": "2.425",
                 "G": 2
               },
               {
                 "T": 2,
-                "C": 3.57,
-                "CV": "3.57",
+                "C": 3.65,
+                "CV": "3.65",
                 "G": 1
               },
               {
-                "T": 3,
-                "C": 4.2,
-                "CV": "4.2",
+                "T": 1,
+                "C": 7.37,
+                "CV": "7.37",
                 "G": 1
               }
             ]
@@ -472,141 +551,196 @@
         }
       ],
       "basketballPick": {
-        "matchId": 783745642,
+        "matchId": 784073281,
         "sportId": 3,
         "sportLabel": "Basketball",
-        "league": "NBA",
-        "homeTeam": "Timberwolves du Minnesota",
-        "awayTeam": "Denver Nuggets",
-        "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
-        "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/teamdefault.png",
+        "league": "Grande-Bretagne. Super Ligue",
+        "homeTeam": "Leicester Riders",
+        "awayTeam": "Liverpool",
+        "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/387224e415d4d5713503b7601e579cb0.png",
+        "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/5daa8f82fd7fb14c74b9764e9ad84828.png",
         "homeImages": [
-          "teamdefault.png"
+          "387224e415d4d5713503b7601e579cb0.png"
         ],
         "awayImages": [
-          "teamdefault.png"
+          "5daa8f82fd7fb14c74b9764e9ad84828.png"
         ],
-        "kickoffUnix": 1798750800,
-        "isLive": false,
-        "marketCategory": "Total",
-        "selection": "Plus de 229.5 points",
-        "odds": 1.91,
-        "confidence": 70,
-        "rationale": "Le choc de NBA entre les Timberwolves et les Nuggets propose traditionnellement un rythme offensif élevé propice à un score élevé.",
+        "kickoffUnix": 1798819200,
+        "isLive": true,
+        "minuteText": "9'",
+        "currentScore": "28 - 13",
+        "marketCategory": "Total Points",
+        "selection": "Plus de 171.5 points",
+        "odds": 1.83,
+        "confidence": 82,
+        "rationale": "Cadence offensive élevée attendue autour de la ligne de points 1xBet.",
         "rawMatch": {
-          "I": 783745642,
+          "I": 784073281,
           "SI": 3,
           "SN": "Basketball",
-          "L": "NBA",
-          "LE": "NBA",
-          "O1": "Timberwolves du Minnesota",
-          "O2": "Denver Nuggets",
-          "O1E": "Minnesota Timberwolves",
-          "O2E": "Denver Nuggets",
+          "L": "Grande-Bretagne. Super Ligue",
+          "LE": "Great Britain. Super League",
+          "O1": "Leicester Riders",
+          "O2": "Liverpool",
+          "O1E": "Leicester Riders",
+          "O2E": "Liverpool",
           "O1IMG": [
-            "teamdefault.png"
+            "387224e415d4d5713503b7601e579cb0.png"
           ],
           "O2IMG": [
-            "teamdefault.png"
+            "5daa8f82fd7fb14c74b9764e9ad84828.png"
           ],
-          "S": 1798750800,
-          "WP": {
-            "P1": 0.47,
-            "P2": 0.53
+          "S": 1798819200,
+          "SC": {
+            "FS": {
+              "S1": 28,
+              "S2": 13
+            },
+            "PS": [
+              {
+                "Key": 1,
+                "Value": {
+                  "S1": 28,
+                  "S2": 13,
+                  "NF": "1er quart-temps"
+                }
+              }
+            ],
+            "CP": 1,
+            "CPS": "1er quart-temps",
+            "HC": 1,
+            "TS": 550,
+            "I": "",
+            "ST": [
+              {
+                "Key": 0,
+                "Value": [
+                  {
+                    "ID": 53,
+                    "S1": "1",
+                    "S2": "2",
+                    "N": "Fautes"
+                  },
+                  {
+                    "ID": 52,
+                    "S1": "5",
+                    "S2": "4",
+                    "N": "Temps morts restant"
+                  },
+                  {
+                    "ID": 49,
+                    "S1": "2",
+                    "S2": "1",
+                    "N": "Paniers à 2 Points"
+                  },
+                  {
+                    "ID": 48,
+                    "S1": "6",
+                    "S2": "3",
+                    "N": "Paniers à 3 Points"
+                  },
+                  {
+                    "ID": 50,
+                    "S1": "4",
+                    "S2": "2",
+                    "N": "Lancers francs"
+                  },
+                  {
+                    "ID": 51,
+                    "S1": "100",
+                    "S2": "100",
+                    "N": "Lancers francs marqués%"
+                  }
+                ]
+              }
+            ],
+            "SLS": "9 minutes"
           },
           "E": [
             {
-              "T": 402,
-              "C": 1.812,
-              "CV": "1.812",
-              "G": 101
-            },
-            {
-              "T": 3655,
-              "C": 1.848,
-              "CV": "1.848",
-              "G": 2766
-            },
-            {
-              "T": 8,
-              "P": -1.5,
-              "C": 1.885,
-              "CV": "1.885",
-              "G": 2,
-              "CE": 1
-            },
-            {
-              "T": 11,
-              "P": 114.5,
-              "C": 1.9,
-              "CV": "1.9",
-              "G": 15,
-              "CE": 1
-            },
-            {
-              "T": 12,
-              "P": 114.5,
-              "C": 1.9,
-              "CV": "1.9",
-              "G": 15,
-              "CE": 1
-            },
-            {
-              "T": 13,
-              "P": 116.5,
-              "C": 1.9,
-              "CV": "1.9",
-              "G": 62,
-              "CE": 1
-            },
-            {
-              "T": 14,
-              "P": 116.5,
-              "C": 1.9,
-              "CV": "1.9",
-              "G": 62,
-              "CE": 1
-            },
-            {
-              "T": 9,
-              "P": 229.5,
-              "C": 1.91,
-              "CV": "1.91",
-              "G": 17,
-              "CE": 1
-            },
-            {
-              "T": 10,
-              "P": 229.5,
-              "C": 1.95,
-              "CV": "1.95",
-              "G": 17,
-              "CE": 1
-            },
-            {
-              "T": 7,
-              "P": 1.5,
-              "C": 1.977,
-              "CV": "1.977",
-              "G": 2,
-              "CE": 1
-            },
-            {
               "T": 401,
-              "C": 2.064,
-              "CV": "2.064",
+              "C": 1.296,
+              "CV": "1.296",
               "G": 101
             },
             {
               "T": 3653,
-              "C": 2.22,
-              "CV": "2.22",
+              "C": 1.31,
+              "CV": "1.31",
+              "G": 2766
+            },
+            {
+              "T": 14,
+              "P": 82.5,
+              "C": 1.795,
+              "CV": "1.795",
+              "G": 62
+            },
+            {
+              "T": 8,
+              "P": 8.5,
+              "C": 1.82,
+              "CV": "1.82",
+              "G": 2
+            },
+            {
+              "T": 9,
+              "P": 171.5,
+              "C": 1.83,
+              "CV": "1.83",
+              "G": 17
+            },
+            {
+              "T": 11,
+              "P": 89.5,
+              "C": 1.832,
+              "CV": "1.832",
+              "G": 15
+            },
+            {
+              "T": 7,
+              "P": -8.5,
+              "C": 1.88,
+              "CV": "1.88",
+              "G": 2
+            },
+            {
+              "T": 12,
+              "P": 89.5,
+              "C": 1.888,
+              "CV": "1.888",
+              "G": 15
+            },
+            {
+              "T": 10,
+              "P": 171.5,
+              "C": 1.91,
+              "CV": "1.91",
+              "G": 17
+            },
+            {
+              "T": 13,
+              "P": 82.5,
+              "C": 1.93,
+              "CV": "1.93",
+              "G": 62
+            },
+            {
+              "T": 402,
+              "C": 3.37,
+              "CV": "3.37",
+              "G": 101
+            },
+            {
+              "T": 3655,
+              "C": 3.62,
+              "CV": "3.62",
               "G": 2766
             },
             {
               "T": 3654,
-              "C": 14.9,
-              "CV": "14.9",
+              "C": 17,
+              "CV": "17",
               "G": 2766
             }
           ]

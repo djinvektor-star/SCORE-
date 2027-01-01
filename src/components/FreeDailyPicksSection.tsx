@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { formatKickoffTime } from '../types/liveFeed';
 import type { FreeDailyPickItem, FreeDailyPicksApiResponse } from '../types/radarMatch';
@@ -18,16 +19,28 @@ function formatCenterTime(pick: FreeDailyPickItem): string {
   return timeLabel !== '—' ? timeLabel : '--:--';
 }
 
-function formatNextRotationLabel(generatedAt?: string): string | null {
-  if (!generatedAt) return null;
-  const parsed = Date.parse(generatedAt);
-  if (!Number.isFinite(parsed)) return null;
-  const unlockMs = parsed + 24 * 60 * 60 * 1000;
-  const remainMs = unlockMs - Date.now();
-  if (remainMs <= 0) return null;
-  const hours = Math.floor(remainMs / (60 * 60 * 1000));
-  const mins = Math.floor((remainMs % (60 * 60 * 1000)) / (60 * 1000));
-  return `${hours}h ${String(mins).padStart(2, '0')}m`;
+function getNextDailyResetInfo(nowMs: number): { countdown: string; resetTimeLabel: string } {
+  const now = new Date(nowMs);
+  const nextMidnightUtcMs = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate() + 1,
+    0,
+    0,
+    0
+  );
+  const remainSec = Math.max(0, Math.floor((nextMidnightUtcMs - nowMs) / 1000));
+  const hours = Math.floor(remainSec / 3600);
+  const mins = Math.floor((remainSec % 3600) / 60);
+  const secs = remainSec % 60;
+  const countdown = `${String(hours).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+  const resetDate = new Date(nextMidnightUtcMs);
+  const resetTimeLabel = resetDate.toLocaleTimeString('fr-FR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  return { countdown, resetTimeLabel };
 }
 
 export function FreeDailyPicksSection({
@@ -35,12 +48,21 @@ export function FreeDailyPicksSection({
   loading,
   onOpenPick,
 }: FreeDailyPicksSectionProps) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const picks: FreeDailyPickItem[] = [
     ...(data?.footballPicks ?? []),
     ...(data?.basketballPick ? [data.basketballPick] : []),
   ].slice(0, 3);
 
-  const lockCountdown = formatNextRotationLabel(data?.generatedAt);
+  const { countdown, resetTimeLabel } = getNextDailyResetInfo(nowMs);
 
   return (
     <section
@@ -58,19 +80,17 @@ export function FreeDailyPicksSection({
             </h2>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
               <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
-              <span>Figés 24h</span>
+              <span>Figés jusqu’à {resetTimeLabel}</span>
             </span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            3 matchs gratuits par jour (2 Football · 1 Basketball) · Aucun nouveau match pendant 24 heures.
+            3 matchs gratuits par jour (2 Football · 1 Basketball) · Renouvellement automatique chaque jour à {resetTimeLabel}.
           </p>
         </div>
 
-        {lockCountdown && (
-          <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-600 dark:text-slate-300 shrink-0">
-            Prochains matchs dans {lockCountdown}
-          </span>
-        )}
+        <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-700 dark:text-slate-200 shrink-0">
+          Prochains matchs dans {countdown} (à {resetTimeLabel})
+        </span>
       </div>
 
       {loading && picks.length === 0 ? (

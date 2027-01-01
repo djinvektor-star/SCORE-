@@ -1477,508 +1477,75 @@
   "phoneAccounts": {},
   "emailAccounts": {},
   "vipDailyPacks": {},
-  "vipHistoryEntries": {},
-  "freeDailyPicks": {
-    "2026-12-17": {
-      "version": 1,
-      "dateKey": "2026-12-17",
-      "generatedAt": "2026-12-17T14:08:31.170Z",
-      "footballPicks": [
-        {
-          "matchId": 780283486,
-          "sportId": 1,
-          "sportLabel": "Football",
-          "league": "Koweït. Division 1",
-          "homeTeam": "Al Shamiya",
-          "awayTeam": "Khaitan",
-          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/121e1dc6e2bb462de4890957909d5263.png",
-          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/5fdd76189995cc8d8fb5eccdb08d750b.PNG",
-          "homeImages": [
-            "121e1dc6e2bb462de4890957909d5263.png"
-          ],
-          "awayImages": [
-            "5fdd76189995cc8d8fb5eccdb08d750b.PNG"
-          ],
-          "kickoffUnix": 1797517500,
-          "isLive": false,
-          "marketCategory": "Total Buts",
-          "selection": "Plus de 3.5 buts",
-          "odds": 2.12,
-          "confidence": 83,
-          "rationale": "Profil offensif élevé des deux équipes selon la ligne de buts 1xBet.",
-          "rawMatch": {
-            "I": 780283486,
-            "SI": 1,
-            "SN": "Football",
-            "L": "Koweït. Division 1",
-            "LE": "Kuwait. Division 1",
-            "O1": "Al Shamiya",
-            "O2": "Khaitan",
-            "O1E": "Al Shamiya",
-            "O2E": "Khaitan",
-            "O1IMG": [
-              "121e1dc6e2bb462de4890957909d5263.png"
-            ],
-            "O2IMG": [
-              "5fdd76189995cc8d8fb5eccdb08d750b.PNG"
-            ],
-            "S": 1797517500,
-            "WP": {
-              "P1": 0.14,
-              "P2": 0.66,
-              "PX": 0.2
-            },
-            "E": [
-              {
-                "T": 6,
-                "C": 1.048,
-                "CV": "1.048",
-                "G": 8
-              },
-              {
-                "T": 5,
-                "C": 1.104,
-                "CV": "1.104",
-                "G": 8
-              },
-              {
-                "T": 3,
-                "C": 1.36,
-                "CV": "1.36",
-                "G": 1
-              },
-              {
-                "T": 11,
-                "P": 0.5,
-                "C": 1.5,
-                "CV": "1.5",
-                "G": 15,
-                "CE": 1
-              },
-              {
-                "T": 180,
-                "C": 1.59,
-                "CV": "1.59",
-                "G": 19
-              },
-              {
-                "T": 10,
-                "P": 3.5,
-                "C": 1.615,
-                "CV": "1.615",
-                "G": 17,
-                "CE": 1
-              },
-              {
-                "T": 14,
-                "P": 2.5,
-                "C": 1.62,
-                "CV": "1.62",
-                "G": 62,
-                "CE": 1
-              },
-              {
-                "T": 7,
-                "P": 1.5,
-                "C": 1.63,
-                "CV": "1.63",
-                "G": 2,
-                "CE": 1
-              },
-              {
-                "T": 3828,
-                "P": 3.25,
-                "C": 1.75,
-                "CV": "1.75",
-                "G": 99,
-                "CE": 1
-              },
-              {
-                "T": 3829,
-                "P": 1.25,
-                "C": 1.81,
-                "CV": "1.81",
-                "G": 2854,
-                "CE": 1
-              },
-              {
-                "T": 3830,
-                "P": -1.25,
-                "C": 1.81,
-                "CV": "1.81",
-                "G": 2854,
-                "CE": 1
-              },
-              {
-                "T": 3827,
-                "P": 3.25,
-                "C": 1.88,
-                "CV": "1.88",
-                "G": 99,
-                "CE": 1
-              },
-              {
-                "T": 8,
-                "P": -1.5,
-                "C": 2.03,
-                "CV": "2.03",
-                "G": 2,
-                "CE": 1
-              },
-              {
-                "T": 9,
-                "P": 3.5,
-                "C": 2.12,
-                "CV": "2.12",
-                "G": 17,
-                "CE": 1
-              },
-              {
-                "T": 13,
-                "P": 2.5,
-                "C": 2.15,
-                "CV": "2.15",
-                "G": 62,
-                "CE": 1
-              },
-              {
-                "T": 181,
-                "C": 2.171,
-                "CV": "2.171",
-                "G": 19
-              },
-              {
-                "T": 12,
-                "P": 0.5,
-                "C": 2.4,
-                "CV": "2.4",
-                "G": 15,
-                "CE": 1
-              },
-              {
-                "T": 4,
-                "C": 2.63,
-                "CV": "2.63",
-                "G": 8
-              },
-              {
-                "T": 2,
-                "C": 4.65,
-                "CV": "4.65",
-                "G": 1
-              },
-              {
-                "T": 1,
-                "C": 6.29,
-                "CV": "6.29",
-                "G": 1
-              }
-            ]
-          }
-        },
-        {
-          "matchId": 780186309,
-          "sportId": 1,
-          "sportLabel": "Football",
-          "league": "Cameroun. Elite One",
-          "homeTeam": "Gazelle FA",
-          "awayTeam": "Aigle Royal Menoua",
-          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/be1d886e339442e6e0decf3816d57749.png",
-          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/7bccf5d7ed50ae7d88dcdb4466bb602d.png",
-          "homeImages": [
-            "be1d886e339442e6e0decf3816d57749.png"
-          ],
-          "awayImages": [
-            "7bccf5d7ed50ae7d88dcdb4466bb602d.png"
-          ],
-          "kickoffUnix": 1797517800,
-          "isLive": false,
-          "marketCategory": "1X2",
-          "selection": "Victoire Gazelle FA",
-          "odds": 1.45,
-          "confidence": 86,
-          "rationale": "Avantage domicile et dynamique favorable confirmée par les cotes 1xBet du jour.",
-          "rawMatch": {
-            "I": 780186309,
-            "SI": 1,
-            "SN": "Football",
-            "L": "Cameroun. Elite One",
-            "LE": "Cameroon. Elite One",
-            "O1": "Gazelle FA",
-            "O2": "Aigle Royal Menoua",
-            "O1E": "Gazelle FA",
-            "O2E": "Aigle Royal Menoua",
-            "O1IMG": [
-              "be1d886e339442e6e0decf3816d57749.png"
-            ],
-            "O2IMG": [
-              "7bccf5d7ed50ae7d88dcdb4466bb602d.png"
-            ],
-            "S": 1797517800,
-            "WP": {
-              "P1": 0.62,
-              "P2": 0.14,
-              "PX": 0.24
-            },
-            "E": [
-              {
-                "T": 4,
-                "C": 1.049,
-                "CV": "1.049",
-                "G": 8
-              },
-              {
-                "T": 5,
-                "C": 1.161,
-                "CV": "1.161",
-                "G": 8
-              },
-              {
-                "T": 1,
-                "C": 1.45,
-                "CV": "1.45",
-                "G": 1
-              },
-              {
-                "T": 8,
-                "P": 1.5,
-                "C": 1.48,
-                "CV": "1.48",
-                "G": 2,
-                "CE": 1
-              },
-              {
-                "T": 3829,
-                "P": -0.75,
-                "C": 1.58,
-                "CV": "1.58",
-                "G": 2854,
-                "CE": 1
-              },
-              {
-                "T": 11,
-                "P": 1.5,
-                "C": 1.61,
-                "CV": "1.61",
-                "G": 15,
-                "CE": 1
-              },
-              {
-                "T": 13,
-                "P": 0.5,
-                "C": 1.62,
-                "CV": "1.62",
-                "G": 62,
-                "CE": 1
-              },
-              {
-                "T": 3828,
-                "P": 2.75,
-                "C": 1.72,
-                "CV": "1.72",
-                "G": 99,
-                "CE": 1
-              },
-              {
-                "T": 9,
-                "P": 2.5,
-                "C": 1.75,
-                "CV": "1.75",
-                "G": 17,
-                "CE": 1
-              },
-              {
-                "T": 181,
-                "C": 1.829,
-                "CV": "1.829",
-                "G": 19
-              },
-              {
-                "T": 180,
-                "C": 1.84,
-                "CV": "1.84",
-                "G": 19
-              },
-              {
-                "T": 3827,
-                "P": 2.75,
-                "C": 1.909,
-                "CV": "1.909",
-                "G": 99,
-                "CE": 1
-              },
-              {
-                "T": 10,
-                "P": 2.5,
-                "C": 1.93,
-                "CV": "1.93",
-                "G": 17,
-                "CE": 1
-              },
-              {
-                "T": 3830,
-                "P": 0.75,
-                "C": 2.12,
-                "CV": "2.12",
-                "G": 2854,
-                "CE": 1
-              },
-              {
-                "T": 14,
-                "P": 0.5,
-                "C": 2.13,
-                "CV": "2.13",
-                "G": 62,
-                "CE": 1
-              },
-              {
-                "T": 12,
-                "P": 1.5,
-                "C": 2.17,
-                "CV": "2.17",
-                "G": 15,
-                "CE": 1
-              },
-              {
-                "T": 7,
-                "P": -1.5,
-                "C": 2.33,
-                "CV": "2.33",
-                "G": 2,
-                "CE": 1
-              },
-              {
-                "T": 6,
-                "C": 2.35,
-                "CV": "2.35",
-                "G": 8
-              },
-              {
-                "T": 2,
-                "C": 3.85,
-                "CV": "3.85",
-                "G": 1
-              },
-              {
-                "T": 3,
-                "C": 6.26,
-                "CV": "6.26",
-                "G": 1
-              }
-            ]
-          }
-        }
-      ],
-      "basketballPick": {
-        "matchId": 780347341,
-        "sportId": 3,
-        "sportLabel": "Basketball",
-        "league": "Championnat d'Angola. Femmes",
-        "homeTeam": "Cidade Do Kilamba (Women)",
-        "awayTeam": "Nucleo Desportivo LabombaInter (Femmes)",
-        "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/7cc7556e807a3ba90cdb3f98cc995395.png",
-        "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/ee86ae84c4553b5e93a957f2b3b3cea4.png",
-        "homeImages": [
-          "7cc7556e807a3ba90cdb3f98cc995395.png"
-        ],
-        "awayImages": [
-          "ee86ae84c4553b5e93a957f2b3b3cea4.png"
-        ],
-        "kickoffUnix": 1797517800,
-        "isLive": false,
-        "marketCategory": "Total Points",
-        "selection": "Plus de 101.5 points",
-        "odds": 1.82,
-        "confidence": 82,
-        "rationale": "Cadence offensive élevée attendue autour de la ligne de points 1xBet.",
-        "rawMatch": {
-          "I": 780347341,
-          "SI": 3,
-          "SN": "Basketball",
-          "L": "Championnat d'Angola. Femmes",
-          "LE": "Angola Championship. Women",
-          "O1": "Cidade Do Kilamba (Women)",
-          "O2": "Nucleo Desportivo LabombaInter (Femmes)",
-          "O1E": "Cidade Do Kilamba (Women)",
-          "O2E": "Nucleo Desportivo LabombaInter (Women)",
-          "O1IMG": [
-            "7cc7556e807a3ba90cdb3f98cc995395.png"
-          ],
-          "O2IMG": [
-            "ee86ae84c4553b5e93a957f2b3b3cea4.png"
-          ],
-          "S": 1797517800,
-          "WP": {
-            "P1": 0.77,
-            "P2": 0.23
-          },
-          "E": [
-            {
-              "T": 401,
-              "C": 1.2,
-              "CV": "1.2",
-              "G": 101
-            },
-            {
-              "T": 3653,
-              "C": 1.21,
-              "CV": "1.21",
-              "G": 2766
-            },
-            {
-              "T": 8,
-              "P": 9.5,
-              "C": 1.76,
-              "CV": "1.76",
-              "G": 2,
-              "CE": 1
-            },
-            {
-              "T": 9,
-              "P": 101.5,
-              "C": 1.82,
-              "CV": "1.82",
-              "G": 17,
-              "CE": 1
-            },
-            {
-              "T": 10,
-              "P": 101.5,
-              "C": 1.82,
-              "CV": "1.82",
-              "G": 17,
-              "CE": 1
-            },
-            {
-              "T": 7,
-              "P": -9.5,
-              "C": 1.86,
-              "CV": "1.86",
-              "G": 2,
-              "CE": 1
-            },
-            {
-              "T": 402,
-              "C": 3.94,
-              "CV": "3.94",
-              "G": 101
-            },
-            {
-              "T": 3655,
-              "C": 4.33,
-              "CV": "4.33",
-              "G": 2766
-            },
-            {
-              "T": 3654,
-              "C": 15,
-              "CV": "15",
-              "G": 2766
-            }
-          ]
-        }
-      }
+  "vipHistoryEntries": {
+    "2027-01-01:free:1:784059984": {
+      "id": "2027-01-01:free:1:784059984",
+      "dateKey": "2027-01-01",
+      "matchId": 784059984,
+      "sportId": 1,
+      "category": "free",
+      "categoryLabel": "Gratuit · Football",
+      "league": "Angleterre. Championship",
+      "homeTeam": "Watford",
+      "awayTeam": "Queens Park Rangers",
+      "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/2018.png",
+      "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/1982.png",
+      "kickoffUnix": 1798815600,
+      "marketCategory": "1X2",
+      "selection": "Victoire Queens Park Rangers",
+      "odds": 1.456,
+      "confidence": 85,
+      "status": "pending",
+      "finalScore": "",
+      "publishedAt": "2027-01-01T16:17:03.539Z",
+      "settledAt": null
     },
+    "2027-01-01:free:1:784060190": {
+      "id": "2027-01-01:free:1:784060190",
+      "dateKey": "2027-01-01",
+      "matchId": 784060190,
+      "sportId": 1,
+      "category": "free",
+      "categoryLabel": "Gratuit · Football",
+      "league": "Angleterre. Championship",
+      "homeTeam": "Derby County",
+      "awayTeam": "Blackburn Rovers",
+      "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/5869a3ddb49b664a20b8c28f3056dcd2.png",
+      "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/06a93b1ec64360deb82afee493b226b1.png",
+      "kickoffUnix": 1798815600,
+      "marketCategory": "1X2",
+      "selection": "Victoire Blackburn Rovers",
+      "odds": 1.58,
+      "confidence": 85,
+      "status": "pending",
+      "finalScore": "",
+      "publishedAt": "2027-01-01T16:17:03.539Z",
+      "settledAt": null
+    },
+    "2027-01-01:free:3:784073281": {
+      "id": "2027-01-01:free:3:784073281",
+      "dateKey": "2027-01-01",
+      "matchId": 784073281,
+      "sportId": 3,
+      "category": "free",
+      "categoryLabel": "Gratuit · Basketball",
+      "league": "Grande-Bretagne. Super Ligue",
+      "homeTeam": "Leicester Riders",
+      "awayTeam": "Liverpool",
+      "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/387224e415d4d5713503b7601e579cb0.png",
+      "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/5daa8f82fd7fb14c74b9764e9ad84828.png",
+      "kickoffUnix": 1798819200,
+      "marketCategory": "Total Points",
+      "selection": "Plus de 171.5 points",
+      "odds": 1.83,
+      "confidence": 82,
+      "status": "pending",
+      "finalScore": "",
+      "publishedAt": "2027-01-01T16:17:03.539Z",
+      "settledAt": null
+    }
+  },
+  "freeDailyPicks": {
     "2026-12-18": {
       "version": 1,
       "dateKey": "2026-12-18",
@@ -8267,6 +7834,753 @@
           ]
         }
       }
+    },
+    "2027-01-01": {
+      "version": 3,
+      "dateKey": "2027-01-01",
+      "generatedAt": "2027-01-01T16:17:03.539Z",
+      "footballPicks": [
+        {
+          "matchId": 784059984,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Angleterre. Championship",
+          "homeTeam": "Watford",
+          "awayTeam": "Queens Park Rangers",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/2018.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/1982.png",
+          "homeImages": [
+            "2018.png"
+          ],
+          "awayImages": [
+            "1982.png"
+          ],
+          "kickoffUnix": 1798815600,
+          "isLive": true,
+          "minuteText": "56'",
+          "currentScore": "0 - 1",
+          "marketCategory": "1X2",
+          "selection": "Victoire Queens Park Rangers",
+          "odds": 1.456,
+          "confidence": 85,
+          "rationale": "Supériorité statistique à l’extérieur validée sur les marchés 1xBet.",
+          "rawMatch": {
+            "I": 784059984,
+            "SI": 1,
+            "SN": "Football",
+            "L": "Angleterre. Championship",
+            "LE": "England. Championship",
+            "O1": "Watford",
+            "O2": "Queens Park Rangers",
+            "O1E": "Watford",
+            "O2E": "Queens Park Rangers",
+            "O1IMG": [
+              "2018.png"
+            ],
+            "O2IMG": [
+              "1982.png"
+            ],
+            "S": 1798815600,
+            "SC": {
+              "FS": {
+                "S2": 1
+              },
+              "PS": [
+                {
+                  "Key": 1,
+                  "Value": {
+                    "S2": 1,
+                    "NF": "1ère mi-temps"
+                  }
+                },
+                {
+                  "Key": 2,
+                  "Value": {
+                    "NF": "2ème mi-temps"
+                  }
+                }
+              ],
+              "CP": 2,
+              "CPS": "2ème mi-temps",
+              "HC": 1,
+              "TS": 3383,
+              "I": "",
+              "ST": [
+                {
+                  "Key": 0,
+                  "Value": [
+                    {
+                      "ID": 93,
+                      "S1": "0.23",
+                      "S2": "0.93",
+                      "N": "xG"
+                    },
+                    {
+                      "ID": 45,
+                      "S1": "63",
+                      "S2": "49",
+                      "N": "Attaques"
+                    },
+                    {
+                      "ID": 58,
+                      "S1": "43",
+                      "S2": "18",
+                      "N": "Attaques dangereuses"
+                    },
+                    {
+                      "ID": 29,
+                      "S1": "62",
+                      "S2": "38",
+                      "N": "Possession %"
+                    },
+                    {
+                      "ID": 59,
+                      "S1": "0",
+                      "S2": "4",
+                      "N": "Tirs cadrés"
+                    },
+                    {
+                      "ID": 60,
+                      "S1": "7",
+                      "S2": "2",
+                      "N": "Tirs non cadrés"
+                    },
+                    {
+                      "ID": 26,
+                      "S1": "0",
+                      "S2": "1",
+                      "N": "Cartons jaunes"
+                    },
+                    {
+                      "ID": 47,
+                      "S1": "3",
+                      "S2": "0",
+                      "N": "Arrêts"
+                    },
+                    {
+                      "ID": 70,
+                      "S1": "4",
+                      "S2": "1",
+                      "N": "Corner"
+                    },
+                    {
+                      "ID": 71,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Red card"
+                    },
+                    {
+                      "ID": 72,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Penalty"
+                    },
+                    {
+                      "ID": 92,
+                      "S1": "4",
+                      "S2": "0",
+                      "N": "Substitutions"
+                    },
+                    {
+                      "ID": 94,
+                      "S1": "4",
+                      "S2": "5",
+                      "N": "Key Passes"
+                    },
+                    {
+                      "ID": 95,
+                      "S1": "84",
+                      "S2": "84",
+                      "N": "Passing Accuracy %"
+                    },
+                    {
+                      "ID": 96,
+                      "S1": "10",
+                      "S2": "5",
+                      "N": "Crosses"
+                    }
+                  ]
+                }
+              ],
+              "SLS": "56 minutes"
+            },
+            "E": [
+              {
+                "T": 6,
+                "C": 1.056,
+                "CV": "1.056",
+                "G": 8
+              },
+              {
+                "T": 5,
+                "C": 1.24,
+                "CV": "1.24",
+                "G": 8
+              },
+              {
+                "T": 3,
+                "C": 1.456,
+                "CV": "1.456",
+                "G": 1
+              },
+              {
+                "T": 9,
+                "P": 2,
+                "C": 1.64,
+                "CV": "1.64",
+                "G": 17
+              },
+              {
+                "T": 7,
+                "P": 1,
+                "C": 1.76,
+                "CV": "1.76",
+                "G": 2
+              },
+              {
+                "T": 14,
+                "P": 1.5,
+                "C": 1.816,
+                "CV": "1.816",
+                "G": 62
+              },
+              {
+                "T": 11,
+                "P": 0.5,
+                "C": 1.865,
+                "CV": "1.865",
+                "G": 15
+              },
+              {
+                "T": 180,
+                "C": 1.865,
+                "CV": "1.865",
+                "G": 19
+              },
+              {
+                "T": 12,
+                "P": 0.5,
+                "C": 1.936,
+                "CV": "1.936",
+                "G": 15
+              },
+              {
+                "T": 181,
+                "C": 1.936,
+                "CV": "1.936",
+                "G": 19
+              },
+              {
+                "T": 13,
+                "P": 1.5,
+                "C": 1.99,
+                "CV": "1.99",
+                "G": 62
+              },
+              {
+                "T": 8,
+                "P": -1,
+                "C": 2.14,
+                "CV": "2.14",
+                "G": 2
+              },
+              {
+                "T": 10,
+                "P": 2,
+                "C": 2.34,
+                "CV": "2.34",
+                "G": 17
+              },
+              {
+                "T": 4,
+                "C": 2.744,
+                "CV": "2.744",
+                "G": 8
+              },
+              {
+                "T": 2,
+                "C": 4.02,
+                "CV": "4.02",
+                "G": 1
+              },
+              {
+                "T": 1,
+                "C": 9.51,
+                "CV": "9.51",
+                "G": 1
+              }
+            ]
+          }
+        },
+        {
+          "matchId": 784060190,
+          "sportId": 1,
+          "sportLabel": "Football",
+          "league": "Angleterre. Championship",
+          "homeTeam": "Derby County",
+          "awayTeam": "Blackburn Rovers",
+          "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/5869a3ddb49b664a20b8c28f3056dcd2.png",
+          "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/06a93b1ec64360deb82afee493b226b1.png",
+          "homeImages": [
+            "5869a3ddb49b664a20b8c28f3056dcd2.png"
+          ],
+          "awayImages": [
+            "06a93b1ec64360deb82afee493b226b1.png"
+          ],
+          "kickoffUnix": 1798815600,
+          "isLive": true,
+          "minuteText": "53'",
+          "currentScore": "0 - 1",
+          "marketCategory": "1X2",
+          "selection": "Victoire Blackburn Rovers",
+          "odds": 1.58,
+          "confidence": 85,
+          "rationale": "Supériorité statistique à l’extérieur validée sur les marchés 1xBet.",
+          "rawMatch": {
+            "I": 784060190,
+            "SI": 1,
+            "SN": "Football",
+            "L": "Angleterre. Championship",
+            "LE": "England. Championship",
+            "O1": "Derby County",
+            "O2": "Blackburn Rovers",
+            "O1E": "Derby County",
+            "O2E": "Blackburn Rovers",
+            "O1IMG": [
+              "5869a3ddb49b664a20b8c28f3056dcd2.png"
+            ],
+            "O2IMG": [
+              "06a93b1ec64360deb82afee493b226b1.png"
+            ],
+            "S": 1798815600,
+            "SC": {
+              "FS": {
+                "S2": 1
+              },
+              "PS": [
+                {
+                  "Key": 1,
+                  "Value": {
+                    "S2": 1,
+                    "NF": "1ère mi-temps"
+                  }
+                },
+                {
+                  "Key": 2,
+                  "Value": {
+                    "NF": "2ème mi-temps"
+                  }
+                }
+              ],
+              "CP": 2,
+              "CPS": "2ème mi-temps",
+              "HC": 1,
+              "TS": 3189,
+              "I": "",
+              "ST": [
+                {
+                  "Key": 0,
+                  "Value": [
+                    {
+                      "ID": 93,
+                      "S1": "0.71",
+                      "S2": "1.44",
+                      "N": "xG"
+                    },
+                    {
+                      "ID": 45,
+                      "S1": "58",
+                      "S2": "60",
+                      "N": "Attaques"
+                    },
+                    {
+                      "ID": 58,
+                      "S1": "33",
+                      "S2": "20",
+                      "N": "Attaques dangereuses"
+                    },
+                    {
+                      "ID": 29,
+                      "S1": "52",
+                      "S2": "48",
+                      "N": "Possession %"
+                    },
+                    {
+                      "ID": 59,
+                      "S1": "1",
+                      "S2": "2",
+                      "N": "Tirs cadrés"
+                    },
+                    {
+                      "ID": 60,
+                      "S1": "4",
+                      "S2": "4",
+                      "N": "Tirs non cadrés"
+                    },
+                    {
+                      "ID": 26,
+                      "S1": "2",
+                      "S2": "0",
+                      "N": "Cartons jaunes"
+                    },
+                    {
+                      "ID": 47,
+                      "S1": "1",
+                      "S2": "1",
+                      "N": "Arrêts"
+                    },
+                    {
+                      "ID": 70,
+                      "S1": "5",
+                      "S2": "3",
+                      "N": "Corner"
+                    },
+                    {
+                      "ID": 71,
+                      "S1": "0",
+                      "S2": "0",
+                      "N": "Red card"
+                    },
+                    {
+                      "ID": 72,
+                      "S1": "0",
+                      "S2": "1",
+                      "N": "Penalty"
+                    },
+                    {
+                      "ID": 92,
+                      "S1": "3",
+                      "S2": "0",
+                      "N": "Substitutions"
+                    },
+                    {
+                      "ID": 94,
+                      "S1": "3",
+                      "S2": "4",
+                      "N": "Key Passes"
+                    },
+                    {
+                      "ID": 95,
+                      "S1": "75",
+                      "S2": "78",
+                      "N": "Passing Accuracy %"
+                    },
+                    {
+                      "ID": 96,
+                      "S1": "12",
+                      "S2": "9",
+                      "N": "Crosses"
+                    }
+                  ]
+                }
+              ],
+              "SLS": "53 minutes"
+            },
+            "E": [
+              {
+                "T": 6,
+                "C": 1.09,
+                "CV": "1.09",
+                "G": 8
+              },
+              {
+                "T": 5,
+                "C": 1.28,
+                "CV": "1.28",
+                "G": 8
+              },
+              {
+                "T": 3,
+                "C": 1.58,
+                "CV": "1.58",
+                "G": 1
+              },
+              {
+                "T": 7,
+                "P": 1,
+                "C": 1.605,
+                "CV": "1.605",
+                "G": 2
+              },
+              {
+                "T": 9,
+                "P": 2,
+                "C": 1.616,
+                "CV": "1.616",
+                "G": 17
+              },
+              {
+                "T": 14,
+                "P": 1.5,
+                "C": 1.725,
+                "CV": "1.725",
+                "G": 62
+              },
+              {
+                "T": 11,
+                "P": 0.5,
+                "C": 1.73,
+                "CV": "1.73",
+                "G": 15
+              },
+              {
+                "T": 180,
+                "C": 1.73,
+                "CV": "1.73",
+                "G": 19
+              },
+              {
+                "T": 12,
+                "P": 0.5,
+                "C": 2.104,
+                "CV": "2.104",
+                "G": 15
+              },
+              {
+                "T": 181,
+                "C": 2.104,
+                "CV": "2.104",
+                "G": 19
+              },
+              {
+                "T": 13,
+                "P": 1.5,
+                "C": 2.115,
+                "CV": "2.115",
+                "G": 62
+              },
+              {
+                "T": 4,
+                "C": 2.38,
+                "CV": "2.38",
+                "G": 8
+              },
+              {
+                "T": 10,
+                "P": 2,
+                "C": 2.392,
+                "CV": "2.392",
+                "G": 17
+              },
+              {
+                "T": 8,
+                "P": -1,
+                "C": 2.425,
+                "CV": "2.425",
+                "G": 2
+              },
+              {
+                "T": 2,
+                "C": 3.65,
+                "CV": "3.65",
+                "G": 1
+              },
+              {
+                "T": 1,
+                "C": 7.37,
+                "CV": "7.37",
+                "G": 1
+              }
+            ]
+          }
+        }
+      ],
+      "basketballPick": {
+        "matchId": 784073281,
+        "sportId": 3,
+        "sportLabel": "Basketball",
+        "league": "Grande-Bretagne. Super Ligue",
+        "homeTeam": "Leicester Riders",
+        "awayTeam": "Liverpool",
+        "homeLogo": "https://v3.traincdn.com/sfiles/logo_teams/387224e415d4d5713503b7601e579cb0.png",
+        "awayLogo": "https://v3.traincdn.com/sfiles/logo_teams/5daa8f82fd7fb14c74b9764e9ad84828.png",
+        "homeImages": [
+          "387224e415d4d5713503b7601e579cb0.png"
+        ],
+        "awayImages": [
+          "5daa8f82fd7fb14c74b9764e9ad84828.png"
+        ],
+        "kickoffUnix": 1798819200,
+        "isLive": true,
+        "minuteText": "9'",
+        "currentScore": "28 - 13",
+        "marketCategory": "Total Points",
+        "selection": "Plus de 171.5 points",
+        "odds": 1.83,
+        "confidence": 82,
+        "rationale": "Cadence offensive élevée attendue autour de la ligne de points 1xBet.",
+        "rawMatch": {
+          "I": 784073281,
+          "SI": 3,
+          "SN": "Basketball",
+          "L": "Grande-Bretagne. Super Ligue",
+          "LE": "Great Britain. Super League",
+          "O1": "Leicester Riders",
+          "O2": "Liverpool",
+          "O1E": "Leicester Riders",
+          "O2E": "Liverpool",
+          "O1IMG": [
+            "387224e415d4d5713503b7601e579cb0.png"
+          ],
+          "O2IMG": [
+            "5daa8f82fd7fb14c74b9764e9ad84828.png"
+          ],
+          "S": 1798819200,
+          "SC": {
+            "FS": {
+              "S1": 28,
+              "S2": 13
+            },
+            "PS": [
+              {
+                "Key": 1,
+                "Value": {
+                  "S1": 28,
+                  "S2": 13,
+                  "NF": "1er quart-temps"
+                }
+              }
+            ],
+            "CP": 1,
+            "CPS": "1er quart-temps",
+            "HC": 1,
+            "TS": 550,
+            "I": "",
+            "ST": [
+              {
+                "Key": 0,
+                "Value": [
+                  {
+                    "ID": 53,
+                    "S1": "1",
+                    "S2": "2",
+                    "N": "Fautes"
+                  },
+                  {
+                    "ID": 52,
+                    "S1": "5",
+                    "S2": "4",
+                    "N": "Temps morts restant"
+                  },
+                  {
+                    "ID": 49,
+                    "S1": "2",
+                    "S2": "1",
+                    "N": "Paniers à 2 Points"
+                  },
+                  {
+                    "ID": 48,
+                    "S1": "6",
+                    "S2": "3",
+                    "N": "Paniers à 3 Points"
+                  },
+                  {
+                    "ID": 50,
+                    "S1": "4",
+                    "S2": "2",
+                    "N": "Lancers francs"
+                  },
+                  {
+                    "ID": 51,
+                    "S1": "100",
+                    "S2": "100",
+                    "N": "Lancers francs marqués%"
+                  }
+                ]
+              }
+            ],
+            "SLS": "9 minutes"
+          },
+          "E": [
+            {
+              "T": 401,
+              "C": 1.296,
+              "CV": "1.296",
+              "G": 101
+            },
+            {
+              "T": 3653,
+              "C": 1.31,
+              "CV": "1.31",
+              "G": 2766
+            },
+            {
+              "T": 14,
+              "P": 82.5,
+              "C": 1.795,
+              "CV": "1.795",
+              "G": 62
+            },
+            {
+              "T": 8,
+              "P": 8.5,
+              "C": 1.82,
+              "CV": "1.82",
+              "G": 2
+            },
+            {
+              "T": 9,
+              "P": 171.5,
+              "C": 1.83,
+              "CV": "1.83",
+              "G": 17
+            },
+            {
+              "T": 11,
+              "P": 89.5,
+              "C": 1.832,
+              "CV": "1.832",
+              "G": 15
+            },
+            {
+              "T": 7,
+              "P": -8.5,
+              "C": 1.88,
+              "CV": "1.88",
+              "G": 2
+            },
+            {
+              "T": 12,
+              "P": 89.5,
+              "C": 1.888,
+              "CV": "1.888",
+              "G": 15
+            },
+            {
+              "T": 10,
+              "P": 171.5,
+              "C": 1.91,
+              "CV": "1.91",
+              "G": 17
+            },
+            {
+              "T": 13,
+              "P": 82.5,
+              "C": 1.93,
+              "CV": "1.93",
+              "G": 62
+            },
+            {
+              "T": 402,
+              "C": 3.37,
+              "CV": "3.37",
+              "G": 101
+            },
+            {
+              "T": 3655,
+              "C": 3.62,
+              "CV": "3.62",
+              "G": 2766
+            },
+            {
+              "T": 3654,
+              "C": 17,
+              "CV": "17",
+              "G": 2766
+            }
+          ]
+        }
+      }
     }
   },
   "vipPackAutoPaused": true,
@@ -8462,6 +8776,7 @@
       ]
     }
   },
+  "dailyMatchHistory": {},
   "liveHourlySignalSlots": {},
   "liveTwoHourSignals": {},
   "userReviews": [],

@@ -1615,19 +1615,8 @@ async function ensureTodayVipDailyPack(force = false): Promise<VipDailyPackRecor
 let freeDailyPicksInFlight: Promise<FreeDailyPicksRecord | null> | null = null;
 let freeDailyPicksCooldownUntilMs = 0;
 
-const FREE_PICKS_LOCK_MS = 24 * 60 * 60 * 1000;
-
 async function ensureTodayFreeDailyPicks(force = false): Promise<FreeDailyPicksRecord | null> {
   const dateKey = new Date().toISOString().slice(0, 10);
-  const latest = getLatestFreeDailyPicks();
-  if (!force && latest) {
-    const generatedAtMs = Date.parse(latest.generatedAt || '');
-    if (Number.isFinite(generatedAtMs) && Date.now() - generatedAtMs < FREE_PICKS_LOCK_MS) {
-      // Strict 24-hour freeze: NEVER generate new matches before 24h have elapsed
-      return latest;
-    }
-  }
-
   const existing = getFreeDailyPicks(dateKey);
   const hasAnyToday = Boolean(
     existing && (existing.footballPicks.length > 0 || existing.basketballPick !== null)
