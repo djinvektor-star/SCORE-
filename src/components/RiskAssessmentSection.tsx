@@ -1,9 +1,21 @@
+import { useMemo, useState } from 'react';
+import { Check, Code2, Copy } from 'lucide-react';
 import type { FactualRiskAssessment, MatchAiAnalysis } from '../types/radarMatch';
+
+interface MatchJsonContext {
+  sport?: string;
+  competition?: string;
+  homeTeam?: string;
+  awayTeam?: string;
+  date?: string | null;
+  lieu?: string | null;
+}
 
 interface RiskAssessmentSectionProps {
   analysis: MatchAiAnalysis;
   hasLiveStats?: boolean;
   hasFlashscore?: boolean;
+  matchContext?: MatchJsonContext;
 }
 
 function resolveFallbackAssessment(
@@ -65,12 +77,146 @@ function resolveFallbackAssessment(
   };
 }
 
+function buildStructuredMatchJson(
+  analysis: MatchAiAnalysis,
+  assessment: FactualRiskAssessment,
+  ctx?: MatchJsonContext
+) {
+  const sport = String(ctx?.sport || 'Football').trim() || 'Football';
+  const competition = String(ctx?.competition || '').trim();
+  const home = String(ctx?.homeTeam || 'Équipe 1').trim() || 'Équipe 1';
+  const away = String(ctx?.awayTeam || 'Équipe 2').trim() || 'Équipe 2';
+  const rencontre = `${home} contre ${away}`;
+  const sportLow = sport.toLowerCase();
+  const isTwoWay =
+    (/tennis|volley|basket/i.test(sportLow) && !/football|soccer/i.test(sportLow)) ||
+    analysis.drawProb === 0;
+
+  const hRaw = Number(analysis.homeWinProb);
+  const dRaw = isTwoWay ? 0 : Number(analysis.drawProb);
+  const aRaw = Number(analysis.awayWinProb);
+  const hasProbs =
+    Number.isFinite(hRaw) &&
+    Number.isFinite(aRaw) &&
+    (hRaw > 0 || aRaw > 0 || (Number.isFinite(dRaw) && dRaw > 0));
+
+  let issues: Array<{ libelle: string; probabilite_pourcent: number | null }>;
+  if (hasProbs) {
+    const hSafe = Math.max(0, hRaw);
+    const dSafe = isTwoWay ? 0 : Math.max(0, Number.isFinite(dRaw) ? dRaw : 0);
+    const aSafe = Math.max(0, aRaw);
+    const total = hSafe + dSafe + aSafe;
+    const hPct = Math.round((hSafe / total) * 100);
+    const dPct = isTwoWay ? 0 : Math.round((dSafe / total) * 100);
+    const aPct = Math.max(0, 100 - hPct - dPct);
+    issues = isTwoWay
+      ? [
+          { libelle: `Victoire ${home}`, probabilite_pourcent: hPct },
+          { libelle: `Victoire ${away}`, probabilite_pourcent: aPct },
+        ]
+      : [
+          { libelle: `Victoire ${home}`, probabilite_pourcent: hPct },
+          { libelle: 'Match nul', probabilite_pourcent: dPct },
+          { libelle: `Victoire ${away}`, probabilite_pourcent: aPct },
+        ];
+  } else {
+    issues = isTwoWay
+      ? [
+          { libelle: `Victoire ${home}`, probabilite_pourcent: null },
+          { libelle: `Victoire ${away}`, probabilite_pourcent: null },
+        ]
+      : [
+          { libelle: `Victoire ${home}`, probabilite_pourcent: null },
+          { libelle: 'Match nul', probabilite_pourcent: null },
+          { libelle: `Victoire ${away}`, probabilite_pourcent: null },
+        ];
+  }
+
+  const formeEtStats =
+    analysis.standingsFormAnalysis?.verdict ||
+    (analysis.liveAnalysis?.liveStatsHighlights?.length
+      ? analysis.liveAnalysis.liveStatsHighlights.join(' ; ')
+      : assessment.providedData.join(' ; ')) ||
+    'Données statistiques insuffisantes dans le flux transmis.';
+
+  const confrontations =
+    analysis.h2hSummary ||
+    'Aucun historique détaillé de confrontations directes (H2H) fourni dans le contexte.';
+
+  const effectif = analysis.absencesImpact
+    ? `${analysis.absencesImpact.homeSummary} ${analysis.absencesImpact.awaySummary}`.trim()
+    : 'Compositions officielles et absences confirmées non fournies dans le flux.';
+
+  const tactique = [
+    analysis.styleAndTempo
+      ? `Rythme : ${analysis.styleAndTempo.tempoLabel}. ${analysis.styleAndTempo.homeStyle} vs ${analysis.styleAndTempo.awayStyle}.`
+      : '',
+    analysis.momentumTurningPoint || '',
+  ]
+    .filter(Boolean)
+    .join(' ') || 'Contexte tactique détaillé non confirmé par les données disponibles.';
+
+  const scoreEstime =
+    assessment.numericEstimate !== null && assessment.numericEstimate !== ''
+      ? assessment.numericEstimate
+      : null;
+
+  return {
+    match: {
+      sport,
+      competition,
+      rencontre,
+      date: ctx?.date ?? null,
+      lieu: ctx?.lieu ?? null,
+    },
+    resume: assessment.confidenceJustification || analysis.summary || '',
+    analyse: {
+      forme_et_statistiques: formeEtStats,
+      confrontations_directes: confrontations,
+      effectif_et_absences: effectif,
+      tactique_et_contexte: tactique,
+      limites_des_donnees: assessment.missingDataLimits,
+    },
+    prevision: {
+      issues,
+      score_ou_resultat_estime: scoreEstime,
+      facteurs_favorables: assessment.favorableFactors,
+      facteurs_defavorables: assessment.unfavorableFactors,
+      scenario_alternatif: assessment.plausibleAlternativeScenario,
+    },
+    confiance: {
+      niveau: assessment.confidenceTier,
+      justification: assessment.confidenceJustification,
+    },
+    sources: assessment.sourcesUsed,
+    avertissement: 'Cette analyse est une estimation incertaine, pas une garantie de résultat.',
+  };
+}
+
 export function RiskAssessmentSection({
   analysis,
   hasLiveStats = false,
   hasFlashscore = false,
+  matchContext,
 }: RiskAssessmentSectionProps) {
+  const [showJson, setShowJson] = useState(false);
+  const [copiedJson, setCopiedJson] = useState(false);
   const assessment = resolveFallbackAssessment(analysis, hasLiveStats, hasFlashscore);
+  const structuredJsonString = useMemo(
+    () => JSON.stringify(buildStructuredMatchJson(analysis, assessment, matchContext), null, 2),
+    [analysis, assessment, matchContext]
+  );
+
+  const handleCopyJson = () => {
+    try {
+      void navigator.clipboard?.writeText(structuredJsonString).then(() => {
+        setCopiedJson(true);
+        window.setTimeout(() => setCopiedJson(false), 1800);
+      });
+    } catch {
+      // Ignore clipboard restriction
+    }
+  };
 
   const tierUpper =
     assessment.confidenceTier === 'élevé'
@@ -184,6 +330,38 @@ export function RiskAssessmentSection({
         <div className="pt-2 border-t border-blue-100 dark:border-white/10 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
           {assessment.disclaimer}
         </div>
+        <div className="pt-2 border-t border-blue-100 dark:border-white/10 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowJson((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-500/25 bg-[#F4F8FF] dark:bg-[#0B172E] text-[11px] font-semibold text-blue-700 dark:text-sky-300 hover:bg-blue-50 dark:hover:bg-blue-500/10"
+          >
+            <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{showJson ? 'Masquer JSON' : 'Voir JSON structuré'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyJson}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-blue-200 dark:border-blue-500/25 bg-[#F4F8FF] dark:bg-[#0B172E] text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-500/10"
+          >
+            {copiedJson ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span>JSON copié</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Copier JSON</span>
+              </>
+            )}
+          </button>
+        </div>
+        {showJson && (
+          <pre className="mt-2 p-3 rounded-xl bg-slate-950 text-sky-100 text-[11px] font-mono overflow-x-auto max-h-72 leading-relaxed border border-blue-500/20">
+            {structuredJsonString}
+          </pre>
+        )}
       </div>
     </div>
   );

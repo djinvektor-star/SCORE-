@@ -30,7 +30,7 @@ import type { AppLanguage, TranslationBundle } from '../i18n/translations';
 import { parseJsonSafe } from '../lib/safeFetchJson';
 import { copyAppLink, getAppShareUrl, shareAppLink } from '../lib/shareAppLink';
 import { PWAInstallButton } from './PWAInstallButton';
-import { SPORT_OPTIONS } from '../types/liveFeed';
+import { SPORT_OPTIONS, type DailyMatchesSummary } from '../types/liveFeed';
 import type {
   AdminAccountSummary,
   AdminCodeSummary,
@@ -66,6 +66,7 @@ interface SettingsAdminViewProps {
   onUpdatePrefs: (patch: Partial<UserPreferences>) => void;
   notifPermission: NotificationPermission | 'unsupported';
   onRequestNotifPermission: () => void;
+  onTriggerDailyMatchesNotif?: (summary: DailyMatchesSummary) => void;
   onOpenPlans: () => void;
   adminPayments: PaymentRecord[];
   onReviewPayment: (
@@ -120,6 +121,7 @@ export function SettingsAdminView({
   onUpdatePrefs,
   notifPermission,
   onRequestNotifPermission,
+  onTriggerDailyMatchesNotif,
   onOpenPlans,
   adminPayments,
   onReviewPayment,
@@ -130,6 +132,65 @@ export function SettingsAdminView({
   globalHistory,
   t,
 }: SettingsAdminViewProps) {
+  const [dailySummary, setDailySummary] = useState<DailyMatchesSummary | null>(null);
+  const [dailySummaryLoading, setDailySummaryLoading] = useState(false);
+  const [dailyPushSending, setDailyPushSending] = useState(false);
+  const [dailyPushFeedback, setDailyPushFeedback] = useState<string | null>(null);
+
+  const loadDailySummary = useCallback(async (fresh = false) => {
+    setDailySummaryLoading(true);
+    try {
+      const res = await fetch(`/api/matches/daily-summary${fresh ? '?fresh=1' : ''}`);
+      if (res.ok) {
+        const data = (await res.json()) as DailyMatchesSummary;
+        setDailySummary(data);
+      }
+    } catch {
+      // Ignore transient network error
+    } finally {
+      setDailySummaryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDailySummary(false);
+  }, [loadDailySummary]);
+
+  const handleBroadcastDailyMatches = useCallback(async () => {
+    if (!isAdmin) return;
+    setDailyPushSending(true);
+    setDailyPushFeedback(null);
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (authToken) headers['x-auth-token'] = authToken;
+      if (adminToken) headers['x-admin-token'] = adminToken;
+      if (phoneToken) headers['x-phone-token'] = phoneToken;
+      const res = await fetch('/api/admin/push/send', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ mode: 'daily_matches' }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        sent?: number;
+        totalTargets?: number;
+        error?: string;
+        summary?: DailyMatchesSummary;
+      };
+      if (!res.ok) {
+        setDailyPushFeedback(json.error || 'Échec de l’envoi push.');
+      } else {
+        if (json.summary) setDailySummary(json.summary);
+        setDailyPushFeedback(
+          `Push envoyé : ${json.sent ?? 0}/${json.totalTargets ?? 0} abonné(s).`
+        );
+      }
+    } catch {
+      setDailyPushFeedback('Erreur réseau lors de l’envoi push.');
+    } finally {
+      setDailyPushSending(false);
+    }
+  }, [isAdmin, authToken, adminToken, phoneToken]);
+
   const [selCountry, setSelCountry] = useState('+223');
   const [phoneInput, setPhoneInput] = useState('');
   const [pinInput, setPinInput] = useState('');
@@ -185,7 +246,7 @@ export function SettingsAdminView({
     }
   };
 
-  const [adminTab, setAdminTab] = useState<'payments' | 'accounts' | 'codes' | 'matches' | 'signals'>('payments');
+  const [adminTab, setAdminTab] = useState<'payments' | 'accounts' | 'codes' | 'matches'>('payments');
   const [serverPayments, setServerPayments] = useState<PaymentRecord[]>([]);
   const [adminAccounts, setAdminAccounts] = useState<AdminAccountSummary[]>([]);
   const [adminCodes, setAdminCodes] = useState<AdminCodeSummary[]>([]);
@@ -1134,6 +1195,108 @@ export function SettingsAdminView({
               );
             })}
           </div>
+
+          <div className="pt-3 border-t border-blue-100 dark:border-white/10 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                  Matchs du jour disponibles
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Tous sports en direct et à venir (hors FIFA Virtuel)
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadDailySummary(true)}
+                disabled={dailySummaryLoading}
+                aria-label="Actualiser les matchs du jour"
+                className="p-1.5 rounded-lg border border-blue-200 dark:border-blue-500/25 text-blue-600 dark:text-sky-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${dailySummaryLoading ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            {dailySummary ? (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/20 px-2.5 py-2 text-center">
+                    <div className="font-mono text-base font-bold text-blue-700 dark:text-sky-300">
+                      {dailySummary.total}
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">Total</div>
+                  </div>
+                  <div className="rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/20 px-2.5 py-2 text-center">
+                    <div className="font-mono text-base font-bold text-emerald-600 dark:text-emerald-400">
+                      {dailySummary.totalLive}
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">En direct</div>
+                  </div>
+                  <div className="rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/20 px-2.5 py-2 text-center">
+                    <div className="font-mono text-base font-bold text-slate-800 dark:text-slate-100">
+                      {dailySummary.totalUpcoming}
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">À venir</div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  {dailySummary.bySport
+                    .filter((s) => s.id !== 85)
+                    .map((sp) => (
+                      <div
+                        key={sp.id}
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100/80 dark:border-white/10 text-xs"
+                      >
+                        <span className="text-slate-700 dark:text-slate-200 truncate">
+                          {sp.label}
+                        </span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white shrink-0">
+                          {sp.total}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  {onTriggerDailyMatchesNotif && (
+                    <button
+                      type="button"
+                      onClick={() => onTriggerDailyMatchesNotif(dailySummary)}
+                      className="px-3 py-1.5 text-xs font-semibold rounded-xl bg-blue-600 hover:bg-blue-500 text-white transition-colors"
+                    >
+                      Afficher la notification
+                    </button>
+                  )}
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => void handleBroadcastDailyMatches()}
+                      disabled={dailyPushSending}
+                      className="px-3 py-1.5 text-xs font-semibold rounded-xl border border-blue-200 dark:border-blue-500/30 bg-[#F4F8FF] dark:bg-[#071124] text-blue-700 dark:text-sky-300 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors disabled:opacity-50"
+                    >
+                      {dailyPushSending ? 'Envoi...' : 'Envoyer push à tous'}
+                    </button>
+                  )}
+                </div>
+
+                {dailyPushFeedback && (
+                  <p className="text-[11px] font-medium text-blue-700 dark:text-sky-300">
+                    {dailyPushFeedback}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {dailySummaryLoading
+                  ? 'Chargement du nombre de matchs...'
+                  : 'Impossible de charger le récapitulatif pour le moment.'}
+              </div>
+            )}
+          </div>
         </section>
 
         <section className="bg-white dark:bg-[#0B172E] border border-blue-100 dark:border-blue-500/20 rounded-2xl p-5 space-y-4 shadow-xs">
@@ -1293,7 +1456,6 @@ export function SettingsAdminView({
                   { id: 'accounts', label: `Comptes${mergedAccounts.length ? ` (${mergedAccounts.length})` : ''}` },
                   { id: 'codes', label: `Codes VIP${adminCodes.length ? ` (${adminCodes.length})` : ''}` },
                   { id: 'matches', label: 'Matchs' },
-                  { id: 'signals', label: 'Signaux' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -1942,99 +2104,6 @@ export function SettingsAdminView({
             </form>
           )}
 
-          {adminTab === 'signals' && (
-            <div className="space-y-5">
-              <div className="space-y-3">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Nettoyage global des signaux (tous les utilisateurs)
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Supprime les anciens signaux sur le serveur et dans l&apos;historique officiel pour tous les utilisateurs.
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await onPurgeSignals('old');
-                      setAdminMsg('Anciens signaux supprimés pour tous les utilisateurs.');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-500 transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Supprimer les anciens (&gt;6h)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await onPurgeSignals('settled');
-                      setAdminMsg('Signaux terminés supprimés pour tous les utilisateurs.');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-slate-700 dark:bg-[#0F203D] text-white hover:bg-red-600 transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Supprimer terminés</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await onPurgeSignals('all');
-                      setAdminMsg('Tous les signaux de l’historique ont été supprimés pour tous.');
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-500 transition-colors"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Tout supprimer (pour tous)</span>
-                  </button>
-                </div>
-              </div>
-
-              {globalHistory.filter((g) => g.status === 'active').length > 0 && (
-                <div className="space-y-2 pt-3 border-t border-blue-100 dark:border-blue-500/15">
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    Clôturer un signal actif
-                  </h3>
-                  <div className="space-y-2">
-                    {globalHistory
-                      .filter((g) => g.status === 'active')
-                      .slice(0, 6)
-                      .map((g) => (
-                        <div
-                          key={g.id}
-                          className="p-3 rounded-xl bg-[#F4F8FF] dark:bg-[#071124] border border-blue-100 dark:border-blue-500/15 flex flex-wrap items-center justify-between gap-2 text-xs"
-                        >
-                          <span>
-                            {g.homeTeam} vs {g.awayTeam} — {g.prediction}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => void onUpdateSignalStatus(g.id, 'won', g.exactScorePrediction || '')}
-                              className="px-2.5 py-1 rounded-md bg-blue-600 text-white font-semibold"
-                            >
-                              Validé
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void onUpdateSignalStatus(g.id, 'lost', '')}
-                              className="px-2.5 py-1 rounded-md bg-red-600 text-white font-semibold"
-                            >
-                              Perdu
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void onUpdateSignalStatus(g.id, 'cancelled', '')}
-                              className="px-2.5 py-1 rounded-md bg-slate-600 text-white font-semibold hover:bg-slate-500"
-                            >
-                              Annulé
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
         </section>
       )}
 

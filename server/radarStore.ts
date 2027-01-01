@@ -394,13 +394,75 @@ export interface ServerStoreData {
   vipEliteDailyPicks?: Record<string, VipEliteDailyPackRecord>;
   vipEliteTomorrowSnapshots?: Record<string, unknown>;
   vipEliteRadarDaily?: Record<string, VipEliteRadarDailyPackRecord>;
+  vipEliteDailyTotals?: Record<string, VipEliteDailyTotalsRecord>;
+  dailyMatchHistory?: Record<string, DailyMatchHistoryEntry>;
   liveHourlySignalSlots?: Record<string, unknown>;
   liveTwoHourSignals?: Record<string, LiveTwoHourSignalSlotRecord>;
   userReviews?: UserReviewRecord[];
   vapidKeys?: VapidKeysRecord | null;
   pushSubscriptions?: Record<string, PushSubscriptionRecord>;
   pushLastDailyDateKey?: string | null;
+  pushLastDailyMatchesDateKey?: string | null;
   pushLastResultsKey?: string | null;
+}
+
+export interface VipEliteDailyTotalPickRecord {
+  matchId: number;
+  sportId: 1 | 3;
+  sportLabel: 'Football' | 'Basketball';
+  league: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeLogo: string | null;
+  awayLogo: string | null;
+  kickoffUnix: number | null;
+  direction: 'over' | 'under';
+  line: number;
+  selection: string;
+  odds: number;
+  oppositeOdds: number | null;
+  confidence: number;
+  riskLevel: 'faible' | 'modéré' | 'élevé';
+  rationale: string;
+  capturedAt: string;
+  matchStatus?: 'upcoming' | 'live' | 'finished';
+  currentScore?: string;
+  minuteText?: string;
+  finalScore?: string | null;
+  outcome?: 'pending' | 'won' | 'lost' | 'cancelled';
+}
+
+export interface VipEliteDailyTotalsRecord {
+  version: number;
+  dateKey: string;
+  generatedAt: string;
+  lockedForDay: true;
+  analysisEngine: string;
+  footballPicks: VipEliteDailyTotalPickRecord[];
+  basketballPicks: VipEliteDailyTotalPickRecord[];
+}
+
+export interface DailyMatchHistoryEntry {
+  id: string;
+  tier: 'vip' | 'free';
+  dateKey: string;
+  matchId: number;
+  sportId: 1 | 3;
+  sportLabel: 'Football' | 'Basketball';
+  league: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeLogo: string | null;
+  awayLogo: string | null;
+  marketLabel: string;
+  selection: string;
+  odds: number;
+  finalScore: string;
+  homeScore: number;
+  awayScore: number;
+  outcome: 'won' | 'lost' | 'cancelled';
+  settledAt: string;
+  capturedAt: string;
 }
 
 export interface LiveTwoHourSignalPick {
@@ -749,12 +811,15 @@ const DEFAULT_STORE: ServerStoreData = {
   vipEliteDailyPicks: {},
   vipEliteTomorrowSnapshots: {},
   vipEliteRadarDaily: {},
+  vipEliteDailyTotals: {},
+  dailyMatchHistory: {},
   liveHourlySignalSlots: {},
   liveTwoHourSignals: {},
   userReviews: [],
   vapidKeys: null,
   pushSubscriptions: {},
   pushLastDailyDateKey: null,
+  pushLastDailyMatchesDateKey: null,
   pushLastResultsKey: null,
 };
 
@@ -796,6 +861,8 @@ function loadStore(): ServerStoreData {
         vipEliteDailyPicks: parsed.vipEliteDailyPicks ?? {},
         vipEliteTomorrowSnapshots: parsed.vipEliteTomorrowSnapshots ?? {},
         vipEliteRadarDaily: parsed.vipEliteRadarDaily ?? {},
+        vipEliteDailyTotals: parsed.vipEliteDailyTotals ?? {},
+        dailyMatchHistory: parsed.dailyMatchHistory ?? {},
         liveHourlySignalSlots: parsed.liveHourlySignalSlots ?? {},
         liveTwoHourSignals: parsed.liveTwoHourSignals ?? {},
         userReviews: Array.isArray(parsed.userReviews) ? parsed.userReviews : [],
@@ -803,6 +870,10 @@ function loadStore(): ServerStoreData {
         pushSubscriptions: parsed.pushSubscriptions ?? {},
         pushLastDailyDateKey:
           typeof parsed.pushLastDailyDateKey === 'string' ? parsed.pushLastDailyDateKey : null,
+        pushLastDailyMatchesDateKey:
+          typeof parsed.pushLastDailyMatchesDateKey === 'string'
+            ? parsed.pushLastDailyMatchesDateKey
+            : null,
         pushLastResultsKey:
           typeof parsed.pushLastResultsKey === 'string' ? parsed.pushLastResultsKey : null,
       };
@@ -814,7 +885,10 @@ function loadStore(): ServerStoreData {
         Object.keys(memoryStore.vipEliteTomorrowSnapshots ?? {}).length > 0 ||
         Object.keys(memoryStore.vipHistoryEntries ?? {}).length > 0 ||
         Object.keys(memoryStore.autoSignals ?? {}).length > 0 ||
-        Object.keys(memoryStore.liveHourlySignalSlots ?? {}).length > 0;
+        Object.keys(memoryStore.signalSlots ?? {}).length > 0 ||
+        Object.keys(memoryStore.liveHourlySignalSlots ?? {}).length > 0 ||
+        Object.keys(memoryStore.liveTwoHourSignals ?? {}).length > 0 ||
+        memoryStore.signalsAutoUpdateEnabled === true;
       if (hasStalePreMatch) {
         memoryStore.vipDailyPacks = {};
         memoryStore.vipEliteDailyPicks = {};
@@ -823,6 +897,7 @@ function loadStore(): ServerStoreData {
         memoryStore.autoSignals = {};
         memoryStore.signalSlots = {};
         memoryStore.liveHourlySignalSlots = {};
+        memoryStore.liveTwoHourSignals = {};
         memoryStore.vipPackAutoPaused = true;
         memoryStore.signalsAutoUpdateEnabled = false;
         memoryStore.vipHistoryClearedAt = new Date().toISOString();
@@ -3975,22 +4050,28 @@ export function listPushSubscriptions(): PushSubscriptionRecord[] {
 
 export function getPushMeta(): {
   lastDailyDateKey: string | null;
+  lastDailyMatchesDateKey: string | null;
   lastResultsKey: string | null;
 } {
   const store = loadStore();
   return {
     lastDailyDateKey: store.pushLastDailyDateKey ?? null,
+    lastDailyMatchesDateKey: store.pushLastDailyMatchesDateKey ?? null,
     lastResultsKey: store.pushLastResultsKey ?? null,
   };
 }
 
 export function setPushMeta(patch: {
   lastDailyDateKey?: string | null;
+  lastDailyMatchesDateKey?: string | null;
   lastResultsKey?: string | null;
 }): void {
   const store = loadStore();
   if (patch.lastDailyDateKey !== undefined) {
     store.pushLastDailyDateKey = patch.lastDailyDateKey;
+  }
+  if (patch.lastDailyMatchesDateKey !== undefined) {
+    store.pushLastDailyMatchesDateKey = patch.lastDailyMatchesDateKey;
   }
   if (patch.lastResultsKey !== undefined) {
     store.pushLastResultsKey = patch.lastResultsKey;
@@ -4222,4 +4303,86 @@ export function saveVipEliteRadarDailyPack(
   }
   saveStore(store);
   return pack;
+}
+
+export function getVipEliteDailyTotals(dateKey: string): VipEliteDailyTotalsRecord | null {
+  const store = loadStore();
+  return store.vipEliteDailyTotals?.[dateKey] ?? null;
+}
+
+export function saveVipEliteDailyTotals(
+  record: VipEliteDailyTotalsRecord
+): VipEliteDailyTotalsRecord {
+  const store = loadStore();
+  if (!store.vipEliteDailyTotals) {
+    store.vipEliteDailyTotals = {};
+  }
+  // Never overwrite an already frozen day that already has analyzed matches
+  const existing = store.vipEliteDailyTotals[record.dateKey];
+  if (
+    existing &&
+    existing.footballPicks.length + existing.basketballPicks.length > 0 &&
+    existing.lockedForDay
+  ) {
+    return existing;
+  }
+  store.vipEliteDailyTotals[record.dateKey] = record;
+  const keys = Object.keys(store.vipEliteDailyTotals).sort((a, b) => b.localeCompare(a));
+  if (keys.length > 30) {
+    for (const oldKey of keys.slice(30)) {
+      delete store.vipEliteDailyTotals[oldKey];
+    }
+  }
+  saveStore(store);
+  return record;
+}
+
+export function listAllVipEliteDailyTotals(): VipEliteDailyTotalsRecord[] {
+  const store = loadStore();
+  return Object.values(store.vipEliteDailyTotals ?? {}).sort((a, b) =>
+    b.dateKey.localeCompare(a.dateKey)
+  );
+}
+
+export function listAllFreeDailyPicks(): FreeDailyPicksRecord[] {
+  const store = loadStore();
+  return Object.values(store.freeDailyPicks ?? {}).sort((a, b) =>
+    b.dateKey.localeCompare(a.dateKey)
+  );
+}
+
+export function upsertDailyMatchHistoryEntries(entries: DailyMatchHistoryEntry[]): number {
+  if (entries.length === 0) return 0;
+  const store = loadStore();
+  if (!store.dailyMatchHistory) {
+    store.dailyMatchHistory = {};
+  }
+  let added = 0;
+  for (const entry of entries) {
+    if (!entry?.id) continue;
+    if (store.dailyMatchHistory[entry.id]) continue;
+    store.dailyMatchHistory[entry.id] = entry;
+    added += 1;
+  }
+  if (added > 0) {
+    const sorted = Object.values(store.dailyMatchHistory).sort(
+      (a, b) => (Date.parse(b.settledAt) || 0) - (Date.parse(a.settledAt) || 0)
+    );
+    if (sorted.length > 300) {
+      const kept: Record<string, DailyMatchHistoryEntry> = {};
+      for (const item of sorted.slice(0, 300)) {
+        kept[item.id] = item;
+      }
+      store.dailyMatchHistory = kept;
+    }
+    saveStore(store);
+  }
+  return added;
+}
+
+export function listDailyMatchHistory(limit = 200): DailyMatchHistoryEntry[] {
+  const store = loadStore();
+  return Object.values(store.dailyMatchHistory ?? {})
+    .sort((a, b) => (Date.parse(b.settledAt) || 0) - (Date.parse(a.settledAt) || 0))
+    .slice(0, limit);
 }

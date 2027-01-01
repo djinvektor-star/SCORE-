@@ -262,3 +262,61 @@ export async function notifyDailyResultsSettled(
   }
   return result;
 }
+
+export interface DailyMatchesSummaryPayload {
+  dateKey: string;
+  total: number;
+  totalLive: number;
+  totalUpcoming: number;
+  bySport: Array<{
+    id: number;
+    label: string;
+    shortLabel: string;
+    total: number;
+    live: number;
+    upcoming: number;
+  }>;
+}
+
+export function buildDailyMatchesPushCopy(summary: DailyMatchesSummaryPayload): {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+} {
+  const parts = summary.bySport
+    .filter((s) => s.id !== 85 && s.total > 0)
+    .map((s) => `${s.shortLabel} : ${s.total}`);
+
+  const body =
+    parts.length > 0
+      ? `${parts.join(' · ')} (hors FIFA Virtuel).`
+      : `${summary.total} matchs disponibles aujourd’hui (hors FIFA Virtuel).`;
+
+  return {
+    title: `Matchs du jour · ${summary.total} disponibles`,
+    body,
+    url: '/?tab=home',
+    tag: `daily-matches-${summary.dateKey}`,
+  };
+}
+
+export async function notifyDailyMatchesAvailable(
+  summary: DailyMatchesSummaryPayload,
+  force = false
+): Promise<PushBroadcastResult> {
+  if (!summary || summary.total <= 0) {
+    return { sent: 0, failed: 0, pruned: 0, totalTargets: 0, skipped: 'no_matches' };
+  }
+  const meta = getPushMeta();
+  if (!force && meta.lastDailyMatchesDateKey === summary.dateKey) {
+    return { sent: 0, failed: 0, pruned: 0, totalTargets: 0, skipped: 'already_sent_today' };
+  }
+  const copy = buildDailyMatchesPushCopy(summary);
+  const result = await sendWebPushBroadcast({ kind: 'daily', ...copy });
+  if (result.sent > 0 || result.totalTargets === 0) {
+    setPushMeta({ lastDailyMatchesDateKey: summary.dateKey });
+  }
+  return result;
+}
+

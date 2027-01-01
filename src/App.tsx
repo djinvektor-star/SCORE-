@@ -106,6 +106,7 @@ import {
   getTeamLogoUrl,
   parseScoreBase,
   SPORT_OPTIONS,
+  type DailyMatchesSummary,
   type FinishedApiPayload,
   type FinishedGameRaw,
   type LiveApiPayload,
@@ -559,6 +560,9 @@ export default function App() {
     timeLabel?: string;
     headline?: string;
     isVipPackAlert?: boolean;
+    isDailyMatchesAlert?: boolean;
+    dailyDateKey?: string;
+    dailyBySport?: DailyMatchesSummary['bySport'];
   } | null>(null);
 
   const [dailyPackData, setDailyPackData] = useState<VipDailyPackApiResponse | null>(null);
@@ -2927,6 +2931,137 @@ export default function App() {
     [user]
   );
 
+  const showDailyMatchesNotification = useCallback(
+    (summary: DailyMatchesSummary, options?: { sendBrowserNotif?: boolean; forceBanner?: boolean }) => {
+      const sportParts = summary.bySport
+        .filter((s) => s.id !== 85 && s.total > 0)
+        .map((s) => `${s.shortLabel} : ${s.total}`);
+      const bodyText =
+        sportParts.length > 0
+          ? `${sportParts.join(' · ')} (hors FIFA Virtuel)`
+          : `${summary.total} matchs disponibles aujourd’hui (hors FIFA Virtuel)`;
+
+      const dismissedDate = (() => {
+        try {
+          return localStorage.getItem('radar_daily_matches_banner_dismissed_date');
+        } catch {
+          return null;
+        }
+      })();
+
+      if (options?.forceBanner || dismissedDate !== summary.dateKey) {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        setBannerAlert({
+          title: 'Matchs du jour',
+          headline: `${summary.total} matchs disponibles aujourd’hui (hors FIFA Virtuel)`,
+          body: bodyText,
+          timeLabel: `${hh}:${mm}`,
+          isDailyMatchesAlert: true,
+          dailyDateKey: summary.dateKey,
+          dailyBySport: summary.bySport.filter((s) => s.id !== 85),
+        });
+      }
+
+      if (
+        options?.sendBrowserNotif &&
+        typeof window !== 'undefined' &&
+        'Notification' in window &&
+        Notification.permission === 'granted'
+      ) {
+        const title = `Matchs du jour · ${summary.total} disponibles`;
+        const tag = `daily-matches-${summary.dateKey}`;
+        const icon = '/assets/aistudio/IMG_20261202_041656_415_02936184.jpg';
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker
+            .getRegistration('/sw.js')
+            .then((reg) => {
+              if (reg) {
+                return reg.showNotification(title, {
+                  body: bodyText,
+                  icon,
+                  badge: icon,
+                  tag,
+                  data: { url: '/?tab=home' },
+                });
+              }
+              new Notification(title, { body: bodyText, icon, tag });
+              return undefined;
+            })
+            .catch(() => {
+              try {
+                new Notification(title, { body: bodyText, icon, tag });
+              } catch {
+                // Ignore browser restriction
+              }
+            });
+        } else {
+          try {
+            new Notification(title, { body: bodyText, icon, tag });
+          } catch {
+            // Ignore browser restriction
+          }
+        }
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!prefs.notifLive) return;
+    if (!phoneUser && !emailUser && !user) return;
+    if (!permissionsAccepted) return;
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    let alreadyDismissed = false;
+    let alreadySentNative = false;
+    try {
+      alreadyDismissed =
+        localStorage.getItem('radar_daily_matches_banner_dismissed_date') === todayKey;
+      alreadySentNative =
+        localStorage.getItem('radar_daily_matches_native_notif_date') === todayKey;
+    } catch {
+      // Ignore storage errors
+    }
+    if (alreadyDismissed && alreadySentNative) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch('/api/matches/daily-summary');
+        if (!res.ok || cancelled) return;
+        const summary = (await res.json()) as DailyMatchesSummary;
+        if (!summary || typeof summary.total !== 'number' || summary.total <= 0 || cancelled) {
+          return;
+        }
+        const shouldSendNative =
+          !alreadySentNative &&
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted';
+        showDailyMatchesNotification(summary, {
+          sendBrowserNotif: shouldSendNative,
+          forceBanner: false,
+        });
+        if (shouldSendNative) {
+          try {
+            localStorage.setItem('radar_daily_matches_native_notif_date', summary.dateKey);
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      } catch {
+        // Silent retry on next load
+      }
+    }, 1500);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [prefs.notifLive, phoneUser, emailUser, user, permissionsAccepted, showDailyMatchesNotification]);
+
   const handleRequestNotifPermission = useCallback(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return;
     void Notification.requestPermission().then((perm) => {
@@ -2934,7 +3069,7 @@ export default function App() {
       if (perm === 'granted') {
         setBannerAlert({
           title: 'Radar Match · Alertes activées',
-          body: 'Vous recevrez les signaux détectés directement sur votre écran.',
+          body: 'Vous recevrez les alertes Matchs du jour (hors FIFA Virtuel) directement sur votre écran.',
         });
       }
     });
@@ -3351,6 +3486,14 @@ export default function App() {
                         );
                       } catch {}
                     }
+                    if (bannerAlert.isDailyMatchesAlert && bannerAlert.dailyDateKey) {
+                      try {
+                        localStorage.setItem(
+                          'radar_daily_matches_banner_dismissed_date',
+                          bannerAlert.dailyDateKey
+                        );
+                      } catch {}
+                    }
                     setBannerAlert(null);
                   }}
                   aria-label="Fermer l’alerte"
@@ -3365,9 +3508,27 @@ export default function App() {
                 </div>
               )}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <p className="text-xs text-slate-700 dark:text-slate-200 truncate">
-                  {bannerAlert.body}
-                </p>
+                {bannerAlert.isDailyMatchesAlert &&
+                bannerAlert.dailyBySport &&
+                bannerAlert.dailyBySport.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {bannerAlert.dailyBySport.map((sp) => (
+                      <span
+                        key={sp.id}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-500/25 text-[11px] font-medium text-slate-800 dark:text-slate-100"
+                      >
+                        <span>{sp.shortLabel}</span>
+                        <span className="font-mono font-bold text-blue-700 dark:text-sky-300">
+                          {sp.total}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-700 dark:text-slate-200 whitespace-normal">
+                    {bannerAlert.body}
+                  </p>
+                )}
                 {bannerAlert.isVipPackAlert && (
                   <button
                     type="button"
@@ -4204,6 +4365,12 @@ export default function App() {
             onUpdatePrefs={handleUpdatePrefs}
             notifPermission={notifPermission}
             onRequestNotifPermission={handleRequestNotifPermission}
+            onTriggerDailyMatchesNotif={(summary) =>
+              showDailyMatchesNotification(summary, {
+                sendBrowserNotif: true,
+                forceBanner: true,
+              })
+            }
             onOpenPlans={() => setActiveTab('plans')}
             adminPayments={adminPayments}
             onReviewPayment={handleReviewPayment}

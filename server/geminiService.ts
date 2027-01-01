@@ -1249,7 +1249,8 @@ Provide thorough, deeply reasoned, high-signal JSON fields in ${langLabel} (no f
    - standingsFormAnalysis (detailed breakdown of league rank, recent form V/N/D over last 5, trend over 10 & 15, total points PTS, and goals/points scored/conceded home vs away, explaining concretely how they drive this forecast).
    - h2hSummary (last 10 matches, trends, avg score, dominance), headToHeadLast5 (5 H2H matches), aiValueAnalysis (detailed synthesis comparing primary pick vs alternative lines and risk/reward balance).
 7. riskAssessment (FACTUAL & NUANCED RISK EVALUATION):
-   - confidenceTier: strictly one of "faible", "modéré", "élevé". Calibrate honestly from SPORTING data only: "faible" if recent matches/H2H/standings are missing; "modéré" if partial sporting context; "élevé" only when H2H, standings, recent form, and stats strongly align.
+   - Distinguish clearly between FACTS PROVIDED (données transmises), DEDUCTIONS (analyses inférées), and UNCERTAINTIES (données absentes ou aléa sportif). NEVER invent statistics, news, lineups, injuries, or sources.
+   - confidenceTier: strictly one of "faible", "modéré", "élevé". Calibrate honestly from SPORTING data only: "faible" if recent matches/H2H/standings are missing; "modéré" if partial sporting context; "élevé" only when H2H, standings, recent form, and stats strongly align. Avoid categorical claims.
    - confidenceJustification: 2–3 crisp factual sentences explaining WHY confidence is faible/modéré/élevé, referencing H2H, standings, points/goals, recent form, and missing data limits (never bookmaker odds).
    - numericEstimate: realistic final score or numeric estimate adapted to the sport (e.g. "1-1", "2-0", "104-98", "3-1") coherent with current live score (never lower than current score!), OR "null" if data is genuinely too insufficient to estimate reliably.
    - providedData: 3–4 short factual items listing ONLY sporting data actually provided (H2H, classement, points/buts, forme, stats, score/minute).
@@ -1258,7 +1259,8 @@ Provide thorough, deeply reasoned, high-signal JSON fields in ${langLabel} (no f
    - unfavorableFactors: 2–3 concrete sporting risk factors / counter-arguments.
    - plausibleAlternativeScenario: 1–2 concise sentences describing a plausible alternative outcome and what triggers it.
    - sourcesUsed: list ONLY the real sources from VERIFIED DATA INVENTORY above. Never claim you browsed the web or used external databases not listed.
-   - disclaimer: 1 concise responsibility sentence in ${langLabel} stating sports results are uncertain and this analysis is informational, not a guarantee.
+   - disclaimer: "Cette analyse est une estimation incertaine, pas une garantie de résultat."
+   - Probabilities rule: homeWinProb, drawProb, and awayWinProb MUST be numbers between 0 and 100 that sum to EXACTLY 100 (use drawProb = 0 for sports without draws such as Tennis, Table Tennis, or Volleyball).
 ${params.mode === 'live' ? `8. liveAnalysis (REQUIRED because Mode is LIVE — never mention xG or possession):
    - matchMinute, currentScore, momentumLeader (team/player currently pushing), liveVerdict (2 sharp sentences on the current live dynamic and momentum shift), nextGoalTiming (e.g. "But avant la 75'" / "Prochain temps fort Q3" / "Fin de match fermée"), nextGoalConfidence (35-92), liveActionAdvice (concrete live sporting advice coherent with current score/minute/period), liveStatsHighlights (3–5 factual highlights from live ST stats/clock/periods).` : ''}
 9. summary (COMPLETE, DETAILED WRITTEN ANALYSIS DOSSIER in ${langLabel}, 7 well-structured paragraphs separated by \\n\\n):
@@ -1273,7 +1275,7 @@ Ground every number strictly in the real H2H, standings, points/goals, recent ma
 
   try {
     const systemInstruction =
-      'You are Radar Match senior multi-sport tactical and statistical analyst covering Football, Basketball, Tennis, Table Tennis, Ice Hockey, Volleyball, Handball, FIFA Virtuals, Virtual Games, and SEGA Football. Produce deeply reasoned, structured, sport-authentic analyses grounded strictly in provided data. Never invent external sources, lineups, injuries, or weather not present in the context. Output valid JSON strictly matching the responseSchema in the requested language.';
+      'You are Radar Match senior multi-sport tactical and statistical analyst covering Football, Basketball, Tennis, Table Tennis, Ice Hockey, Volleyball, Handball, FIFA Virtuals, Virtual Games, and SEGA Football. Produce deeply reasoned, nuanced, structured, sport-authentic analyses grounded strictly in provided data. Distinguish clearly between facts provided, deductions, and uncertainties. Never claim web access or invent external sources, statistics, news, lineups, injuries, or weather not present in the context. Ensure main outcome probabilities (homeWinProb + drawProb + awayWinProb) sum to exactly 100. Output valid JSON strictly matching the responseSchema in the requested language.';
     const hedged = await runHedgedMatchAnalysis({
       engine,
       systemInstruction,
@@ -1902,7 +1904,7 @@ Ground every number strictly in the real H2H, standings, points/goals, recent ma
       sourcesUsed: realSources,
       disclaimer:
         String(rawRisk?.disclaimer || '').trim() ||
-        'Avertissement : cette analyse est fournie à titre purement informatif à partir des données disponibles au moment du calcul. Aucun résultat sportif ne peut être garanti ; pariez de manière responsable.',
+        'Cette analyse est une estimation incertaine, pas une garantie de résultat.',
     };
 
     // Ensure clear "Victoire [Team]" label on 1X2 pick when a team side is picked
@@ -2002,6 +2004,34 @@ Ground every number strictly in the real H2H, standings, points/goals, recent ma
             scorePair: `${result.firstHalfExactScore} / ${result.finalExactScore}`,
           };
         }
+      }
+    }
+
+    // Deterministically normalize outcome probabilities to sum to exactly 100%
+    const isTwoWaySport =
+      sportIdNum === 4 ||
+      sportIdNum === 6 ||
+      sportIdNum === 10 ||
+      (/tennis|volley|basket/i.test(sportNameLower) && !/football|soccer/i.test(sportNameLower));
+    const rawHProb = Number(result.homeWinProb);
+    const rawDProb = isTwoWaySport ? 0 : Number(result.drawProb);
+    const rawAProb = Number(result.awayWinProb);
+    if (
+      Number.isFinite(rawHProb) &&
+      Number.isFinite(rawAProb) &&
+      (rawHProb > 0 || rawAProb > 0 || (Number.isFinite(rawDProb) && rawDProb > 0))
+    ) {
+      const hSafe = Math.max(0, rawHProb);
+      const dSafe = isTwoWaySport ? 0 : Math.max(0, Number.isFinite(rawDProb) ? rawDProb : 0);
+      const aSafe = Math.max(0, rawAProb);
+      const sumProb = hSafe + dSafe + aSafe;
+      if (sumProb > 0) {
+        const hNorm = Math.round((hSafe / sumProb) * 100);
+        const dNorm = isTwoWaySport ? 0 : Math.round((dSafe / sumProb) * 100);
+        const aNorm = Math.max(0, 100 - hNorm - dNorm);
+        result.homeWinProb = hNorm;
+        result.drawProb = dNorm;
+        result.awayWinProb = aNorm;
       }
     }
 

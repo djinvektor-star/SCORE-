@@ -77,10 +77,12 @@ import {
   verifyFirebaseIdToken,
   verifyPhoneToken,
   VIP_SIGNAL_WINDOW_MS,
+  getVipEliteDailyTotals,
   type FreeDailyPicksRecord,
   type VerifiedFirebaseUser,
   type VipDailyPackRecord,
   type VipEliteDailyPackRecord,
+  type VipEliteDailyTotalsRecord,
   type VipHistoryStatus,
 } from './server/radarStore.ts';
 import { getVipEliteLiveSignals } from './server/liveSignalsService.ts';
@@ -91,10 +93,12 @@ import {
   syncLiveTwoHourRealTimeState,
 } from './server/liveTwoHourSignalsService.ts';
 import {
+  buildDailyMatchesPushCopy,
   buildDailyPackPushCopy,
   buildResultsPushCopy,
   getPublicVapidKey,
   isValidPushEndpoint,
+  notifyDailyMatchesAvailable,
   notifyDailyResultsSettled,
   notifyVipEliteDailyPublished,
   sendWebPushBroadcast,
@@ -107,6 +111,17 @@ import {
   generateVipEliteMultiSportSections,
   VIP_ELITE_PACK_VERSION,
 } from './server/vipEliteService.ts';
+import {
+  enrichVipEliteTotalsWithLiveState,
+  generateOrGetFrozenVipEliteDailyTotals,
+  maskVipEliteDailyTotalsPayload,
+  type FinishedScoreLookup,
+} from './server/vipEliteDailyTotalsService.ts';
+import {
+  buildDailyMatchHistoryPayload,
+  syncFinishedMatchesToHistory,
+  type FinishedMatchLookupItem,
+} from './server/dailyHistoryService.ts';
 import {
   enrichFreeDailyPicksWithLiveState,
   generateFreeDailyPicks,
@@ -2216,99 +2231,31 @@ export function createApiApp(): express.Express {
     }
   });
 
-  // Live & pre-match imbalance signals (auto-recorded to history & settled asynchronously)
+  // All Signals removed — return empty state immediately in real time
   app.get('/api/signals', async (req, res) => {
-    const { sports, count, lng, forceFresh } = parseCommonParams(req.query);
-    try {
-      const ctx = await resolveRequestContext(req);
-      const isVip = ctx.isVip;
-
-      const signalsAutoUpdateEnabled = getSignalsAutoUpdateEnabled();
-      const { fetchedAt, unmaskedSignals } = await collectSignalsForSport(sports, count, lng, forceFresh);
-      if (signalsAutoUpdateEnabled) {
-        void settleActiveAutoSignals(false);
-      }
-
-      const signals = maskSignalsForViewer(unmaskedSignals, isVip);
-      const quota = getFreeQuotaInfo(ctx.subjectId);
-      const now = Date.now();
-      const freeCycleNextAtMs = Math.ceil(now / FREE_SIGNAL_WINDOW_MS) * FREE_SIGNAL_WINDOW_MS;
-      const vipCycleNextAtMs = Math.ceil(now / VIP_SIGNAL_WINDOW_MS) * VIP_SIGNAL_WINDOW_MS;
-
-      res.json({
-        fetchedAt,
-        isVip,
-        signalsAutoUpdateEnabled,
-        freeQuotaRemaining: isVip ? null : quota.remaining,
-        freeCycleNextAtMs,
-        vipCycleNextAtMs,
-        totalSignals: signals.length,
-        signals,
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur lors de la détection des signaux';
-      res.status(422).json({ error: message });
-    }
+    const ctx = await resolveRequestContext(req).catch(() => ({ isVip: false }));
+    const now = Date.now();
+    res.json({
+      fetchedAt: new Date(now).toISOString(),
+      isVip: ctx.isVip,
+      signalsAutoUpdateEnabled: false,
+      freeQuotaRemaining: 0,
+      freeCycleNextAtMs: now,
+      vipCycleNextAtMs: now,
+      totalSignals: 0,
+      signals: [],
+    });
   });
 
-  // Automatically recorded & settled Signal History
+  // Signal History removed — return empty state immediately in real time
   app.get('/api/signals/history', async (req, res) => {
-    try {
-      const ctx = await resolveRequestContext(req);
-      const isVip = ctx.isVip;
-      const forceFresh = req.query.fresh === '1' || req.query.fresh === 'true';
-
-      const settledNow = await settleActiveAutoSignals(forceFresh);
-      const rawItems = listAutoSignals(isVip ? 250 : 30);
-
-      const items = rawItems.map((item) => {
-        const hideVipActivePrediction = item.tier === 'vip' && item.status === 'active' && !isVip;
-        const tsDate = new Date(item.settledAt || item.createdAt);
-        const createdAtText = Number.isNaN(tsDate.getTime())
-          ? 'Récent'
-          : tsDate.toLocaleString('fr-FR', {
-              day: '2-digit',
-              month: '2-digit',
-              hour: '2-digit',
-              minute: '2-digit',
-            });
-
-        return {
-          id: item.id,
-          matchId: item.matchId,
-          sportId: item.sportId,
-          league: item.league,
-          homeTeam: item.homeTeam,
-          awayTeam: item.awayTeam,
-          homeLogo: item.homeLogo ?? undefined,
-          awayLogo: item.awayLogo ?? undefined,
-          marketType: item.marketType,
-          prediction: hideVipActivePrediction ? 'Signal VIP Premium (en cours)' : item.prediction,
-          exactScorePrediction: hideVipActivePrediction
-            ? undefined
-            : item.exactScorePrediction || undefined,
-          halfTimePrediction: hideVipActivePrediction
-            ? undefined
-            : item.halfTimePrediction || undefined,
-          odds: item.odds,
-          confidence: item.confidence,
-          tier: item.tier,
-          status: item.status,
-          finalScore: item.finalScore || undefined,
-          createdAtText,
-        };
-      });
-
-      res.json({
-        fetchedAt: new Date().toISOString(),
-        settledNow,
-        isVip,
-        items,
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Erreur historique automatique';
-      res.status(422).json({ error: message });
-    }
+    const ctx = await resolveRequestContext(req).catch(() => ({ isVip: false }));
+    res.json({
+      fetchedAt: new Date().toISOString(),
+      settledNow: 0,
+      isVip: ctx.isVip,
+      items: [],
+    });
   });
 
   // Real Flashscore-style sports news
@@ -3170,17 +3117,13 @@ export function createApiApp(): express.Express {
   app.get('/api/vip/export-json', async (req, res) => {
     try {
       const ctx = await resolveRequestContext(req);
-      await Promise.all([
-        settlePendingVipHistory(false).catch(() => 0),
-        settleActiveAutoSignals(false).catch(() => 0),
-      ]);
+      await settlePendingVipHistory(false).catch(() => 0);
 
       const entries = listVipHistoryEntries(350);
-      const autoSignals = listAutoSignals(250);
       const historyPayload = buildVipHistoryPayload({
         isVip: ctx.isVip,
         entries,
-        autoSignals,
+        autoSignals: [],
       });
 
       const userCoupons = listGeneratedCoupons(ctx.subjectId);
@@ -3790,6 +3733,172 @@ export function createApiApp(): express.Express {
   });
 
   // VIP Élite — Pronostic du jour (strictly once per day, up to 15 unique matches, real 1xBet markets + Gemini AI)
+  let vipEliteDailyTotalsInFlight: Promise<VipEliteDailyTotalsRecord> | null = null;
+  let vipEliteDailyTotalsCooldownUntilMs = 0;
+
+  async function ensureTodayVipEliteDailyTotals(): Promise<VipEliteDailyTotalsRecord> {
+    const dateKey = new Date().toISOString().slice(0, 10);
+    const existing = getVipEliteDailyTotals(dateKey);
+    // STRICT FREEZE: Once analyzed for today, NEVER re-analyze twice!
+    if (
+      existing &&
+      existing.lockedForDay &&
+      existing.footballPicks.length + existing.basketballPicks.length > 0
+    ) {
+      return existing;
+    }
+
+    if (vipEliteDailyTotalsInFlight) {
+      return vipEliteDailyTotalsInFlight;
+    }
+
+    if (Date.now() < vipEliteDailyTotalsCooldownUntilMs) {
+      return (
+        existing ?? {
+          version: 1,
+          dateKey,
+          generatedAt: new Date().toISOString(),
+          lockedForDay: true,
+          analysisEngine: 'pending',
+          footballPicks: [],
+          basketballPicks: [],
+        }
+      );
+    }
+
+    vipEliteDailyTotalsInFlight = (async () => {
+      try {
+        const [footUp, footLive, basketUp, basketLive] = await Promise.allSettled([
+          fetch1xBetFeed('upcoming', 1, 120, 'fr', 1440, false),
+          fetch1xBetFeed('live', 1, 50, 'fr', 0, false),
+          fetch1xBetFeed('upcoming', 3, 90, 'fr', 1440, false),
+          fetch1xBetFeed('live', 3, 40, 'fr', 0, false),
+        ]);
+        const asFixtures = (res: PromiseSettledResult<{ data: unknown }>): RawSportFixture[] =>
+          res.status === 'fulfilled'
+            ? (((res.value.data as { Value?: RawSportFixture[] })?.Value ?? []) as RawSportFixture[])
+            : [];
+
+        const record = await generateOrGetFrozenVipEliteDailyTotals({
+          dateKey,
+          upcomingFootball: asFixtures(footUp),
+          liveFootball: asFixtures(footLive),
+          upcomingBasketball: asFixtures(basketUp),
+          liveBasketball: asFixtures(basketLive),
+        });
+        if (record.footballPicks.length + record.basketballPicks.length === 0) {
+          vipEliteDailyTotalsCooldownUntilMs = Date.now() + 3 * 60 * 1000;
+        }
+        return record;
+      } catch (err) {
+        vipEliteDailyTotalsCooldownUntilMs = Date.now() + 3 * 60 * 1000;
+        throw err;
+      } finally {
+        vipEliteDailyTotalsInFlight = null;
+      }
+    })();
+
+    return vipEliteDailyTotalsInFlight;
+  }
+
+  app.set('ensureTodayVipEliteDailyTotals', ensureTodayVipEliteDailyTotals);
+
+  app.get('/api/vip-elite/daily-totals', async (req, res) => {
+    try {
+      const ctx = await resolveRequestContext(req);
+      const frozen = await ensureTodayVipEliteDailyTotals();
+      let enriched = frozen;
+
+      // Update live/finished scores in real time WITHOUT re-analyzing or changing frozen picks
+      if (frozen.footballPicks.length + frozen.basketballPicks.length > 0) {
+        const [footLive, basketLive, footFin, basketFin] = await Promise.allSettled([
+          fetch1xBetFeed('live', 1, 60, 'fr', 0, false),
+          fetch1xBetFeed('live', 3, 40, 'fr', 0, false),
+          fetch1xBetFinished(1, 'fr', 0, null, false),
+          fetch1xBetFinished(3, 'fr', 0, null, false),
+        ]);
+        const liveFoot =
+          footLive.status === 'fulfilled'
+            ? (((footLive.value.data as { Value?: RawSportFixture[] })?.Value ?? []) as RawSportFixture[])
+            : [];
+        const liveBasket =
+          basketLive.status === 'fulfilled'
+            ? (((basketLive.value.data as { Value?: RawSportFixture[] })?.Value ?? []) as RawSportFixture[])
+            : [];
+        const finFoot =
+          footFin.status === 'fulfilled'
+            ? (((footFin.value.payload as { games?: FinishedScoreLookup[] })?.games ?? []) as FinishedScoreLookup[])
+            : [];
+        const finBasket =
+          basketFin.status === 'fulfilled'
+            ? (((basketFin.value.payload as { games?: FinishedScoreLookup[] })?.games ?? []) as FinishedScoreLookup[])
+            : [];
+
+        enriched = enrichVipEliteTotalsWithLiveState(
+          frozen,
+          liveFoot,
+          liveBasket,
+          finFoot,
+          finBasket
+        );
+
+        // Automatically archive finished VIP Élite & Gratuit matches to History in real time
+        syncFinishedMatchesToHistory({
+          finishedFootball: finFoot as FinishedMatchLookupItem[],
+          finishedBasketball: finBasket as FinishedMatchLookupItem[],
+        });
+      }
+
+      res.json(
+        maskVipEliteDailyTotalsPayload({
+          record: enriched,
+          isVip: ctx.isVip,
+          isAdmin: ctx.isAdmin,
+        })
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Erreur chargement VIP Élite Total Buts & Points.';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  async function syncAndGetDailyMatchHistory(limit = 150) {
+    const [foot0, foot1, basket0, basket1] = await Promise.allSettled([
+      fetch1xBetFinished(1, 'fr', 0, null, false),
+      fetch1xBetFinished(1, 'fr', 1, null, false),
+      fetch1xBetFinished(3, 'fr', 0, null, false),
+      fetch1xBetFinished(3, 'fr', 1, null, false),
+    ]);
+    const asGames = (
+      res: PromiseSettledResult<{ payload: unknown }>
+    ): FinishedMatchLookupItem[] =>
+      res.status === 'fulfilled'
+        ? (((res.value.payload as { games?: FinishedMatchLookupItem[] })?.games ?? []) as FinishedMatchLookupItem[])
+        : [];
+
+    const { added } = syncFinishedMatchesToHistory({
+      finishedFootball: [...asGames(foot0), ...asGames(foot1)],
+      finishedBasketball: [...asGames(basket0), ...asGames(basket1)],
+    });
+
+    const payload = buildDailyMatchHistoryPayload(limit);
+    return { ...payload, newlySettled: added };
+  }
+
+  app.set('syncAndGetDailyMatchHistory', syncAndGetDailyMatchHistory);
+
+  app.get('/api/vip-elite/daily-history', async (_req, res) => {
+    try {
+      const payload = await syncAndGetDailyMatchHistory(150);
+      res.json(payload);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Erreur chargement historique VIP & Gratuit.';
+      res.status(500).json({ error: message });
+    }
+  });
+
   app.get('/api/vip-elite/daily', async (req, res) => {
     try {
       const ctx = await resolveRequestContext(req);
@@ -3810,44 +3919,49 @@ export function createApiApp(): express.Express {
     }
   });
 
-  // Signaux Live · 2h / 2 matchs (Total buts Plus/Moins, cote min. 2.00, verrouillé 2h sans changement)
+  // Signaux Live · 2h / 2 matchs supprimés définitivement en temps réel
   app.get('/api/vip-elite/live-two-hour', async (req, res) => {
-    try {
-      const ctx = await resolveRequestContext(req);
-      const { slot, cached } = await ensureLiveTwoHourSignalSlot(fetch1xBetFeed);
-      res.json(
-        maskLiveTwoHourPayload({
-          slot,
-          cached,
-          isVip: ctx.isVip,
-          isAdmin: ctx.isAdmin,
-        })
-      );
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Impossible de charger les Signaux Live 2h.';
-      res.status(500).json({ error: message });
-    }
+    const ctx = await resolveRequestContext(req).catch(() => ({ isVip: false, isAdmin: false }));
+    const nowIso = new Date().toISOString();
+    res.json({
+      version: 1,
+      slotKey: nowIso.slice(0, 13),
+      status: 'no_live_qualified',
+      lockedForTwoHours: false,
+      lockedAt: nowIso,
+      expiresAt: nowIso,
+      retryAfter: null,
+      remainingSec: 0,
+      cached: true,
+      scannedLiveCount: 0,
+      qualifiedCount: 0,
+      maxPicks: 0,
+      minOdds: 1.45,
+      isVip: ctx.isVip,
+      isAdmin: ctx.isAdmin,
+      realtimeUpdatedAt: nowIso,
+      picks: [],
+    });
   });
 
-  // Historique temps réel des Signaux Live · 2h / 2 matchs (réel, auto-réglé via résultats 1xBet)
+  // Historique Signaux Live supprimé définitivement en temps réel
   app.get('/api/vip-elite/live-two-hour/history', async (req, res) => {
-    try {
-      const ctx = await resolveRequestContext(req);
-      await syncLiveTwoHourRealTimeState(fetch1xBetFeed);
-      res.json(
-        getLiveTwoHourHistoryPayload({
-          isVip: ctx.isVip,
-          isAdmin: ctx.isAdmin,
-        })
-      );
-    } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'Impossible de charger l’historique des Signaux Live.';
-      res.status(500).json({ error: message });
-    }
+    const ctx = await resolveRequestContext(req).catch(() => ({ isVip: false, isAdmin: false }));
+    res.json({
+      updatedAt: new Date().toISOString(),
+      minOdds: 1.45,
+      isVip: ctx.isVip,
+      isAdmin: ctx.isAdmin,
+      summary: {
+        total: 0,
+        won: 0,
+        lost: 0,
+        cancelled: 0,
+        pending: 0,
+        winRate: null,
+      },
+      entries: [],
+    });
   });
 
   // VIP Match supprimé — retourne toujours une liste vide (remplacé par Signaux Live 2h / 2 matchs)
@@ -4199,6 +4313,160 @@ export function createApiApp(): express.Express {
     res.json({ ok: true, subscribed: false });
   });
 
+  const DAILY_MATCHES_EXCLUDED_SPORT_IDS = [85, 167];
+  const DAILY_MATCHES_SPORTS: Array<{ id: number; label: string; shortLabel: string }> = [
+    { id: 1, label: 'Football', shortLabel: 'Football' },
+    { id: 3, label: 'Basketball', shortLabel: 'Basket' },
+    { id: 6, label: 'Volleyball', shortLabel: 'Volley' },
+    { id: 8, label: 'Handball', shortLabel: 'Handball' },
+    { id: 10, label: 'Tennis de table', shortLabel: 'Tennis de table' },
+    { id: 40, label: 'Jeux Virtuels', shortLabel: 'Jeux Virtuels' },
+    { id: 276, label: 'SEGA Football', shortLabel: 'SEGA Football' },
+    { id: 91, label: 'Basketball Virtuel', shortLabel: 'Basket Virtuel' },
+  ];
+
+  interface DailySummarySportItem {
+    id: number;
+    label: string;
+    shortLabel: string;
+    total: number;
+    live: number;
+    upcoming: number;
+  }
+  interface DailySummaryPayload {
+    dateKey: string;
+    updatedAt: string;
+    total: number;
+    totalLive: number;
+    totalUpcoming: number;
+    excludedSportIds: number[];
+    bySport: DailySummarySportItem[];
+  }
+
+  const DAILY_SUMMARY_CACHE_TTL_MS = 90 * 1000;
+  let dailySummaryCache: {
+    timestamp: number;
+    payload: DailySummaryPayload;
+  } | null = null;
+  let inFlightDailySummary: Promise<DailySummaryPayload> | null = null;
+
+  async function computeDailyMatchesSummary(forceFresh = false) {
+    const now = Date.now();
+    const dateKey = new Date(now).toISOString().slice(0, 10);
+    if (
+      dailySummaryCache &&
+      dailySummaryCache.payload.dateKey === dateKey &&
+      ((!forceFresh && now - dailySummaryCache.timestamp < DAILY_SUMMARY_CACHE_TTL_MS) ||
+        now - dailySummaryCache.timestamp < 10_000)
+    ) {
+      return dailySummaryCache.payload;
+    }
+    if (inFlightDailySummary) {
+      return inFlightDailySummary;
+    }
+
+    const work = (async () => {
+      const bySport: Array<{
+        id: number;
+        label: string;
+        shortLabel: string;
+        total: number;
+        live: number;
+        upcoming: number;
+      }> = [];
+
+      const countSport = async (sport: { id: number; label: string; shortLabel: string }) => {
+        const liveIds = new Set<number>();
+        const upcomingOnlyIds = new Set<number>();
+
+        try {
+          const [liveRes, upRes] = await Promise.allSettled([
+            fetch1xBetFeed('live', sport.id, 120, 'fr', 0, false),
+            fetch1xBetFeed('upcoming', sport.id, 250, 'fr', 1440, false),
+          ]);
+          if (liveRes.status === 'fulfilled') {
+            const items = (liveRes.value.data as { Value?: Array<Record<string, unknown>> })?.Value;
+            if (Array.isArray(items)) {
+              for (const m of items) {
+                const id = Number(m?.I);
+                if (Number.isFinite(id) && id > 0) liveIds.add(id);
+              }
+            }
+          }
+          if (upRes.status === 'fulfilled') {
+            const items = (upRes.value.data as { Value?: Array<Record<string, unknown>> })?.Value;
+            if (Array.isArray(items)) {
+              for (const m of items) {
+                const id = Number(m?.I);
+                if (Number.isFinite(id) && id > 0 && !liveIds.has(id)) {
+                  upcomingOnlyIds.add(id);
+                }
+              }
+            }
+          }
+        } catch {
+          // Return partial/zero count gracefully for this sport
+        }
+
+        const live = liveIds.size;
+        const upcoming = upcomingOnlyIds.size;
+        return {
+          id: sport.id,
+          label: sport.label,
+          shortLabel: sport.shortLabel,
+          total: live + upcoming,
+          live,
+          upcoming,
+        };
+      };
+
+      // Fetch in small batches of 2 to respect 1xbit.com 406 rate limits
+      for (let i = 0; i < DAILY_MATCHES_SPORTS.length; i += 2) {
+        const batch = DAILY_MATCHES_SPORTS.slice(i, i + 2);
+        const results = await Promise.all(batch.map((sp) => countSport(sp)));
+        bySport.push(...results);
+        if (i + 2 < DAILY_MATCHES_SPORTS.length) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      }
+
+      const totalLive = bySport.reduce((acc, s) => acc + s.live, 0);
+      const totalUpcoming = bySport.reduce((acc, s) => acc + s.upcoming, 0);
+      const payload = {
+        dateKey,
+        updatedAt: new Date().toISOString(),
+        total: totalLive + totalUpcoming,
+        totalLive,
+        totalUpcoming,
+        excludedSportIds: DAILY_MATCHES_EXCLUDED_SPORT_IDS,
+        bySport,
+      };
+      dailySummaryCache = { timestamp: Date.now(), payload };
+      return payload;
+    })();
+
+    inFlightDailySummary = work;
+    try {
+      return await work;
+    } finally {
+      inFlightDailySummary = null;
+    }
+  }
+
+  app.set('computeDailyMatchesSummary', computeDailyMatchesSummary);
+
+  app.get('/api/matches/daily-summary', async (req, res) => {
+    try {
+      const fresh = req.query.fresh === '1' || req.query.fresh === 'true';
+      const summary = await computeDailyMatchesSummary(fresh);
+      res.json(summary);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Impossible de récupérer le nombre de matchs du jour.';
+      res.status(500).json({ error: message });
+    }
+  });
+
   app.post('/api/admin/push/send', async (req, res) => {
     const adminUser = await resolveAdminFromReq(req);
     if (!adminUser || !adminUser.isAdmin) {
@@ -4207,10 +4475,21 @@ export function createApiApp(): express.Express {
     }
 
     const modeRaw = typeof req.body?.mode === 'string' ? req.body.mode : 'daily';
-    const mode = modeRaw === 'results' || modeRaw === 'test' ? modeRaw : 'daily';
+    const mode =
+      modeRaw === 'results' || modeRaw === 'test' || modeRaw === 'daily_matches'
+        ? modeRaw
+        : 'daily';
     const dateKey = new Date().toISOString().slice(0, 10);
 
     try {
+      if (mode === 'daily_matches') {
+        const summary = await computeDailyMatchesSummary(true);
+        const preview = buildDailyMatchesPushCopy(summary);
+        const result = await notifyDailyMatchesAvailable(summary, true);
+        res.json({ ok: true, mode, preview, summary, ...result });
+        return;
+      }
+
       if (mode === 'daily') {
         const pack = getVipEliteDailyPack(dateKey);
         if (pack) {
@@ -4309,25 +4588,43 @@ async function startServer() {
       ]);
     };
 
-    const runBackgroundSignalSync = async () => {
-      try {
-        if (!getSignalsAutoUpdateEnabled()) return;
-        purgeAutoSignals('old', 24);
-        await Promise.allSettled([
-          collectSignalsForSport(1, 40, 'fr', false),
-          collectSignalsForSport(85, 60, 'fr', false),
-        ]);
-        await settleActiveAutoSignals(false);
-      } catch {
-        // Silent background loop retry
-      }
-    };
-
     const runDailyVipPackScheduler = async () => {
       try {
         await ensureTodayFreeDailyPicks(false);
-        await ensureLiveTwoHourSignalSlot(fetch1xBetFeed).catch(() => null);
-        await syncLiveTwoHourRealTimeState(fetch1xBetFeed).catch(() => null);
+        const ensureVipTotals = app.get('ensureTodayVipEliteDailyTotals') as
+          | (() => Promise<VipEliteDailyTotalsRecord>)
+          | undefined;
+        if (typeof ensureVipTotals === 'function') {
+          await ensureVipTotals().catch(() => null);
+        }
+        const syncHistory = app.get('syncAndGetDailyMatchHistory') as
+          | ((limit?: number) => Promise<unknown>)
+          | undefined;
+        if (typeof syncHistory === 'function') {
+          await syncHistory(150).catch(() => null);
+        }
+        const computeSummary = app.get('computeDailyMatchesSummary') as
+          | ((forceFresh?: boolean) => Promise<{
+              dateKey: string;
+              total: number;
+              totalLive: number;
+              totalUpcoming: number;
+              bySport: Array<{
+                id: number;
+                label: string;
+                shortLabel: string;
+                total: number;
+                live: number;
+                upcoming: number;
+              }>;
+            }>)
+          | undefined;
+        if (typeof computeSummary === 'function') {
+          const dailySummary = await computeSummary(false).catch(() => null);
+          if (dailySummary && dailySummary.total > 0) {
+            await notifyDailyMatchesAvailable(dailySummary, false).catch(() => null);
+          }
+        }
       } catch {
         // Silent retry on next interval
       }
@@ -4337,12 +4634,8 @@ async function startServer() {
       void warmInitialFeeds();
     }, 300);
     setTimeout(() => {
-      void runBackgroundSignalSync();
       void runDailyVipPackScheduler();
     }, 2500);
-    setInterval(() => {
-      void runBackgroundSignalSync();
-    }, 90 * 1000);
     setInterval(() => {
       void runDailyVipPackScheduler();
     }, 5 * 60 * 1000);

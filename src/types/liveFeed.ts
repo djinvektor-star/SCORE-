@@ -160,6 +160,25 @@ export const LANG_OPTIONS = [
   { code: 'pt', label: 'Português (pt)' },
 ];
 
+export interface DailyMatchesSportCount {
+  id: number;
+  label: string;
+  shortLabel: string;
+  total: number;
+  live: number;
+  upcoming: number;
+}
+
+export interface DailyMatchesSummary {
+  dateKey: string;
+  updatedAt: string;
+  total: number;
+  totalLive: number;
+  totalUpcoming: number;
+  excludedSportIds: number[];
+  bySport: DailyMatchesSportCount[];
+}
+
 export const COUNT_OPTIONS = [15, 30, 50, 100];
 
 export const UPCOMING_HORIZON_OPTIONS = [

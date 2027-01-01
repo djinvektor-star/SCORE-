@@ -330,9 +330,7 @@ export function PlansView({
             </div>
             <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300 pt-2">
               <li>• 3 matchs gratuits par jour (2 matchs Football + 1 match Basket détaillés par numéro de compte)</li>
-              <li>• Signaux gratuits : 1 match sélectionné chaque 1 heure</li>
               <li>• Flux 1xBet en direct, à venir, terminés et FIFA Virtuel</li>
-              <li>• 30 derniers signaux dans l&apos;historique</li>
             </ul>
           </div>
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -680,7 +678,7 @@ export function PlansView({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white dark:bg-[#0B172E] border border-blue-100 dark:border-blue-500/20 rounded-2xl p-5 space-y-3 shadow-xs">
+        <div className="bg-white dark:bg-[#0B172E] border border-blue-100 dark:border-blue-500/20 rounded-2xl p-5 space-y-3 shadow-xs lg:col-span-2">
           <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <Smartphone className="w-4 h-4 text-blue-600 dark:text-sky-400" aria-hidden="true" />
             <span>Distribution APK &amp; Règles Google Play</span>
@@ -696,7 +694,43 @@ export function PlansView({
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#0B172E] border border-blue-100 dark:border-blue-500/20 rounded-2xl p-5 space-y-3 shadow-xs">
+        <div className="bg-white dark:bg-[#0B172E] border border-blue-100 dark:border-blue-500/20 rounded-2xl p-5 space-y-3 shadow-xs lg:col-span-2">
+          <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+            Chaînes officielles Radar Match
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <a
+              href="https://whatsapp.com/channel/0029VbEmhIT5EjxrB86lBb28"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/30 text-xs font-semibold text-emerald-900 dark:text-emerald-200 transition-colors"
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                <span className="leading-snug">Suivre la chaîne Radar Match 🇨🇦 sur WhatsApp</span>
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold shrink-0">
+                Suivre
+              </span>
+            </a>
+            <a
+              href="https://t.me/RADARMACTH"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-500/10 dark:hover:bg-sky-500/20 border border-sky-200 dark:border-sky-500/30 text-xs font-semibold text-sky-900 dark:text-sky-200 transition-colors"
+            >
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Send className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+                <span className="leading-snug">Rejoindre le Canal Telegram (@RADARMACTH)</span>
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-sky-600 text-white text-[11px] font-bold shrink-0">
+                Rejoindre
+              </span>
+            </a>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-[#0B172E] border border-blue-100 dark:border-blue-500/20 rounded-2xl p-5 space-y-3 shadow-xs lg:col-span-2">
           <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
             {t.supportTitle}
           </h3>

@@ -2430,6 +2430,17 @@ export function MatchDetailPanel({
                   analysis={analysis}
                   hasLiveStats={stats.length > 0}
                   hasFlashscore={Boolean(liveFlashscore)}
+                  matchContext={{
+                    sport: match.SN || match.SE || 'Football',
+                    competition: match.L || match.LE || '',
+                    homeTeam: match.O1 || 'Équipe 1',
+                    awayTeam: match.O2 || 'Équipe 2',
+                    date:
+                      typeof match.S === 'number' && match.S > 0
+                        ? new Date(match.S * 1000).toISOString()
+                        : null,
+                    lieu: null,
+                  }}
                 />
 
                 {/* Module 1: Team Offensive Projections & Half-Time Split */}
